@@ -1,0 +1,2 @@
+import {PageShell} from '@/components/PageShell';import {DISTRICTS} from '@/lib/seed-data';
+export default function Page(){return <PageShell><div className="yak-container py-6"><h1 className="text-xl font-bold">Карта 15 округов</h1><p className="my-3">Интерактивная карта требует подключения API. Пока доступны округа:</p><div className="grid gap-3 sm:grid-cols-3">{DISTRICTS.map(d=><a className="yak-card" href={'/votes?district='+encodeURIComponent(d)} key={d}>{d}</a>)}</div></div></PageShell>}

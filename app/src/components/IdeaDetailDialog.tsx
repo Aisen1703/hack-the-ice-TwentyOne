@@ -48,8 +48,8 @@ export function IdeaDetailDialog({
 
   const statusColor =
     idea.status === "implemented"
-      ? "bg-[#12cf90]/15 text-[#0a8d61]"
-      : "bg-[#65aae0]/15 text-[#1473e6]";
+      ? "bg-[#059669]/15 text-[#0a8d61]"
+      : "bg-[#0052CC]/15 text-[#1473e6]";
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -88,7 +88,7 @@ export function IdeaDetailDialog({
 
           {idea.address && (
             <div className="flex items-center gap-2 text-[14px] text-[#575756] bg-[#f7f7f7] px-3.5 py-2.5 rounded-[12px]">
-              <MapPin className="w-4 h-4 text-[#65aae0] shrink-0" />
+              <MapPin className="w-4 h-4 text-[#0052CC] shrink-0" />
               <span>{idea.address}</span>
             </div>
           )}
@@ -98,7 +98,7 @@ export function IdeaDetailDialog({
               {idea.photos.map((src, i) => (
                 <div
                   key={`${idea.id}-modal-ph-${i}`}
-                  className="aspect-[4/3] rounded-[12px] overflow-hidden border border-[#efefef]"
+                  className="aspect-[4/3] rounded-[12px] overflow-hidden border border-[#E5E7EB]"
                 >
                   <img
                     src={src}
@@ -111,7 +111,7 @@ export function IdeaDetailDialog({
           )}
 
           {/* Voting Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-[16px] bg-[#fafafa] border border-[#efefef]">
+          <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-[16px] bg-[#fafafa] border border-[#E5E7EB]">
             <div className="flex items-center gap-5 text-[14px] text-[#575756]">
               <span className="inline-flex items-center gap-1.5">
                 <VotesCountIcon className="w-4 h-4 text-[#8a8a8a]" />
@@ -131,8 +131,8 @@ export function IdeaDetailDialog({
                 onClick={() => onVote(idea.id, "like")}
                 className={`inline-flex items-center gap-2 h-10 px-4 rounded-[10px] border text-[14px] font-medium transition-colors cursor-pointer ${
                   idea.userVote === "like"
-                    ? "bg-[#12cf90] border-[#12cf90] text-white"
-                    : "bg-white border-[#dedede] text-[#12cf90] hover:bg-[#eefcf7]"
+                    ? "bg-[#059669] border-[#059669] text-white"
+                    : "bg-white border-[#dedede] text-[#059669] hover:bg-[#eefcf7]"
                 }`}
               >
                 <ThumbUpIcon className="w-4 h-4" />
@@ -143,8 +143,8 @@ export function IdeaDetailDialog({
                 onClick={() => onVote(idea.id, "dislike")}
                 className={`inline-flex items-center gap-2 h-10 px-4 rounded-[10px] border text-[14px] font-medium transition-colors cursor-pointer ${
                   idea.userVote === "dislike"
-                    ? "bg-[#ff5f76] border-[#ff5f76] text-white"
-                    : "bg-white border-[#dedede] text-[#ff5f76] hover:bg-[#fff2f4]"
+                    ? "bg-[#DC2626] border-[#DC2626] text-white"
+                    : "bg-white border-[#dedede] text-[#DC2626] hover:bg-[#fff2f4]"
                 }`}
               >
                 <ThumbDownIcon className="w-4 h-4" />
@@ -154,9 +154,9 @@ export function IdeaDetailDialog({
           </div>
 
           {/* Comments Section */}
-          <div className="pt-2 border-t border-[#efefef]">
+          <div className="pt-2 border-t border-[#E5E7EB]">
             <div className="flex items-center gap-2 mb-3 text-[16px] font-semibold text-[#282828]">
-              <MessageSquare className="w-4 h-4 text-[#65aae0]" />
+              <MessageSquare className="w-4 h-4 text-[#0052CC]" />
               <span>Комментарии ({idea.comments.length})</span>
             </div>
 
@@ -178,7 +178,7 @@ export function IdeaDetailDialog({
                   />
                   <Button
                     type="submit"
-                    className="h-10 px-4 rounded-[10px] bg-[#65aae0] hover:bg-[#3c8de2] text-white shrink-0 cursor-pointer"
+                    className="h-10 px-4 rounded-[10px] bg-[#0052CC] hover:bg-[#0043A8] text-white shrink-0 cursor-pointer"
                   >
                     <Send className="w-4 h-4" />
                   </Button>
@@ -195,7 +195,7 @@ export function IdeaDetailDialog({
                 {idea.comments.map((comment) => (
                   <div
                     key={comment.id}
-                    className="p-3.5 rounded-[12px] bg-[#f7f7f7] border border-[#efefef]"
+                    className="p-3.5 rounded-[12px] bg-[#f7f7f7] border border-[#E5E7EB]"
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <span className="text-[13px] font-semibold text-[#282828]">

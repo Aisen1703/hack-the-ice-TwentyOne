@@ -106,7 +106,7 @@ export default function VideoPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedVideo(video)}
-                      className="text-left text-[14px] leading-5 font-semibold text-[#282828] group-hover:text-[#65aae0] transition-colors cursor-pointer"
+                      className="text-left text-[14px] leading-5 font-semibold text-[#282828] group-hover:text-[#0052CC] transition-colors cursor-pointer"
                     >
                       {video.title}
                     </button>
@@ -123,7 +123,7 @@ export default function VideoPage() {
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             aria-label="Предыдущая страница"
-            className="text-[#65aae0] disabled:text-[#dedede] p-1 cursor-pointer"
+            className="text-[#0052CC] disabled:text-[#dedede] p-1 cursor-pointer"
           >
             <SliderArrowLeftIcon className="w-5 h-5" />
           </button>
@@ -135,7 +135,7 @@ export default function VideoPage() {
             disabled={page >= totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             aria-label="Следующая страница"
-            className="text-[#65aae0] disabled:text-[#dedede] p-1 cursor-pointer"
+            className="text-[#0052CC] disabled:text-[#dedede] p-1 cursor-pointer"
           >
             <SliderArrowRightIcon className="w-5 h-5" />
           </button>
@@ -172,7 +172,7 @@ export default function VideoPage() {
                   className="w-full h-full object-cover opacity-85"
                 />
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white bg-black/30">
-                  <div className="w-16 h-16 rounded-full bg-[#65aae0] flex items-center justify-center shadow-lg">
+                  <div className="w-16 h-16 rounded-full bg-[#0052CC] flex items-center justify-center shadow-lg">
                     <Play className="w-7 h-7 fill-current ml-0.5" />
                   </div>
                   <span className="text-[13px] font-medium">

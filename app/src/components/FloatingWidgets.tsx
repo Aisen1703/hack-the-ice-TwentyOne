@@ -48,14 +48,14 @@ export function FloatingWidgets() {
             Продолжая пользоваться платформой «Город идей», вы соглашаетесь на обработку
             файлов cookie с использованием метрических программ. Это поможет сделать
             платформу еще более удобной и полезной для миллионов пользователей.{" "}
-            <a href="/about/" className="text-[#65aae0] hover:underline">
+            <a href="/about/" className="text-[#0052CC] hover:underline">
               Подробнее
             </a>
           </div>
           <Button
             type="button"
             onClick={handleAcceptCookie}
-            className="h-[60px] w-[172px] max-[834px]:h-12 max-[550px]:w-full max-[550px]:h-11 rounded-[16px] max-[834px]:rounded-[8px] bg-[#65aae0] hover:bg-[#3c8de2] text-white font-bold text-[20px] max-[834px]:text-[14px] uppercase tracking-wide shrink-0 cursor-pointer"
+            className="h-[60px] w-[172px] max-[834px]:h-12 max-[550px]:w-full max-[550px]:h-11 rounded-[16px] max-[834px]:rounded-[8px] bg-[#0052CC] hover:bg-[#0043A8] text-white font-bold text-[20px] max-[834px]:text-[14px] uppercase tracking-wide shrink-0 cursor-pointer"
           >
             ПРИНЯТЬ
           </Button>
@@ -70,7 +70,7 @@ export function FloatingWidgets() {
           setChatOpen(true);
         }}
         aria-label="Задать вопрос"
-        className="fixed bottom-6 right-5 z-40 w-14 h-14 rounded-full bg-[#65aae0] hover:bg-[#3c8de2] text-white shadow-[0_6px_20px_rgba(101,170,224,0.45)] ring-4 ring-[#65aae0]/25 flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
+        className="fixed bottom-6 right-5 z-40 w-14 h-14 rounded-full bg-[#0052CC] hover:bg-[#0043A8] text-white shadow-[0_6px_20px_rgba(101,170,224,0.45)] ring-4 ring-[#0052CC]/25 flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
       >
         <MessageCircle className="w-6 h-6" />
         <span className="sr-only">Задать вопрос</span>
@@ -115,7 +115,7 @@ export function FloatingWidgets() {
               </div>
               <Button
                 type="submit"
-                className="h-10 rounded-[10px] bg-[#65aae0] hover:bg-[#3c8de2] text-white font-medium uppercase"
+                className="h-10 rounded-[10px] bg-[#0052CC] hover:bg-[#0043A8] text-white font-medium uppercase"
               >
                 <Send className="w-4 h-4 mr-2" />
                 Отправить

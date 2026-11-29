@@ -79,7 +79,7 @@ export default function AboutPage() {
                     setRegistered(false);
                     setRegOpen(true);
                   }}
-                  className="h-12 px-8 rounded-[8px] bg-[#65aae0] hover:bg-[#3c8de2] text-white text-[14px] font-medium uppercase tracking-wide mt-2 cursor-pointer"
+                  className="h-12 px-8 rounded-[8px] bg-[#0052CC] hover:bg-[#0043A8] text-white text-[14px] font-medium uppercase tracking-wide mt-2 cursor-pointer"
                 >
                   РЕГИСТРАЦИЯ
                 </Button>
@@ -122,7 +122,7 @@ export default function AboutPage() {
           </div>
 
           {/* Blue mos.ru CTA Strip */}
-          <div className="relative bg-[#65aae0] -mx-[50vw] left-1/2 right-1/2 w-screen py-10">
+          <div className="relative bg-[#0052CC] -mx-[50vw] left-1/2 right-1/2 w-screen py-10">
             <div className="max-w-[1272px] mx-auto px-6 max-[550px]:px-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
               <div className="text-[28px] max-[834px]:text-[24px] max-[550px]:text-[20px] font-bold text-white leading-tight max-w-[680px]">
                 Если у вас есть учетная запись на mos.ru, просто авторизируйтесь
@@ -157,7 +157,7 @@ export default function AboutPage() {
             <div className="max-w-[1272px] mx-auto px-6 max-[550px]:px-5">
               <a
                 href="/votes/"
-                className="text-[14px] text-[#65aae0] hover:underline font-medium"
+                className="text-[14px] text-[#0052CC] hover:underline font-medium"
               >
                 Правила начисления баллов
               </a>
@@ -182,11 +182,11 @@ export default function AboutPage() {
 
           {registered ? (
             <div className="flex flex-col items-center text-center gap-4 py-4">
-              <CheckCircle2 className="w-12 h-12 text-[#12cf90]" />
+              <CheckCircle2 className="w-12 h-12 text-[#059669]" />
               <div className="flex gap-3 w-full">
                 <a
                   href="/propose/"
-                  className="flex-1 inline-flex items-center justify-center h-10 rounded-[10px] bg-[#65aae0] text-white text-[14px] font-medium"
+                  className="flex-1 inline-flex items-center justify-center h-10 rounded-[10px] bg-[#0052CC] text-white text-[14px] font-medium"
                 >
                   Предложить идею
                 </a>
@@ -226,7 +226,7 @@ export default function AboutPage() {
               </div>
               <Button
                 type="submit"
-                className="h-11 rounded-[10px] bg-[#65aae0] hover:bg-[#3c8de2] text-white uppercase font-medium mt-2"
+                className="h-11 rounded-[10px] bg-[#0052CC] hover:bg-[#0043A8] text-white uppercase font-medium mt-2"
               >
                 Зарегистрироваться
               </Button>

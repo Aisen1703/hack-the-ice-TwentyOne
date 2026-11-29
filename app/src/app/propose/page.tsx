@@ -55,7 +55,7 @@ function ProposeContent() {
 
   const [sphereSlug, setSphereSlug] = useState(spheres[0].slug);
   const [theme, setTheme] = useState(spheres[0].themes[0]);
-  const [district, setDistrict] = useState("ЦАО");
+  const [district, setDistrict] = useState(DISTRICTS[0]);
   const [address, setAddress] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -150,7 +150,7 @@ function ProposeContent() {
         <button
           type="button"
           onClick={() => setRulesOpen(true)}
-          className="text-[#65aae0] hover:underline cursor-pointer"
+          className="text-[#0052CC] hover:underline cursor-pointer"
         >
           правилами обработки идей
         </button>
@@ -166,7 +166,7 @@ function ProposeContent() {
               <div className="text-[28px] max-[550px]:text-[22px] font-extrabold text-[#1473e6] leading-tight">
                 ГОРОД ИДЕЙ —
                 <br />
-                ГОРОД <span className="text-[#65aae0] italic font-semibold">Мечты</span>
+                ГОРОД <span className="text-[#0052CC] italic font-semibold">Мечты</span>
               </div>
             </div>
             <div>
@@ -200,7 +200,7 @@ function ProposeContent() {
             setCreatedIdea(null);
             setFormOpen(true);
           }}
-          className="h-11 px-7 rounded-[8px] bg-[#65aae0] hover:bg-[#3c8de2] text-white font-medium text-[14px] uppercase tracking-wide cursor-pointer"
+          className="h-11 px-7 rounded-[8px] bg-[#0052CC] hover:bg-[#0043A8] text-white font-medium text-[14px] uppercase tracking-wide cursor-pointer"
         >
           ПРЕДЛОЖИТЬ ИДЕЮ
         </Button>
@@ -232,13 +232,13 @@ function ProposeContent() {
                   <button
                     type="button"
                     onClick={() => openForSphere(sphere.slug)}
-                    className="text-left text-[24px] max-[550px]:text-[20px] leading-8 font-semibold text-[#282828] hover:text-[#65aae0] transition-colors cursor-pointer"
+                    className="text-left text-[24px] max-[550px]:text-[20px] leading-8 font-semibold text-[#282828] hover:text-[#0052CC] transition-colors cursor-pointer"
                   >
                     <span>{sphere.name}</span>
                     {sphere.isNew && (
                       <>
                         {" "}
-                        <span className="ml-2 inline-block align-middle px-2 py-0.5 rounded-[4px] border border-[#65aae0] text-[#65aae0] text-[10px] font-semibold uppercase">
+                        <span className="ml-2 inline-block align-middle px-2 py-0.5 rounded-[4px] border border-[#0052CC] text-[#0052CC] text-[10px] font-semibold uppercase">
                           НОВОЕ
                         </span>
                       </>
@@ -256,7 +256,7 @@ function ProposeContent() {
                     <button
                       type="button"
                       onClick={() => openForSphere(sphere.slug, t)}
-                      className="text-left text-[13px] leading-[18px] text-[#65aae0] hover:text-[#1473e6] hover:underline cursor-pointer truncate w-full"
+                      className="text-left text-[13px] leading-[18px] text-[#0052CC] hover:text-[#1473e6] hover:underline cursor-pointer truncate w-full"
                     >
                       {t}
                     </button>
@@ -273,7 +273,7 @@ function ProposeContent() {
         <DialogContent className="sm:max-w-[640px] max-h-[92vh] overflow-y-auto rounded-[24px] p-6 bg-white">
           <DialogHeader>
             <DialogTitle className="text-[22px] font-semibold text-[#282828] flex items-center gap-2">
-              <Lightbulb className="w-5 h-5 text-[#65aae0]" />
+              <Lightbulb className="w-5 h-5 text-[#0052CC]" />
               <span>Предложить идею</span>
             </DialogTitle>
             <DialogDescription className="text-[14px] text-[#8a8a8a]">
@@ -283,7 +283,7 @@ function ProposeContent() {
 
           {createdIdea ? (
             <div className="flex flex-col items-center text-center gap-4 py-6">
-              <div className="w-14 h-14 rounded-full bg-[#12cf90]/15 text-[#12cf90] flex items-center justify-center">
+              <div className="w-14 h-14 rounded-full bg-[#059669]/15 text-[#059669] flex items-center justify-center">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
               <div>
@@ -297,7 +297,7 @@ function ProposeContent() {
               <div className="flex flex-wrap gap-3 justify-center">
                 <a
                   href="/votes/?mine=true"
-                  className="inline-flex items-center justify-center h-11 px-6 rounded-[12px] bg-[#65aae0] hover:bg-[#3c8de2] text-white text-[14px] font-medium uppercase"
+                  className="inline-flex items-center justify-center h-11 px-6 rounded-[12px] bg-[#0052CC] hover:bg-[#0043A8] text-white text-[14px] font-medium uppercase"
                 >
                   Перейти к моим идеям
                 </a>
@@ -423,7 +423,7 @@ function ProposeContent() {
               </div>
 
               {similarIdeas.length > 0 && (
-                <div className="p-4 rounded-[16px] bg-[#eefbff] border border-[#65aae0]/40">
+                <div className="p-4 rounded-[16px] bg-[#eefbff] border border-[#0052CC]/40">
                   <div className="flex items-center gap-2 text-[14px] font-semibold text-[#1473e6] mb-2">
                     <Sparkles className="w-4 h-4" />
                     <span>Найдены похожие идеи жителей ({similarIdeas.length})</span>
@@ -436,7 +436,7 @@ function ProposeContent() {
                       <a
                         key={sim.id}
                         href={`/votes/?idea=${sim.id}`}
-                        className="block p-2.5 rounded-[10px] bg-white border border-[#dedede] hover:border-[#65aae0] transition-colors"
+                        className="block p-2.5 rounded-[10px] bg-white border border-[#dedede] hover:border-[#0052CC] transition-colors"
                       >
                         <div className="text-[13px] font-semibold text-[#282828]">
                           {sim.title}
@@ -463,7 +463,7 @@ function ProposeContent() {
                   />
                 </div>
 
-                <label className="h-11 px-4 rounded-[12px] border border-dashed border-[#65aae0] bg-[#eefbff]/50 flex items-center justify-center gap-2 text-[13px] font-medium text-[#1473e6] cursor-pointer hover:bg-[#eefbff]">
+                <label className="h-11 px-4 rounded-[12px] border border-dashed border-[#0052CC] bg-[#eefbff]/50 flex items-center justify-center gap-2 text-[13px] font-medium text-[#1473e6] cursor-pointer hover:bg-[#eefbff]">
                   <Upload className="w-4 h-4" />
                   <span>
                     {photos.length > 0
@@ -481,7 +481,7 @@ function ProposeContent() {
 
               <Button
                 type="submit"
-                className="w-full h-11 rounded-[12px] bg-[#65aae0] hover:bg-[#3c8de2] text-white font-medium uppercase tracking-wide cursor-pointer mt-1"
+                className="w-full h-11 rounded-[12px] bg-[#0052CC] hover:bg-[#0043A8] text-white font-medium uppercase tracking-wide cursor-pointer mt-1"
               >
                 Отправить идею
               </Button>
@@ -495,7 +495,7 @@ function ProposeContent() {
         <DialogContent className="sm:max-w-[520px] rounded-[24px] p-6 bg-white">
           <DialogHeader>
             <DialogTitle className="text-[20px] font-semibold text-[#282828] flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-[#65aae0]" />
+              <AlertCircle className="w-5 h-5 text-[#0052CC]" />
               <span>Правила обработки идей</span>
             </DialogTitle>
             <DialogDescription className="text-[14px] text-[#8a8a8a]">

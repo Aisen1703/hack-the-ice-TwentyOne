@@ -104,7 +104,7 @@ export default function NewsPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedNews(item)}
-                        className="text-left text-[18px] leading-6 font-semibold text-[#282828] group-hover:text-[#65aae0] transition-colors cursor-pointer"
+                        className="text-left text-[18px] leading-6 font-semibold text-[#282828] group-hover:text-[#0052CC] transition-colors cursor-pointer"
                       >
                         {item.title}
                       </button>
@@ -122,7 +122,7 @@ export default function NewsPage() {
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             aria-label="Предыдущая страница"
-            className="text-[#65aae0] disabled:text-[#dedede] p-1 cursor-pointer"
+            className="text-[#0052CC] disabled:text-[#dedede] p-1 cursor-pointer"
           >
             <SliderArrowLeftIcon className="w-5 h-5" />
           </button>
@@ -134,7 +134,7 @@ export default function NewsPage() {
             disabled={page >= totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             aria-label="Следующая страница"
-            className="text-[#65aae0] disabled:text-[#dedede] p-1 cursor-pointer"
+            className="text-[#0052CC] disabled:text-[#dedede] p-1 cursor-pointer"
           >
             <SliderArrowRightIcon className="w-5 h-5" />
           </button>
@@ -150,7 +150,7 @@ export default function NewsPage() {
             <>
               <DialogHeader>
                 <div className="flex items-center gap-3 mb-1">
-                  <span className="px-3 py-0.5 rounded-[12px] border border-[#65aae0] text-[#65aae0] text-[11px] font-medium uppercase">
+                  <span className="px-3 py-0.5 rounded-[12px] border border-[#0052CC] text-[#0052CC] text-[11px] font-medium uppercase">
                     {selectedNews.tag}
                   </span>
                   <span className="text-[12px] text-[#8a8a8a]">

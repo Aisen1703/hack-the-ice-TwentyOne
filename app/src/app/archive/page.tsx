@@ -66,7 +66,7 @@ export default function ArchivePage() {
               <div className="text-[12px] text-[#8a8a8a] text-center mb-1">
                 {project.period}
               </div>
-              <div className="text-[14px] font-bold text-[#282828] text-center group-hover:text-[#65aae0] transition-colors mb-2">
+              <div className="text-[14px] font-bold text-[#282828] text-center group-hover:text-[#0052CC] transition-colors mb-2">
                 {project.title}
               </div>
 
@@ -89,7 +89,7 @@ export default function ArchivePage() {
                   e.stopPropagation();
                   setSelected(project);
                 }}
-                className="text-left text-[12px] font-semibold uppercase text-[#65aae0] group-hover:underline cursor-pointer"
+                className="text-left text-[12px] font-semibold uppercase text-[#0052CC] group-hover:underline cursor-pointer"
               >
                 ПОДРОБНЕЕ О ПРОЕКТЕ
               </button>
@@ -134,7 +134,7 @@ export default function ArchivePage() {
               <div className="flex gap-3 pt-2">
                 <a
                   href="/ideas/"
-                  className="flex-1 inline-flex items-center justify-center h-10 rounded-[10px] bg-[#65aae0] hover:bg-[#3c8de2] text-white text-[14px] font-medium"
+                  className="flex-1 inline-flex items-center justify-center h-10 rounded-[10px] bg-[#0052CC] hover:bg-[#0043A8] text-white text-[14px] font-medium"
                 >
                   Смотреть фото в галерее
                 </a>

@@ -20,7 +20,7 @@ export function SphereIllustration({ slug, className = "w-16 h-16" }: { slug: st
           <circle cx="36" cy="36" r="32" fill="#ffffff" opacity="0.92" />
           <circle cx="26" cy="27" r="6" fill="#ff9f80" />
           <circle cx="45" cy="25" r="6" fill="#5d78ff" />
-          <path d="M16 49c0-7 5-12 10-12s10 5 10 12" fill="#65aae0" />
+          <path d="M16 49c0-7 5-12 10-12s10 5 10 12" fill="#0052CC" />
           <path d="M35 49c0-8 5-13 10-13s10 5 10 13" fill="#ff625e" />
           <rect x="29" y="42" width="14" height="11" rx="2" fill="#282828" opacity="0.85" />
         </svg>
@@ -58,7 +58,7 @@ export function SphereIllustration({ slug, className = "w-16 h-16" }: { slug: st
           <rect x="16" y="34" width="40" height="5" rx="2" fill="#2ca58d" />
           <path d="M36 34v18M24 39l-5 13M48 39l5 13" stroke="#575756" strokeWidth="2.5" strokeLinecap="round" />
           <circle cx="25" cy="23" r="5" fill="#3e41c7" />
-          <circle cx="47" cy="22" r="5" fill="#ff5f76" />
+          <circle cx="47" cy="22" r="5" fill="#DC2626" />
         </svg>
       );
     case "molodezh":
@@ -68,7 +68,7 @@ export function SphereIllustration({ slug, className = "w-16 h-16" }: { slug: st
           <circle cx="28" cy="26" r="6" fill="#ff8f6b" />
           <circle cx="44" cy="28" r="6" fill="#3f6df6" />
           <path d="M18 52c0-8 5-14 10-14s10 6 10 14" fill="#0e9bff" />
-          <path d="M34 52c0-7 5-13 10-13s10 6 10 13" fill="#ff5f76" />
+          <path d="M34 52c0-7 5-13 10-13s10 6 10 13" fill="#DC2626" />
         </svg>
       );
     case "volunteer":
@@ -77,7 +77,7 @@ export function SphereIllustration({ slug, className = "w-16 h-16" }: { slug: st
           <circle cx="36" cy="36" r="32" fill="#ffffff" opacity="0.92" />
           <path
             d="M36 48s-14-8.6-14-18a8 8 0 0 1 14-5.2A8 8 0 0 1 50 30c0 9.4-14 18-14 18z"
-            fill="#ff5f76"
+            fill="#DC2626"
           />
           <path d="M19 46c4 5 11 8 17 8s13-3 17-8" stroke="#8a2be2" strokeWidth="3.5" fill="none" strokeLinecap="round" />
         </svg>
@@ -86,7 +86,7 @@ export function SphereIllustration({ slug, className = "w-16 h-16" }: { slug: st
       return (
         <svg viewBox="0 0 72 72" className={className} aria-hidden="true">
           <circle cx="36" cy="36" r="32" fill="#ffffff" opacity="0.92" />
-          <path d="M22 48c0-16 14-26 28-24-2 16-12 28-28 24z" fill="#12cf90" />
+          <path d="M22 48c0-16 14-26 28-24-2 16-12 28-28 24z" fill="#059669" />
           <path d="M22 48c7-7 16-14 26-22" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" />
         </svg>
       );
@@ -123,7 +123,7 @@ export function SphereIllustration({ slug, className = "w-16 h-16" }: { slug: st
           <circle cx="36" cy="36" r="32" fill="#ffffff" opacity="0.95" />
           <path
             d="M36 16c-8.8 0-16 7.2-16 16 0 5.7 3 10.7 7.6 13.5 1.4.9 2.4 2.3 2.4 4V52h12v-2.5c0-1.7 1-3.1 2.4-4C49 42.7 52 37.7 52 32c0-8.8-7.2-16-16-16z"
-            fill="#65aae0"
+            fill="#0052CC"
           />
           <rect x="30" y="54" width="12" height="4" rx="2" fill="#575756" />
         </svg>

@@ -1,0 +1,1 @@
+import {PageShell} from '@/components/PageShell';export default function Page(){return <PageShell><div className="yak-container py-6"><h1 className="text-xl font-bold">Рейтинг жителей Якутска</h1><p className="yak-card mt-4">Рейтинг будет доступен после подключения сервера.</p></div></PageShell>}

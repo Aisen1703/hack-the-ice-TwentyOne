@@ -55,7 +55,7 @@ export function ConfirmPhotoDialog({
 }) {
   const [ideaTitle, setIdeaTitle] = useState(REALIZED_IDEAS_OPTIONS[0]);
   const [tag, setTag] = useState("ПАРКИ");
-  const [district, setDistrict] = useState("ЦАО");
+  const [district, setDistrict] = useState(DISTRICTS[0]);
   const [address, setAddress] = useState("");
   const [author, setAuthor] = useState("");
   const [comment, setComment] = useState("");
@@ -115,7 +115,7 @@ export function ConfirmPhotoDialog({
 
         {success ? (
           <div className="flex flex-col items-center text-center gap-4 py-6">
-            <div className="w-14 h-14 rounded-full bg-[#12cf90]/15 text-[#12cf90] flex items-center justify-center">
+            <div className="w-14 h-14 rounded-full bg-[#059669]/15 text-[#059669] flex items-center justify-center">
               <CheckCircle2 className="w-8 h-8" />
             </div>
             <div>
@@ -129,7 +129,7 @@ export function ConfirmPhotoDialog({
             <Button
               type="button"
               onClick={() => handleClose(false)}
-              className="h-11 px-8 rounded-[12px] bg-[#65aae0] hover:bg-[#3c8de2] text-white uppercase font-medium"
+              className="h-11 px-8 rounded-[12px] bg-[#0052CC] hover:bg-[#0043A8] text-white uppercase font-medium"
             >
               Готово
             </Button>
@@ -227,8 +227,8 @@ export function ConfirmPhotoDialog({
               <label className="text-[14px] font-medium text-[#282828]">
                 Фотография подтверждения
               </label>
-              <label className="flex flex-col sm:flex-row items-center gap-4 p-3.5 rounded-[16px] border border-dashed border-[#65aae0] bg-[#eefbff]/50 cursor-pointer hover:bg-[#eefbff] transition-colors">
-                <div className="w-24 h-20 rounded-[10px] overflow-hidden bg-[#efefef] shrink-0">
+              <label className="flex flex-col sm:flex-row items-center gap-4 p-3.5 rounded-[16px] border border-dashed border-[#0052CC] bg-[#eefbff]/50 cursor-pointer hover:bg-[#eefbff] transition-colors">
+                <div className="w-24 h-20 rounded-[10px] overflow-hidden bg-[#E5E7EB] shrink-0">
                   <img
                     src={previewUrl}
                     alt="Предпросмотр фотографии"
@@ -268,7 +268,7 @@ export function ConfirmPhotoDialog({
 
             <Button
               type="submit"
-              className="w-full h-11 rounded-[12px] bg-[#65aae0] hover:bg-[#3c8de2] text-white font-medium uppercase tracking-wide cursor-pointer"
+              className="w-full h-11 rounded-[12px] bg-[#0052CC] hover:bg-[#0043A8] text-white font-medium uppercase tracking-wide cursor-pointer"
             >
               <Camera className="w-4 h-4 mr-2" />
               Опубликовать подтверждение

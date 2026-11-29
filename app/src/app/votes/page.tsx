@@ -150,49 +150,32 @@ function VotesContent() {
 
   return (
     <div className="max-w-[1272px] mx-auto px-6 max-[550px]:px-5 pt-8 pb-16">
-      <div className="text-[60px] leading-[72px] max-[768px]:text-[50px] max-[768px]:leading-[60px] max-[500px]:text-[40px] max-[500px]:leading-[44px] font-bold text-[#282828] tracking-[-0.5px]">
-        Оценить идею
-      </div>
-
-      <div className="text-[18px] max-[834px]:text-[16px] leading-7 text-[#282828] mt-5 max-w-[1160px]">
-        Внесите свой вклад в развитие жизни города и оцените идеи! Те идеи, которые будут
-        поддержаны большинством жителей, будут реализованы. Голосуйте за идеи
-        публикуемые в течение месяца и получайте баллы! Баллы начисляются в соответствии с{" "}
-        <button
-          type="button"
-          onClick={() => setRulesOpen(true)}
-          className="text-[#65aae0] hover:underline cursor-pointer"
-        >
-          правилами начисления баллов
-        </button>
-        .
-      </div>
-
+      <div className="flex flex-wrap justify-between gap-3"><h1 className="text-xl font-bold">Инициативы</h1><a href="/propose" className="yak-button bg-[#0052CC] text-white">+ Предложить идею</a></div>
       <section className="mt-8">
         {/* Checkboxes filter row */}
         <div className="hidden min-[551px]:grid grid-cols-4 w-fit ml-auto items-center gap-5 mb-4">
-          <label className="inline-flex items-center gap-2 cursor-pointer text-[14px] text-[#65aae0]">
+          <label className="inline-flex items-center gap-2 cursor-pointer text-[14px] text-[#0052CC]">
             <Checkbox
               checked={onlyVoting}
               onCheckedChange={(v) => setOnlyVoting(Boolean(v))}
             />
             <span>Идет голосование</span>
           </label>
-          <label className="inline-flex items-center gap-2 cursor-pointer text-[14px] text-[#65aae0]">
+          <label className="inline-flex items-center gap-2 cursor-pointer text-[14px] text-[#0052CC]">
             <Checkbox
               checked={unvotedOnly}
               onCheckedChange={(v) => setUnvotedOnly(Boolean(v))}
             />
             <span>Неоцененные</span>
           </label>
-          <label className="inline-flex items-center gap-2 cursor-pointer text-[14px] text-[#65aae0]">
+          <label className="inline-flex items-center gap-2 cursor-pointer text-[14px] text-[#0052CC]">
             <Checkbox
               checked={mineOnly}
               onCheckedChange={(v) => setMineOnly(Boolean(v))}
             />
             <span>Мои идеи</span>
           </label>
-          <label className="inline-flex items-center gap-2 cursor-pointer text-[14px] text-[#65aae0]">
+          <label className="inline-flex items-center gap-2 cursor-pointer text-[14px] text-[#0052CC]">
             <Checkbox
               checked={implementedOnly}
               onCheckedChange={(v) => setImplementedOnly(Boolean(v))}
@@ -298,7 +281,7 @@ function VotesContent() {
               onClick={() => f.set(!f.val)}
               className={`px-3 py-1.5 rounded-full text-[12px] border cursor-pointer ${
                 f.val
-                  ? "bg-[#65aae0] border-[#65aae0] text-white"
+                  ? "bg-[#0052CC] border-[#0052CC] text-white"
                   : "bg-white border-[#dedede] text-[#575756]"
               }`}
             >
@@ -313,7 +296,7 @@ function VotesContent() {
             <button
               type="button"
               onClick={handleResetFilters}
-              className="text-[#65aae0] hover:underline cursor-pointer"
+              className="text-[#0052CC] hover:underline cursor-pointer"
             >
               Сбросить фильтры
             </button>
@@ -322,7 +305,7 @@ function VotesContent() {
 
         {/* Ideas list */}
         {filteredIdeas.length === 0 ? (
-          <div className="py-14 text-center rounded-[24px] bg-[#f7f7f7] border border-[#efefef]">
+          <div className="py-14 text-center rounded-[24px] bg-[#f7f7f7] border border-[#E5E7EB]">
             <div className="text-[18px] font-medium text-[#282828] mb-2">
               По выбранным фильтрам идей не найдено
             </div>
@@ -332,19 +315,20 @@ function VotesContent() {
             <Button
               type="button"
               onClick={handleResetFilters}
-              className="rounded-[10px] bg-[#65aae0] hover:bg-[#3c8de2] text-white cursor-pointer"
+              className="rounded-[10px] bg-[#0052CC] hover:bg-[#0043A8] text-white cursor-pointer"
             >
               Показать все идеи
             </Button>
           </div>
         ) : (
-          <div className="flex flex-col">
+          <div className="grid gap-4 md:grid-cols-2">
             {filteredIdeas.slice(0, visibleCount).map((idea) => (
               <IdeaVoteCard
                 key={idea.id}
                 idea={idea}
                 onVote={handleVote}
                 onOpenDetail={setSelectedIdea}
+                compact
                 denseText
               />
             ))}
@@ -356,7 +340,7 @@ function VotesContent() {
             <Button
               type="button"
               onClick={() => setVisibleCount((prev) => prev + 6)}
-              className="h-11 px-8 max-[550px]:w-full rounded-[8px] bg-[#65aae0] hover:bg-[#3c8de2] text-white text-[14px] font-medium uppercase tracking-wide cursor-pointer"
+              className="h-11 px-8 max-[550px]:w-full rounded-[8px] bg-[#0052CC] hover:bg-[#0043A8] text-white text-[14px] font-medium uppercase tracking-wide cursor-pointer"
             >
               ЗАГРУЗИТЬ ЕЩЁ
             </Button>

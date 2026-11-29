@@ -97,7 +97,7 @@ export function MoscowResultsMap() {
               } ${
                 isSelected
                   ? "bg-[#1473e6] ring-4 ring-white"
-                  : "bg-[#65aae0]/95 ring-4 ring-[#65aae0]/35"
+                  : "bg-[#0052CC]/95 ring-4 ring-[#0052CC]/35"
               }`}
             >
               {cluster.count}
@@ -115,7 +115,7 @@ export function MoscowResultsMap() {
             setSelected(null);
           }}
           aria-label="Сбросить масштаб карты"
-          className="w-9 h-9 rounded-[8px] bg-white shadow-md flex items-center justify-center text-[#282828] hover:text-[#65aae0] cursor-pointer"
+          className="w-9 h-9 rounded-[8px] bg-white shadow-md flex items-center justify-center text-[#282828] hover:text-[#0052CC] cursor-pointer"
         >
           <MapLocationIcon className="w-4 h-4" />
         </button>
@@ -124,7 +124,7 @@ export function MoscowResultsMap() {
             type="button"
             onClick={() => setZoom((z) => Math.min(1.45, +(z + 0.15).toFixed(2)))}
             aria-label="Приблизить карту"
-            className="w-9 h-9 flex items-center justify-center text-[#282828] hover:bg-[#f7f7f7] border-b border-[#efefef] cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center text-[#282828] hover:bg-[#f7f7f7] border-b border-[#E5E7EB] cursor-pointer"
           >
             <Plus className="w-4 h-4" />
           </button>
@@ -141,10 +141,10 @@ export function MoscowResultsMap() {
 
       {/* Selected Cluster Info Card */}
       {selected && (
-        <div className="absolute left-4 bottom-4 z-10 w-[calc(100%-32px)] max-w-[340px] rounded-[16px] bg-white p-4 shadow-[0_8px_24px_rgba(0,0,0,0.12)] border border-[#efefef]">
+        <div className="absolute left-4 bottom-4 z-10 w-[calc(100%-32px)] max-w-[340px] rounded-[16px] bg-white p-4 shadow-[0_8px_24px_rgba(0,0,0,0.12)] border border-[#E5E7EB]">
           <div className="flex items-start justify-between gap-2 mb-2">
             <div>
-              <div className="text-[12px] font-medium text-[#65aae0] uppercase">
+              <div className="text-[12px] font-medium text-[#0052CC] uppercase">
                 Статистика округа
               </div>
               <div className="text-[18px] font-semibold text-[#282828]">
@@ -163,13 +163,13 @@ export function MoscowResultsMap() {
           <div className="grid grid-cols-2 gap-2 text-[13px] mb-3">
             <div className="p-2 rounded-[8px] bg-[#f7f7f7]">
               <div className="text-[#8a8a8a]">Реализовано</div>
-              <div className="text-[16px] font-semibold text-[#12cf90]">
+              <div className="text-[16px] font-semibold text-[#059669]">
                 {selected.implemented}
               </div>
             </div>
             <div className="p-2 rounded-[8px] bg-[#f7f7f7]">
               <div className="text-[#8a8a8a]">На голосовании</div>
-              <div className="text-[16px] font-semibold text-[#65aae0]">
+              <div className="text-[16px] font-semibold text-[#0052CC]">
                 {selected.voting}
               </div>
             </div>
@@ -179,7 +179,7 @@ export function MoscowResultsMap() {
           </div>
           <a
             href={`/votes/?district=${encodeURIComponent(selected.district.split(" ")[0])}`}
-            className="inline-flex items-center justify-center w-full h-9 rounded-[8px] bg-[#65aae0] hover:bg-[#3c8de2] text-white text-[13px] font-medium uppercase"
+            className="inline-flex items-center justify-center w-full h-9 rounded-[8px] bg-[#0052CC] hover:bg-[#0043A8] text-white text-[13px] font-medium uppercase"
           >
             Перейти к идеям округа
           </a>

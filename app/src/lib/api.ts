@@ -32,11 +32,11 @@ import {
 } from "./types";
 
 const STORAGE_KEYS = {
-  IDEAS: "crowd_mos_ideas_v1",
-  GALLERY: "crowd_mos_gallery_v1",
-  USER: "crowd_mos_user_v1",
-  NOTIFICATIONS: "crowd_mos_notifications_v1",
-  COOKIE_ACCEPTED: "crowd_mos_cookie_accepted_v1",
+  IDEAS: "yakutsk_ideas_v1",
+  GALLERY: "yakutsk_gallery_v1",
+  USER: "yakutsk_user_v1",
+  NOTIFICATIONS: "yakutsk_notifications_v1",
+  COOKIE_ACCEPTED: "yakutsk_cookie_accepted_v1",
 };
 
 function isBrowser(): boolean {
@@ -205,7 +205,7 @@ export function addIdeaComment(id: string, author: string, text: string): IdeaIt
 
   const newComment: IdeaComment = {
     id: `c-${Date.now()}`,
-    author: author.trim() || "Житель Москвы",
+    author: author.trim() || "Житель Якутска",
     text: trimmed,
     createdAt: "только что",
   };
@@ -255,16 +255,16 @@ export function createIdea(input: ProposeIdeaInput): IdeaItem {
     id: `idea-user-${Date.now()}`,
     title: input.title.trim(),
     description: input.description.trim(),
-    author: input.author?.trim() || (user.isAuthenticated ? user.name : "Вы (житель Москвы)"),
+    author: input.author?.trim() || (user.isAuthenticated ? user.name : "Вы (житель Якутска)"),
     sphereSlug: sphere.slug,
     sphereName: sphere.name,
     theme: input.theme || sphere.themes[0],
-    district: input.district || "ЦАО",
+    district: input.district || DISTRICTS[0],
     address: input.address?.trim() || undefined,
-    status: "voting",
-    likes: 1,
+    status: "under_review",
+    likes: 0,
     dislikes: 0,
-    userVote: "like",
+    userVote: null,
     daysLeft: 30,
     createdAt: new Date().toISOString().slice(0, 10),
     isMine: true,
@@ -342,8 +342,8 @@ export function submitRealizationConfirmation(input: ConfirmRealizationInput): G
     likes: 1,
     likedByMe: true,
     image: input.image || "/images/hero-bus-stop.jpg",
-    address: input.address.trim() || "г. Москва",
-    district: input.district || "ЦАО",
+    address: input.address.trim() || "г. Якутск",
+    district: input.district || DISTRICTS[0],
     date: new Date().toLocaleDateString("ru-RU"),
     comment: input.comment.trim() || undefined,
   };

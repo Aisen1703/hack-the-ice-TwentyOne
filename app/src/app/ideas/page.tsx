@@ -117,7 +117,7 @@ export default function IdeasGalleryPage() {
             <button
               type="button"
               onClick={() => setInfoModal("conditions")}
-              className="text-[#65aae0] hover:underline cursor-pointer"
+              className="text-[#0052CC] hover:underline cursor-pointer"
             >
               основными условиями
             </button>{" "}
@@ -125,7 +125,7 @@ export default function IdeasGalleryPage() {
             <button
               type="button"
               onClick={() => setInfoModal("moderation")}
-              className="text-[#65aae0] hover:underline cursor-pointer"
+              className="text-[#0052CC] hover:underline cursor-pointer"
             >
               правилами модерации
             </button>
@@ -135,7 +135,7 @@ export default function IdeasGalleryPage() {
           {/* 3 Big Blue Stats */}
           <div className="grid grid-cols-1 min-[551px]:grid-cols-3 gap-6 mt-8 mb-6 text-center">
             <div>
-              <div className="text-[40px] max-[834px]:text-[30px] font-bold text-[#65aae0] leading-tight">
+              <div className="text-[40px] max-[834px]:text-[30px] font-bold text-[#0052CC] leading-tight">
                 &gt;{formatNumber(photosStat)}
               </div>
               <div className="text-[13px] text-[#8a8a8a] mt-1">
@@ -144,7 +144,7 @@ export default function IdeasGalleryPage() {
             </div>
 
             <div>
-              <div className="text-[40px] max-[834px]:text-[30px] font-bold text-[#65aae0] leading-tight">
+              <div className="text-[40px] max-[834px]:text-[30px] font-bold text-[#0052CC] leading-tight">
                 {INITIAL_STATS.openForConfirmation} идей
               </div>
               <div className="text-[13px] text-[#8a8a8a] mt-1">
@@ -153,10 +153,10 @@ export default function IdeasGalleryPage() {
             </div>
 
             <div>
-              <div className="inline-flex items-center justify-center gap-2 text-[40px] max-[834px]:text-[30px] font-bold text-[#65aae0] leading-tight">
+              <div className="inline-flex items-center justify-center gap-2 text-[40px] max-[834px]:text-[30px] font-bold text-[#0052CC] leading-tight">
                 <span>До 1000</span>
                 <span
-                  className="inline-block w-6 h-6 rotate-45 rounded-[4px] bg-gradient-to-br from-[#12cf90] to-[#0a8d61]"
+                  className="inline-block w-6 h-6 rotate-45 rounded-[4px] bg-gradient-to-br from-[#059669] to-[#0a8d61]"
                   aria-hidden="true"
                 />
               </div>
@@ -165,7 +165,7 @@ export default function IdeasGalleryPage() {
                 <Tooltip>
                   <TooltipTrigger
                     aria-label="Информация о баллах"
-                    className="text-[#8a8a8a] hover:text-[#65aae0] cursor-pointer"
+                    className="text-[#8a8a8a] hover:text-[#0052CC] cursor-pointer"
                   >
                     <Info className="w-3.5 h-3.5" />
                   </TooltipTrigger>
@@ -182,7 +182,7 @@ export default function IdeasGalleryPage() {
             <Button
               type="button"
               onClick={() => setConfirmOpen(true)}
-              className="h-11 px-7 max-[550px]:w-full rounded-[12px] bg-[#65aae0] hover:bg-[#3c8de2] text-white font-medium text-[14px] uppercase tracking-wide cursor-pointer"
+              className="h-11 px-7 max-[550px]:w-full rounded-[12px] bg-[#0052CC] hover:bg-[#0043A8] text-white font-medium text-[14px] uppercase tracking-wide cursor-pointer"
             >
               ЗАГРУЗИТЬ ФОТО
             </Button>
@@ -313,7 +313,7 @@ export default function IdeasGalleryPage() {
         <section>
           {/* Gallery Grid */}
           {filteredItems.length === 0 ? (
-            <div className="py-14 text-center rounded-[24px] bg-[#f7f7f7] border border-[#efefef]">
+            <div className="py-14 text-center rounded-[24px] bg-[#f7f7f7] border border-[#E5E7EB]">
               <div className="text-[18px] font-medium text-[#282828] mb-2">
                 Ничего не найдено
               </div>
@@ -327,7 +327,7 @@ export default function IdeasGalleryPage() {
                   setTagFilter("all");
                   setTypeFilter("all");
                 }}
-                className="rounded-[10px] bg-[#65aae0] text-white"
+                className="rounded-[10px] bg-[#0052CC] text-white"
               >
                 Сбросить фильтры
               </Button>
@@ -360,7 +360,7 @@ export default function IdeasGalleryPage() {
                     type="button"
                     onClick={(e) => handleLike(item.id, e)}
                     aria-label={`Нравится (${item.likes})`}
-                    className="absolute top-4 right-4 max-[550px]:top-2.5 max-[550px]:right-2.5 inline-flex items-center gap-1.5 px-3.5 py-1.5 max-[550px]:px-2.5 max-[550px]:py-1 rounded-full bg-[#ff5f76] hover:opacity-95 text-white text-[13px] font-medium cursor-pointer transition-colors"
+                    className="absolute top-4 right-4 max-[550px]:top-2.5 max-[550px]:right-2.5 inline-flex items-center gap-1.5 px-3.5 py-1.5 max-[550px]:px-2.5 max-[550px]:py-1 rounded-full bg-[#DC2626] hover:opacity-95 text-white text-[13px] font-medium cursor-pointer transition-colors"
                   >
                     <HeartIcon className="w-3.5 h-3.5" filled={item.likedByMe} />
                     <span>{item.likes}</span>
@@ -403,7 +403,7 @@ export default function IdeasGalleryPage() {
                 type="button"
                 variant="outline"
                 onClick={() => setVisibleCount((prev) => prev + 8)}
-                className="h-11 px-8 max-[550px]:w-full rounded-[10px] border-[#dedede] text-[#65aae0] hover:text-[#3c8de2] hover:border-[#65aae0] font-medium uppercase cursor-pointer"
+                className="h-11 px-8 max-[550px]:w-full rounded-[10px] border-[#dedede] text-[#0052CC] hover:text-[#0043A8] hover:border-[#0052CC] font-medium uppercase cursor-pointer"
               >
                 ПОКАЗАТЬ ЕЩЕ
               </Button>
@@ -461,7 +461,7 @@ export default function IdeasGalleryPage() {
                   type="button"
                   onClick={() => handleLike(selectedItem.id)}
                   className={`inline-flex items-center gap-2 px-5 py-2 rounded-full text-white text-[14px] font-medium cursor-pointer ${
-                    selectedItem.likedByMe ? "bg-[#ff5f76]" : "bg-[#ff5f76]/85"
+                    selectedItem.likedByMe ? "bg-[#DC2626]" : "bg-[#DC2626]/85"
                   }`}
                 >
                   <HeartIcon className="w-4 h-4" filled={selectedItem.likedByMe} />

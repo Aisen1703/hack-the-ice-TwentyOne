@@ -48,9 +48,9 @@ export function IdeaVoteCard({
 
   return (
     <div
-      className={`border-b border-[#efefef] py-6 first:pt-2 transition-colors ${
+      className={`border-b border-[#E5E7EB] py-6 first:pt-2 transition-colors ${
         compact
-          ? "rounded-[16px] border border-[#efefef] p-5 bg-white shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
+          ? "rounded-[16px] border border-[#E5E7EB] p-5 bg-white shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
           : ""
       }`}
     >
@@ -66,7 +66,7 @@ export function IdeaVoteCard({
             onClick={() => onOpenDetail(idea)}
             className="text-left group cursor-pointer"
           >
-            <div className="text-[18px] leading-6 font-semibold text-[#282828] group-hover:text-[#65aae0] transition-colors mb-1.5">
+            <div className="text-[18px] leading-6 font-semibold text-[#282828] group-hover:text-[#0052CC] transition-colors mb-1.5">
               {idea.title}
             </div>
           </button>
@@ -87,7 +87,7 @@ export function IdeaVoteCard({
                   key={`${idea.id}-ph-${idx}`}
                   type="button"
                   onClick={() => onOpenDetail(idea)}
-                  className="w-11 h-11 rounded-[6px] overflow-hidden border border-[#efefef] cursor-pointer"
+                  className="w-11 h-11 rounded-[6px] overflow-hidden border border-[#E5E7EB] cursor-pointer"
                 >
                   <img
                     src={photo}
@@ -114,8 +114,8 @@ export function IdeaVoteCard({
               aria-label="Поддержать идею"
               className={`flex-1 h-12 rounded-[10px] border flex items-center justify-center transition-colors cursor-pointer ${
                 idea.userVote === "like"
-                  ? "bg-[#12cf90] border-[#12cf90] text-white"
-                  : "bg-white border-[#efefef] text-[#12cf90] hover:bg-[#eefcf7]"
+                  ? "bg-[#059669] border-[#059669] text-white"
+                  : "bg-white border-[#E5E7EB] text-[#059669] hover:bg-[#eefcf7]"
               }`}
             >
               <ThumbUpIcon className="w-5 h-5" />
@@ -126,8 +126,8 @@ export function IdeaVoteCard({
               aria-label="Против идеи"
               className={`flex-1 h-12 rounded-[10px] border flex items-center justify-center transition-colors cursor-pointer ${
                 idea.userVote === "dislike"
-                  ? "bg-[#ff5f76] border-[#ff5f76] text-white"
-                  : "bg-white border-[#efefef] text-[#ff5f76] hover:bg-[#fff2f4]"
+                  ? "bg-[#DC2626] border-[#DC2626] text-white"
+                  : "bg-white border-[#E5E7EB] text-[#DC2626] hover:bg-[#fff2f4]"
               }`}
             >
               <ThumbDownIcon className="w-5 h-5" />
@@ -144,7 +144,7 @@ export function IdeaVoteCard({
               <button
                 type="button"
                 onClick={() => onOpenDetail(idea)}
-                className="inline-flex items-center gap-1 text-[#8a8a8a] hover:text-[#65aae0] cursor-pointer"
+                className="inline-flex items-center gap-1 text-[#8a8a8a] hover:text-[#0052CC] cursor-pointer"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
                 <span>{idea.comments.length}</span>
@@ -166,8 +166,8 @@ export function IdeaVoteCard({
             aria-label="Голосовать за идею"
             className={`w-[56px] h-[56px] rounded-[12px] border flex items-center justify-center transition-all cursor-pointer ${
               idea.userVote === "like"
-                ? "bg-[#12cf90] border-[#12cf90] text-white shadow-sm"
-                : "bg-white border-[#efefef] text-[#12cf90] hover:bg-[#eefcf7] hover:border-[#12cf90]/40"
+                ? "bg-[#059669] border-[#059669] text-white shadow-sm"
+                : "bg-white border-[#E5E7EB] text-[#059669] hover:bg-[#eefcf7] hover:border-[#059669]/40"
             }`}
           >
             <ThumbUpIcon className="w-5 h-5" />
@@ -179,8 +179,8 @@ export function IdeaVoteCard({
             aria-label="Голосовать против идеи"
             className={`w-[56px] h-[56px] rounded-[12px] border flex items-center justify-center transition-all cursor-pointer ${
               idea.userVote === "dislike"
-                ? "bg-[#ff5f76] border-[#ff5f76] text-white shadow-sm"
-                : "bg-white border-[#efefef] text-[#ff5f76] hover:bg-[#fff2f4] hover:border-[#ff5f76]/40"
+                ? "bg-[#DC2626] border-[#DC2626] text-white shadow-sm"
+                : "bg-white border-[#E5E7EB] text-[#DC2626] hover:bg-[#fff2f4] hover:border-[#DC2626]/40"
             }`}
           >
             <ThumbDownIcon className="w-5 h-5" />

@@ -2,7 +2,7 @@ import React from "react";
 
 export function GorodIdeyLogo({
   className = "w-[45px] h-[57px]",
-  color = "#65aae0",
+  color = "#0052CC",
 }: {
   className?: string;
   color?: string;
@@ -39,7 +39,7 @@ export function CrossProjectsShieldIcon({ className = "w-8 h-8" }: { className?:
         <path
           d="M24.394,2H5.58A2.822,2.822,0,0,0,3,4.576V23.031c0,.641.452,1.576,1.994,2.307,1.011.474,8.483,4.409,8.975,4.55a2.175,2.175,0,0,0,1.343.013c.984-.436,9.547-4.486,10.172-4.9A2.968,2.968,0,0,0,27,22.506V4.589A2.64,2.64,0,0,0,24.394,2Zm-1.05,21.172c-.505.333-7.326,3.55-8.111,3.9a1.715,1.715,0,0,1-1.077-.013C13.77,26.94,7.813,23.8,7,23.428a1.858,1.858,0,0,1-1.316-1.82L5.7,6.063C5.7,5,6.178,4.576,6.856,4.576H23.011c.931,0,1.237.538,1.237,1.32,0,.487.013,14.931.013,15.341A1.9,1.9,0,0,1,23.343,23.172Z"
           transform="translate(-3 -2)"
-          fill="#65aae0"
+          fill="#0052CC"
         />
       </g>
     </svg>
@@ -205,10 +205,10 @@ export function ExternalPlatformIcon({ id }: { id: string }) {
     case "deti":
       return (
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" className="w-20 h-20 rounded-[19px] shadow-xs" aria-hidden="true">
-          <rect width="80" height="80" fill="#ffffff" rx="19" stroke="#efefef" strokeWidth="1.5" />
+          <rect width="80" height="80" fill="#ffffff" rx="19" stroke="#E5E7EB" strokeWidth="1.5" />
           <rect x="8" y="16" width="64" height="48" rx="12" fill="#f7f9fc" />
           <circle cx="24" cy="34" r="10" fill="#ffb867" />
-          <circle cx="42" cy="32" r="11" fill="#ff5f76" />
+          <circle cx="42" cy="32" r="11" fill="#DC2626" />
           <circle cx="58" cy="36" r="9" fill="#00aeef" />
           <text x="40" y="57" textAnchor="middle" fill="#1473e6" fontSize="11" fontWeight="800" fontFamily="Arial, sans-serif">ДЕТЯМ</text>
         </svg>
@@ -247,7 +247,7 @@ export function ExternalPlatformIcon({ id }: { id: string }) {
     default:
       return (
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" className="w-20 h-20 rounded-[19px] shadow-xs" aria-hidden="true">
-          <rect width="44" height="44" fill="#ffffff" rx="10" stroke="#efefef" strokeWidth="1" />
+          <rect width="44" height="44" fill="#ffffff" rx="10" stroke="#E5E7EB" strokeWidth="1" />
           <path fill="#e31e33" fillRule="evenodd" d="M26 30.8c1.5.1 2.4-.8 2.4-2.4V12.5a.6.6 0 0 0-.6-.6H12.6a.6.6 0 0 0-.6.6v16.1a1.9 1.9 0 0 0 2 1.8h4.5c.6 0 .7 0 .7.5v3l2.2-2.1a5.5 5.5 0 0 1 4.6-1ZM14.2 28.4V14.1h12v14.3h-8.5a2.5 2.5 0 0 0-3.5 0Z" />
         </svg>
       );

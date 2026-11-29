@@ -65,7 +65,7 @@ export default function SpecialProjectsPage() {
                 <div className="text-[36px] max-[550px]:text-[28px] font-extrabold text-[#1473e6] leading-tight">
                   ГОРОД ИДЕЙ
                 </div>
-                <div className="text-[28px] max-[550px]:text-[22px] italic font-semibold text-[#65aae0] mb-4">
+                <div className="text-[28px] max-[550px]:text-[22px] italic font-semibold text-[#0052CC] mb-4">
                   Мечты
                 </div>
                 <Button
@@ -82,7 +82,7 @@ export default function SpecialProjectsPage() {
               </div>
 
               <div className="hidden sm:flex items-center gap-4">
-                <div className="w-16 h-16 rounded-full bg-[#12cf90] text-white flex items-center justify-center shadow-lg">
+                <div className="w-16 h-16 rounded-full bg-[#059669] text-white flex items-center justify-center shadow-lg">
                   <CheckCircle2 className="w-9 h-9" />
                 </div>
                 <div className="w-14 h-14 rounded-full bg-[#ff840a] text-white flex items-center justify-center text-[26px] font-bold shadow-lg">
@@ -145,7 +145,7 @@ export default function SpecialProjectsPage() {
                       carouselRef.current?.scrollBy({ left: -300, behavior: "smooth" })
                     }
                     aria-label="Предыдущие проекты"
-                    className="absolute -left-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center text-[#282828] hover:text-[#65aae0] cursor-pointer"
+                    className="absolute -left-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center text-[#282828] hover:text-[#0052CC] cursor-pointer"
                   >
                     <SliderArrowLeftIcon className="w-5 h-5" />
                   </button>
@@ -185,7 +185,7 @@ export default function SpecialProjectsPage() {
                       carouselRef.current?.scrollBy({ left: 300, behavior: "smooth" })
                     }
                     aria-label="Следующие проекты"
-                    className="absolute -right-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center text-[#282828] hover:text-[#65aae0] cursor-pointer"
+                    className="absolute -right-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center text-[#282828] hover:text-[#0052CC] cursor-pointer"
                   >
                     <SliderArrowRightIcon className="w-5 h-5" />
                   </button>
@@ -205,7 +205,7 @@ export default function SpecialProjectsPage() {
           {selectedProject && (
             <>
               <DialogHeader>
-                <div className="text-[12px] font-semibold uppercase text-[#65aae0] mb-1">
+                <div className="text-[12px] font-semibold uppercase text-[#0052CC] mb-1">
                   {selectedProject.subtitle}
                 </div>
                 <DialogTitle className="text-[22px] font-bold text-[#282828]">
@@ -239,7 +239,7 @@ export default function SpecialProjectsPage() {
               <div className="flex gap-3">
                 <a
                   href="/propose/"
-                  className="flex-1 inline-flex items-center justify-center h-11 rounded-[12px] bg-[#65aae0] hover:bg-[#3c8de2] text-white text-[14px] font-medium uppercase"
+                  className="flex-1 inline-flex items-center justify-center h-11 rounded-[12px] bg-[#0052CC] hover:bg-[#0043A8] text-white text-[14px] font-medium uppercase"
                 >
                   Предложить идею
                 </a>
@@ -270,7 +270,7 @@ export default function SpecialProjectsPage() {
 
           {quizStep < QUIZ_QUESTIONS.length ? (
             <div className="flex flex-col gap-3 mt-2">
-              <div className="text-[12px] font-medium text-[#65aae0] uppercase">
+              <div className="text-[12px] font-medium text-[#0052CC] uppercase">
                 Вопрос {quizStep + 1} из {QUIZ_QUESTIONS.length}
               </div>
               <div className="text-[16px] font-semibold text-[#282828]">
@@ -282,7 +282,7 @@ export default function SpecialProjectsPage() {
                     key={opt}
                     type="button"
                     onClick={() => handleAnswer(idx)}
-                    className="w-full text-left px-4 py-3 rounded-[12px] border border-[#dedede] hover:border-[#65aae0] hover:bg-[#eefbff] text-[14px] font-medium text-[#282828] transition-colors cursor-pointer"
+                    className="w-full text-left px-4 py-3 rounded-[12px] border border-[#dedede] hover:border-[#0052CC] hover:bg-[#eefbff] text-[14px] font-medium text-[#282828] transition-colors cursor-pointer"
                   >
                     {opt}
                   </button>
@@ -291,7 +291,7 @@ export default function SpecialProjectsPage() {
             </div>
           ) : (
             <div className="text-center py-4 flex flex-col items-center gap-3">
-              <div className="w-12 h-12 rounded-full bg-[#12cf90]/15 text-[#12cf90] flex items-center justify-center">
+              <div className="w-12 h-12 rounded-full bg-[#059669]/15 text-[#059669] flex items-center justify-center">
                 <CheckCircle2 className="w-7 h-7" />
               </div>
               <div className="text-[18px] font-semibold text-[#282828]">
@@ -303,7 +303,7 @@ export default function SpecialProjectsPage() {
               <Button
                 type="button"
                 onClick={() => setGameOpen(false)}
-                className="h-10 px-6 rounded-[10px] bg-[#65aae0] text-white"
+                className="h-10 px-6 rounded-[10px] bg-[#0052CC] text-white"
               >
                 Закрыть
               </Button>
