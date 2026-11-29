@@ -1,0 +1,310 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@font-face {
+  font-family: "golosFont";
+  src: url("/fonts/golos-cyr-ext.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+
+@font-face {
+  font-family: "golosFont";
+  src: url("/fonts/golos-cyr.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+  font-family: "golosFont";
+  src: url("/fonts/golos-lat-ext.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "golosFont";
+  src: url("/fonts/golos-lat.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "golosFont Fallback";
+  src: local("Arial");
+  ascent-override: 90.27%;
+  descent-override: 20.26%;
+  line-gap-override: 0%;
+  size-adjust: 108.57%;
+}
+
+@theme inline {
+  --font-sans: golosFont, "golosFont Fallback", var(--font-golos), "Golos Text", Arial, sans-serif;
+  --font-heading: golosFont, "golosFont Fallback", var(--font-golos), "Golos Text", Arial, sans-serif;
+  --font-secondary: var(--font-pt-sans), "PT Sans", Arial, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-mos-blue: #65aae0;
+  --color-mos-blue-hover: #3c8de2;
+  --color-mos-blue-dark: #1473e6;
+  --color-mos-bright-blue: #00aeef;
+  --color-mos-text: #282828;
+  --color-mos-secondary: #8a8a8a;
+  --color-mos-gray: #efefef;
+  --color-mos-gray2: #dedede;
+  --color-mos-light-gray: #f2f4f7;
+  --color-mos-light-gray2: #f7f7f7;
+  --color-mos-footer: #fafafa;
+  --color-mos-pink: #ff5f76;
+  --color-mos-green: #12cf90;
+  --color-mos-green-light: #0dcd9c;
+  --color-mos-purple: #a69cef;
+  --color-mos-yellow: #ffb867;
+  --color-mos-red: #c22222;
+  --color-mos-red-ui: #ff6677;
+  --color-mos-light-blue: #eefbff;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-3xl: 32px;
+
+  --breakpoint-phone: 550px;
+  --breakpoint-tablet: 834px;
+  --breakpoint-laptop: 1024px;
+  --breakpoint-desktop: 1280px;
+}
+
+:root {
+  --base-blue: #65aae0;
+  --base-bright-blue: #00aeef;
+  --base-dark-blue: #1473e6;
+  --base-dark-gray: #575756;
+  --base-dark-gray2: #757679;
+  --base-graphite: #404040;
+  --base-gray: #efefef;
+  --base-gray2: #dedede;
+  --base-green: #12cf90;
+  --base-light: #ffffff;
+  --base-light-gray: #f2f4f7;
+  --base-light-gray2: #f7f7f7;
+  --base-ligth-blue: #eefbff;
+  --base-link: var(--base-blue);
+  --base-link-hover: #22bbf4;
+  --base-pink: #ff5f76;
+  --base-purple: #a69cef;
+  --base-red: #c22222;
+  --base-red-ui: #ff6677;
+  --base-text: #282828;
+  --base-text-secondary: #8a8a8a;
+  --base-yellow: #ffb867;
+  --color-primary: #65aae0;
+
+  --background: #ffffff;
+  --foreground: #282828;
+  --card: #ffffff;
+  --card-foreground: #282828;
+  --popover: #ffffff;
+  --popover-foreground: #282828;
+  --primary: #65aae0;
+  --primary-foreground: #ffffff;
+  --secondary: #f2f4f7;
+  --secondary-foreground: #282828;
+  --muted: #f7f7f7;
+  --muted-foreground: #8a8a8a;
+  --accent: #eefbff;
+  --accent-foreground: #282828;
+  --destructive: #ff6677;
+  --border: #dedede;
+  --input: #dedede;
+  --ring: #65aae0;
+  --radius: 0.75rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    font-family: golosFont, "golosFont Fallback", var(--font-golos), "Golos Text", Arial, sans-serif;
+    color: var(--base-text);
+    background-color: #ffffff;
+    overflow-x: hidden;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: golosFont, "golosFont Fallback", var(--font-golos), "Golos Text", Arial, sans-serif;
+    font-size: 16px;
+    color: var(--base-text);
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* Top Moscow ecosystem bar with #19172f base color */
+.mos-topbar-bg {
+  background-color: #19172f;
+  background-image: linear-gradient(
+      90deg,
+      rgba(15, 18, 49, 0) 18.3%,
+      #0f1231 24.84% 78.29%,
+      rgba(0, 0, 0, 0) 99.49%
+    ),
+    linear-gradient(185deg, #00173e 18.83%, #0d0847 64.64%, #2e0e8d 80.74%);
+}
+
+/* 3D angled sphere cards matching original crowd.mos.ru */
+.sphere-pill-card {
+  border-radius: 8px;
+  cursor: pointer;
+  background: linear-gradient(#f9f4f9 0%, #d4e0e6 100%);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  height: 80px;
+  padding: 0 8px 0 16px;
+  text-decoration: none;
+}
+
+@media (max-width: 834px) {
+  .sphere-pill-card {
+    height: 62px;
+    padding: 0 4px 0 12px;
+  }
+}
+
+.sphere-pill-fill-wrapper {
+  border-radius: 8px;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transform: translateZ(0);
+}
+
+.sphere-pill-fill {
+  --translate-x: -49.8%;
+  pointer-events: none;
+  width: 500%;
+  height: 120%;
+  transform: translate(var(--translate-x), -50%) rotateY(-75deg) rotateX(30deg);
+  transition: transform 0.2s ease;
+  position: absolute;
+  top: 50%;
+  left: 0;
+}
+
+.sphere-pill-fill::before,
+.sphere-pill-fill::after {
+  content: "";
+  background-color: inherit;
+  border-radius: 24px;
+  position: absolute;
+  inset: 0;
+}
+
+.sphere-pill-fill::before {
+  filter: brightness(70%);
+}
+
+.sphere-pill-fill::after {
+  bottom: 4px;
+}
+
+.sphere-pill-card:hover .sphere-pill-fill {
+  --translate-x: -40%;
+}
+
+/* Mobile vertical sphere card */
+.sphere-mobile-card {
+  border-radius: 24px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  width: 112px;
+  min-width: 112px;
+  height: 152px;
+  padding: 18px 6px 14px;
+  text-decoration: none;
+}
+
+.sphere-mobile-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: inherit;
+  filter: brightness(78%);
+  z-index: 0;
+}
+
+.sphere-mobile-card::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 4px 0;
+  background-color: inherit;
+  border-radius: 24px;
+  z-index: 0;
+}
+
+/* Hide scrollbars nicely in horizontal sliders */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Archive staggered grid */
+@media (min-width: 701px) {
+  .archive-staggered-item:nth-child(2n) {
+    margin-top: 32px;
+  }
+}
+@media (min-width: 701px) and (max-width: 1200px) {
+  .archive-staggered-item:nth-child(2n) {
+    margin-top: 0;
+  }
+  .archive-staggered-item:nth-child(3n + 2) {
+    margin-top: 32px;
+  }
+}
