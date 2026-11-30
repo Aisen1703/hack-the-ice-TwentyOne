@@ -336,7 +336,7 @@ class NsfwImageAdapter:
             arr = (arr - mean) / std
             inp = self._session.get_inputs()[0]
             shape = inp.shape
-            if len(shape) == 4 and shape[1] == 3:
+            if len(shape) == 4 and shape[-1] != 3:
                 tensor = np.transpose(arr, (2, 0, 1))[None, ...]
             else:
                 tensor = arr[None, ...]
