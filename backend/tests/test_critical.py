@@ -580,3 +580,44 @@ async def test_alembic_handles_percent_encoded_windows_drive_url(tmp_path: Path)
         await run_migrations(target_engine=eng, database_url=real_encoded_url)
     finally:
         await eng.dispose()
+
+
+def test_nsfw_onnx_symbolic_and_nhwc_shape_transpose():
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from app.moderation import NsfwImageAdapter
+
+    img = Image.new("RGB", (32, 32), color=(100, 120, 140))
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG")
+    image_bytes = buf.getvalue()
+
+    class FakeSession:
+        def __init__(self, shape):
+            self._shape = shape
+            self.seen_shapes = []
+
+        def get_inputs(self):
+            return [SimpleNamespace(name="pixel_values", shape=self._shape)]
+
+        def run(self, _outputs, feeds):
+            tensor = feeds["pixel_values"]
+            self.seen_shapes.append(tensor.shape)
+            return [np.array([[2.0, -2.0]], dtype=np.float32)]
+
+    for nchw_shape in (["batch_size", "num_channels", "height", "width"], ["batch", 3, 224, 224]):
+        adapter = NsfwImageAdapter()
+        sess = FakeSession(nchw_shape)
+        adapter._session = sess
+        score = adapter._infer_onnx(image_bytes)
+        assert score is not None
+        assert sess.seen_shapes == [(1, 3, 224, 224)]
+
+    adapter_nhwc = NsfwImageAdapter()
+    sess_nhwc = FakeSession([1, 224, 224, 3])
+    adapter_nhwc._session = sess_nhwc
+    score_nhwc = adapter_nhwc._infer_onnx(image_bytes)
+    assert score_nhwc is not None
+    assert sess_nhwc.seen_shapes == [(1, 224, 224, 3)]

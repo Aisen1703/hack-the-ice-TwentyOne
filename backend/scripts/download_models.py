@@ -20,8 +20,8 @@ MODEL_SPECS: dict[str, dict[str, object]] = {
         "subdir": "rubert-tiny2-toxic",
         "description": "cointegrated/rubert-tiny-toxicity (ONNX + tokenizer.json)",
         "files": {
-            "model.onnx": "https://huggingface.co/cointegrated/rubert-tiny-toxicity/resolve/main/onnx/model_quantized.onnx",
-            "tokenizer.json": "https://huggingface.co/cointegrated/rubert-tiny-toxicity/resolve/main/tokenizer.json",
+            "model.onnx": "https://huggingface.co/aafoninsky/rubert-tiny-toxicity-onnx/resolve/main/onnx/model_quantized.onnx",
+            "tokenizer.json": "https://huggingface.co/aafoninsky/rubert-tiny-toxicity-onnx/resolve/main/tokenizer.json",
         },
         "hf_export_hint": (
             "optimum-cli export onnx --model cointegrated/rubert-tiny-toxicity "
@@ -32,7 +32,7 @@ MODEL_SPECS: dict[str, dict[str, object]] = {
         "subdir": "nsfw",
         "description": "Falconsai/nsfw_image_detection (ONNX)",
         "files": {
-            "model.onnx": "https://huggingface.co/Falconsai/nsfw_image_detection/resolve/main/onnx/model.onnx",
+            "model.onnx": "https://huggingface.co/onnx-community/nsfw_image_detection-ONNX/resolve/main/onnx/model_quantized.onnx",
         },
         "hf_export_hint": (
             "optimum-cli export onnx --model Falconsai/nsfw_image_detection "
