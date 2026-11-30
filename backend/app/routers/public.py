@@ -1,0 +1,823 @@
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
+from sqlalchemy import case, func, or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.db import get_db
+from app.llm_adapter import normalize_category
+from app.models import (
+    Comment,
+    District,
+    Idea,
+    IdeaPhoto,
+    IdeaSupport,
+    PointEvent,
+    Survey,
+    SurveyOption,
+    User,
+    Vote,
+    VoteAuditAttempt,
+)
+from app.moderation import moderate_comment, moderate_idea, nsfw_adapter
+from app.points import award_points
+from app.rate_limit import enforce_idea_rate_limit, enforce_ip_rate_limit, enforce_vote_rate_limit
+from app.routers.auth import user_to_out
+from app.schemas import (
+    CabinetOut,
+    CommentCreateIn,
+    CommentOut,
+    DistrictOut,
+    IdeaDetailOut,
+    IdeaMapPinOut,
+    IdeaOut,
+    IdeaPhotoOut,
+    LeaderboardRowOut,
+    PointEventOut,
+    SurveyOptionOut,
+    SurveyOut,
+    VoteIn,
+    VoteOut,
+)
+from app.security import (
+    MAX_PHOTOS_PER_IDEA,
+    get_current_user,
+    get_optional_user,
+    hash_ip,
+    save_sanitized_photo,
+)
+
+router = APIRouter(prefix="/api", tags=["public"])
+
+PUBLIC_IDEA_STATUSES = ("published", "voting", "planned", "in_progress", "completed")
+
+
+async def build_idea_out(
+    db: AsyncSession,
+    idea: Idea,
+    current_user: User | None = None,
+    include_report: bool = False,
+) -> IdeaOut:
+    supported = False
+    if current_user:
+        sup = await db.execute(
+            select(IdeaSupport.id).where(
+                IdeaSupport.idea_id == idea.id,
+                IdeaSupport.phone_normalized == current_user.phone_normalized,
+            )
+        )
+        supported = sup.scalar_one_or_none() is not None
+
+    linked_survey_id = (
+        await db.execute(select(Survey.id).where(Survey.idea_id == idea.id).order_by(Survey.id))
+    ).scalars().first()
+
+    comments_count = (
+        await db.execute(
+            select(func.count(Comment.id)).where(
+                Comment.idea_id == idea.id, Comment.status == "published"
+            )
+        )
+    ).scalar_one()
+
+    return IdeaOut(
+        id=idea.id,
+        district_id=idea.district_id,
+        district_label=idea.district.label if idea.district else "",
+        district_label_sah=idea.district.label_sah if idea.district else "",
+        category=idea.category,
+        title=idea.title,
+        title_sah=idea.title_sah,
+        description=idea.description,
+        description_sah=idea.description_sah,
+        latitude=float(idea.latitude) if idea.latitude is not None else None,
+        longitude=float(idea.longitude) if idea.longitude is not None else None,
+        status=idea.status,
+        duplicate_of_id=idea.duplicate_of_id,
+        rejection_reason=idea.rejection_reason,
+        official_reply=idea.official_reply,
+        official_reply_sah=idea.official_reply_sah,
+        official_reply_at=idea.official_reply_at,
+        before_photo_url=idea.before_photo_url,
+        after_photo_url=idea.after_photo_url,
+        support_count=idea.support_count,
+        supported_by_me=supported,
+        linked_survey_id=linked_survey_id,
+        photos=[
+            IdeaPhotoOut(
+                id=p.id,
+                url=p.url,
+                content_type=p.content_type,
+                size_bytes=p.size_bytes,
+                nsfw_score=p.nsfw_score,
+                nsfw_flagged=p.nsfw_flagged,
+            )
+            for p in idea.photos
+        ],
+        comments_count=comments_count,
+        moderation_report=idea.moderation_report if include_report else None,
+        created_at=idea.created_at,
+    )
+
+
+async def build_survey_out(
+    db: AsyncSession, survey: Survey, current_user: User | None = None
+) -> SurveyOut:
+    counts_rows = (
+        await db.execute(
+            select(Vote.option_id, func.count(Vote.id))
+            .where(Vote.survey_id == survey.id)
+            .group_by(Vote.option_id)
+        )
+    ).all()
+    counts_map = {opt_id: int(cnt) for opt_id, cnt in counts_rows}
+    total_votes = sum(counts_map.values())
+
+    user_voted_option_id: int | None = None
+    if current_user:
+        cond = Vote.phone_normalized == current_user.phone_normalized
+        if current_user.esia_oid:
+            cond = or_(cond, Vote.esia_oid == current_user.esia_oid)
+        stmt = select(Vote.option_id).where(Vote.survey_id == survey.id, cond)
+        user_voted_option_id = (await db.execute(stmt)).scalars().first()
+
+    raw_counts = [counts_map.get(opt.id, 0) for opt in survey.options]
+    if total_votes > 0:
+        percents = [round((cnt / total_votes) * 100.0, 1) for cnt in raw_counts]
+        diff = round(100.0 - sum(percents), 1)
+        if diff != 0.0 and raw_counts:
+            max_idx = max(range(len(raw_counts)), key=lambda i: raw_counts[i])
+            percents[max_idx] = round(percents[max_idx] + diff, 1)
+    else:
+        percents = [0.0 for _ in survey.options]
+
+    options_out = [
+        SurveyOptionOut(
+            id=opt.id,
+            text=opt.text,
+            text_sah=opt.text_sah,
+            votes_count=cnt,
+            percent=pct,
+        )
+        for opt, cnt, pct in zip(survey.options, raw_counts, percents)
+    ]
+
+    return SurveyOut(
+        id=survey.id,
+        idea_id=survey.idea_id,
+        district_id=survey.district_id,
+        district_label=survey.district.label if survey.district else None,
+        district_label_sah=survey.district.label_sah if survey.district else None,
+        category=survey.category,
+        question=survey.question,
+        question_sah=survey.question_sah,
+        description=survey.description,
+        description_sah=survey.description_sah,
+        status=survey.status,
+        is_protected=bool(survey.is_protected or survey.id == 1),
+        implementation_status=survey.implementation_status,
+        decision_text=survey.decision_text,
+        decision_text_sah=survey.decision_text_sah,
+        before_photo_url=survey.before_photo_url,
+        after_photo_url=survey.after_photo_url,
+        starts_at=survey.starts_at,
+        ends_at=survey.ends_at,
+        total_votes=total_votes,
+        already_voted=user_voted_option_id is not None,
+        user_voted_option_id=user_voted_option_id,
+        options=options_out,
+    )
+
+
+@router.get("/districts", response_model=list[DistrictOut])
+async def list_districts(db: AsyncSession = Depends(get_db)):
+    rows = (await db.execute(select(District).order_by(District.id))).scalars().all()
+    return [DistrictOut(id=d.id, slug=d.slug, label=d.label, label_sah=d.label_sah) for d in rows]
+
+
+@router.get("/ideas", response_model=list[IdeaOut])
+async def list_ideas(
+    district_id: int | None = Query(default=None),
+    category: str | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
+    q: str | None = Query(default=None),
+    mine: bool = Query(default=False),
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(get_optional_user),
+):
+    stmt = (
+        select(Idea)
+        .options(selectinload(Idea.district), selectinload(Idea.photos))
+        .order_by(Idea.created_at.desc())
+    )
+    if mine:
+        if not current_user:
+            raise HTTPException(status_code=401, detail="Требуется авторизация для просмотра своих идей.")
+        stmt = stmt.where(
+            or_(
+                Idea.author_user_id == current_user.id,
+                Idea.author_phone == current_user.phone_normalized,
+            )
+        )
+    else:
+        stmt = stmt.where(Idea.status.in_(PUBLIC_IDEA_STATUSES))
+
+    if district_id:
+        stmt = stmt.where(Idea.district_id == district_id)
+    if category:
+        norm_cat = normalize_category(category) or category
+        stmt = stmt.where(Idea.category == norm_cat)
+    if status_filter:
+        stmt = stmt.where(Idea.status == status_filter)
+
+    ideas = (await db.execute(stmt)).scalars().all()
+
+    # Unicode-safe case-insensitive search (SQLite LIKE is ASCII-only for Cyrillic)
+    if q and q.strip():
+        needle = q.strip().lower()
+        ideas = [
+            idea
+            for idea in ideas
+            if needle in idea.title.lower()
+            or needle in idea.description.lower()
+            or needle in idea.title_sah.lower()
+            or needle in idea.description_sah.lower()
+        ]
+
+    return [await build_idea_out(db, idea, current_user) for idea in ideas]
+
+
+@router.get("/ideas/map", response_model=list[IdeaMapPinOut])
+async def list_ideas_map(
+    district_id: int | None = Query(default=None),
+    category: str | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = (
+        select(Idea)
+        .options(selectinload(Idea.district))
+        .where(Idea.status.in_(PUBLIC_IDEA_STATUSES))
+        .order_by(Idea.id.asc())
+    )
+    if district_id:
+        stmt = stmt.where(Idea.district_id == district_id)
+    if category:
+        norm_cat = normalize_category(category) or category
+        stmt = stmt.where(Idea.category == norm_cat)
+    if status_filter:
+        stmt = stmt.where(Idea.status == status_filter)
+
+    ideas = (await db.execute(stmt)).scalars().all()
+    survey_map_rows = (
+        await db.execute(select(Survey.idea_id, Survey.id).where(Survey.idea_id.is_not(None)))
+    ).all()
+    survey_by_idea = {idea_id: survey_id for idea_id, survey_id in survey_map_rows}
+
+    return [
+        IdeaMapPinOut(
+            id=idea.id,
+            district_id=idea.district_id,
+            district_label=idea.district.label if idea.district else "",
+            district_label_sah=idea.district.label_sah if idea.district else "",
+            category=idea.category,
+            title=idea.title,
+            title_sah=idea.title_sah,
+            status=idea.status,
+            latitude=float(idea.latitude) if idea.latitude is not None else None,
+            longitude=float(idea.longitude) if idea.longitude is not None else None,
+            support_count=idea.support_count,
+            linked_survey_id=survey_by_idea.get(idea.id),
+        )
+        for idea in ideas
+    ]
+
+
+@router.post("/ideas", response_model=IdeaOut, status_code=status.HTTP_201_CREATED)
+async def create_idea(
+    request: Request,
+    district_id: int = Form(...),
+    category: str = Form(...),
+    title: str = Form(...),
+    description: str = Form(...),
+    latitude: float | None = Form(default=None),
+    longitude: float | None = Form(default=None),
+    photos: list[UploadFile] = File(default=[]),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    await enforce_idea_rate_limit(request, current_user.phone_normalized)
+
+    norm_cat = normalize_category(category)
+    if norm_cat is None:
+        raise HTTPException(status_code=400, detail="Недопустимая категория инициативы.")
+    if len(title.strip()) < 5 or len(description.strip()) < 10:
+        raise HTTPException(
+            status_code=400,
+            detail="Заголовок (от 5 символов) и описание (от 10 символов) обязательны.",
+        )
+    if (latitude is None) != (longitude is None):
+        raise HTTPException(status_code=400, detail="Укажите обе координаты (latitude и longitude) или оставьте пустыми.")
+    if latitude is not None and not (-90.0 <= latitude <= 90.0 and -180.0 <= longitude <= 180.0):
+        raise HTTPException(status_code=400, detail="Некорректные географические координаты.")
+
+    district = (await db.execute(select(District).where(District.id == district_id))).scalar_one_or_none()
+    if district is None:
+        raise HTTPException(status_code=400, detail="Выбранный округ не найден.")
+
+    valid_files = [f for f in photos if f and f.filename]
+    if len(valid_files) > MAX_PHOTOS_PER_IDEA:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Можно прикрепить не более {MAX_PHOTOS_PER_IDEA} фотографий.",
+        )
+
+    saved_photos = []
+    nsfw_results = []
+    for f in valid_files:
+        orig_name = f.filename or ""
+        filename, url, ctype, size_bytes, clean_bytes = await save_sanitized_photo(f)
+        nsfw = nsfw_adapter.score_image(clean_bytes, filename=orig_name)
+        saved_photos.append((filename, url, ctype, size_bytes, nsfw["nsfw_score"], nsfw["is_nsfw_flagged"]))
+        nsfw_results.append(nsfw)
+
+    report = await moderate_idea(
+        db,
+        district_id=district_id,
+        category=norm_cat,
+        title=title.strip(),
+        description=description.strip(),
+        latitude=latitude,
+        longitude=longitude,
+        photo_results=nsfw_results,
+    )
+
+    idea = Idea(
+        author_user_id=current_user.id,
+        author_phone=current_user.phone_normalized,
+        district_id=district_id,
+        category=norm_cat,
+        title=title.strip(),
+        description=description.strip(),
+        latitude=latitude,
+        longitude=longitude,
+        status="pending_moderation",
+        moderation_report=report,
+    )
+    db.add(idea)
+    await db.flush()
+
+    for filename, url, ctype, size_bytes, nsfw_score, nsfw_flagged in saved_photos:
+        db.add(
+            IdeaPhoto(
+                idea_id=idea.id,
+                filename=filename,
+                url=url,
+                content_type=ctype,
+                size_bytes=size_bytes,
+                nsfw_score=nsfw_score,
+                nsfw_flagged=nsfw_flagged,
+            )
+        )
+
+    await db.commit()
+    loaded = (
+        await db.execute(
+            select(Idea)
+            .options(selectinload(Idea.district), selectinload(Idea.photos))
+            .where(Idea.id == idea.id)
+        )
+    ).scalar_one()
+    return await build_idea_out(db, loaded, current_user, include_report=True)
+
+
+@router.get("/ideas/{idea_id}", response_model=IdeaDetailOut)
+async def get_idea_detail(
+    idea_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(get_optional_user),
+):
+    idea = (
+        await db.execute(
+            select(Idea)
+            .options(selectinload(Idea.district), selectinload(Idea.photos))
+            .where(Idea.id == idea_id)
+        )
+    ).scalar_one_or_none()
+    if idea is None:
+        raise HTTPException(status_code=404, detail="Инициатива не найдена.")
+
+    is_author = current_user is not None and (
+        idea.author_user_id == current_user.id or idea.author_phone == current_user.phone_normalized
+    )
+    if idea.status in ("pending_moderation", "rejected", "merged") and not (
+        is_author or (current_user and current_user.is_moderator)
+    ):
+        raise HTTPException(status_code=404, detail="Инициатива находится на модерации.")
+
+    base = await build_idea_out(
+        db, idea, current_user, include_report=bool(current_user and current_user.is_moderator)
+    )
+    comments = (
+        await db.execute(
+            select(Comment)
+            .where(Comment.idea_id == idea.id, Comment.status == "published")
+            .order_by(Comment.created_at.asc())
+        )
+    ).scalars().all()
+
+    return IdeaDetailOut(
+        **base.model_dump(),
+        comments=[
+            CommentOut(
+                id=c.id,
+                idea_id=c.idea_id,
+                author_name=c.author_name,
+                body=c.body,
+                body_sah=c.body_sah,
+                status=c.status,
+                toxicity_score=c.toxicity_score,
+                moderation_reason=c.moderation_reason,
+                created_at=c.created_at,
+            )
+            for c in comments
+        ],
+    )
+
+
+@router.post("/ideas/{idea_id}/support", dependencies=[Depends(enforce_ip_rate_limit)])
+async def support_idea(
+    idea_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    idea = (await db.execute(select(Idea).where(Idea.id == idea_id))).scalar_one_or_none()
+    if idea is None or idea.status not in PUBLIC_IDEA_STATUSES:
+        raise HTTPException(status_code=404, detail="Инициатива не найдена.")
+
+    existing = (
+        await db.execute(
+            select(IdeaSupport).where(
+                IdeaSupport.idea_id == idea_id,
+                IdeaSupport.phone_normalized == current_user.phone_normalized,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing:
+        return {"idea_id": idea_id, "support_count": idea.support_count, "supported_by_me": True}
+
+    db.add(IdeaSupport(idea_id=idea_id, phone_normalized=current_user.phone_normalized))
+    idea.support_count += 1
+    await db.commit()
+    return {"idea_id": idea_id, "support_count": idea.support_count, "supported_by_me": True}
+
+
+@router.post(
+    "/ideas/{idea_id}/comments",
+    response_model=CommentOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(enforce_ip_rate_limit)],
+)
+async def create_comment(
+    idea_id: int,
+    payload: CommentCreateIn,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    idea = (await db.execute(select(Idea).where(Idea.id == idea_id))).scalar_one_or_none()
+    if idea is None or idea.status not in PUBLIC_IDEA_STATUSES:
+        raise HTTPException(status_code=404, detail="Инициатива недоступна для комментариев.")
+
+    mod = moderate_comment(payload.body.strip())
+    comment = Comment(
+        idea_id=idea_id,
+        author_user_id=current_user.id,
+        author_name=current_user.full_name,
+        body=payload.body.strip(),
+        status=mod["status"],
+        toxicity_score=mod["toxicity_score"],
+        moderation_reason=mod["reason"],
+    )
+    db.add(comment)
+    await db.commit()
+    await db.refresh(comment)
+    return CommentOut(
+        id=comment.id,
+        idea_id=comment.idea_id,
+        author_name=comment.author_name,
+        body=comment.body,
+        body_sah=comment.body_sah,
+        status=comment.status,
+        toxicity_score=comment.toxicity_score,
+        moderation_reason=comment.moderation_reason,
+        created_at=comment.created_at,
+    )
+
+
+@router.get("/surveys", response_model=list[SurveyOut])
+async def list_surveys(
+    district_id: int | None = Query(default=None),
+    category: str | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(get_optional_user),
+):
+    pinned_first = case((Survey.id == 1, 0), else_=1)
+    active_first = case((Survey.status == "active", 0), else_=1)
+    stmt = (
+        select(Survey)
+        .options(selectinload(Survey.options), selectinload(Survey.district))
+        .order_by(pinned_first, active_first, Survey.id.asc())
+    )
+    if district_id:
+        stmt = stmt.where(Survey.district_id == district_id)
+    if category:
+        norm_cat = normalize_category(category) or category
+        stmt = stmt.where(Survey.category == norm_cat)
+    if status_filter:
+        stmt = stmt.where(Survey.status == status_filter)
+
+    surveys = (await db.execute(stmt)).scalars().all()
+    return [await build_survey_out(db, s, current_user) for s in surveys]
+
+
+@router.get("/surveys/{survey_id}", response_model=SurveyOut)
+async def get_survey(
+    survey_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(get_optional_user),
+):
+    survey = (
+        await db.execute(
+            select(Survey)
+            .options(selectinload(Survey.options), selectinload(Survey.district))
+            .where(Survey.id == survey_id)
+        )
+    ).scalar_one_or_none()
+    if survey is None:
+        raise HTTPException(status_code=404, detail="Опрос не найден.")
+    return await build_survey_out(db, survey, current_user)
+
+
+@router.post("/surveys/{survey_id}/vote", response_model=VoteOut)
+async def cast_vote(
+    survey_id: int,
+    payload: VoteIn,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    # Strictly derive user_id, phone_normalized, esia_oid from JWT/session (current_user)
+    await enforce_vote_rate_limit(request, current_user.phone_normalized)
+
+    survey = (
+        await db.execute(
+            select(Survey)
+            .options(selectinload(Survey.options), selectinload(Survey.district))
+            .where(Survey.id == survey_id)
+        )
+    ).scalar_one_or_none()
+    if survey is None:
+        raise HTTPException(status_code=404, detail="Опрос не найден.")
+    if survey.status != "active":
+        raise HTTPException(status_code=400, detail="Голосование по этому опросу уже завершено.")
+
+    valid_opt_ids = {opt.id for opt in survey.options}
+    if payload.option_id not in valid_opt_ids:
+        raise HTTPException(status_code=400, detail="Выбран неверный вариант ответа.")
+
+    ip_digest = hash_ip(request)
+
+    # Pre-check for accurate audit reason (DB UNIQUE constraints still enforce race-condition safety)
+    dup_phone = (
+        await db.execute(
+            select(Vote.id).where(
+                Vote.survey_id == survey_id,
+                Vote.phone_normalized == current_user.phone_normalized,
+            )
+        )
+    ).scalar_one_or_none()
+
+    dup_esia = None
+    if current_user.esia_oid:
+        dup_esia = (
+            await db.execute(
+                select(Vote.id).where(
+                    Vote.survey_id == survey_id,
+                    Vote.esia_oid == current_user.esia_oid,
+                )
+            )
+        ).scalar_one_or_none()
+
+    if dup_phone is not None or dup_esia is not None:
+        reason = "duplicate_phone" if dup_phone is not None else "duplicate_esia_oid"
+        db.add(
+            VoteAuditAttempt(
+                survey_id=survey_id,
+                masked_phone=current_user.masked_phone,
+                masked_esia_oid=current_user.masked_esia_oid,
+                reason=reason,
+                ip_hash=ip_digest,
+            )
+        )
+        await db.commit()
+        msg = (
+            "Вы уже проголосовали в этом опросе (повтор по номеру телефона запрещён)."
+            if reason == "duplicate_phone"
+            else "Вы уже проголосовали в этом опросе (повтор по идентификатору ЕСИА запрещён)."
+        )
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=msg)
+
+    vote = Vote(
+        survey_id=survey_id,
+        option_id=payload.option_id,
+        user_id=current_user.id,
+        phone_normalized=current_user.phone_normalized,
+        masked_phone=current_user.masked_phone,
+        esia_oid=current_user.esia_oid,
+        masked_esia_oid=current_user.masked_esia_oid,
+        ip_hash=ip_digest,
+    )
+    db.add(vote)
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        err_text = str(exc).lower()
+        reason = "duplicate_esia_oid" if "esia_oid" in err_text else "duplicate_phone"
+        db.add(
+            VoteAuditAttempt(
+                survey_id=survey_id,
+                masked_phone=current_user.masked_phone,
+                masked_esia_oid=current_user.masked_esia_oid,
+                reason=reason,
+                ip_hash=ip_digest,
+            )
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Повторное голосование заблокировано системой защиты.",
+        )
+
+    points_awarded = await award_points(db, current_user.id, "vote_cast", survey_id)
+    await db.commit()
+
+    updated = await build_survey_out(db, survey, current_user)
+    return VoteOut(
+        survey_id=survey_id,
+        option_id=payload.option_id,
+        points_awarded=points_awarded,
+        message="Ваш голос учтён!",
+        survey=updated,
+    )
+
+
+@router.get("/results", response_model=list[SurveyOut])
+async def list_public_results(
+    district_id: int | None = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+):
+    """Public outcomes & decisions screen (no auth required), including Before/After photos."""
+    stmt = (
+        select(Survey)
+        .options(selectinload(Survey.options), selectinload(Survey.district))
+        .where(or_(Survey.status == "closed", Survey.implementation_status == "completed"))
+        .order_by(Survey.ends_at.desc(), Survey.id.desc())
+    )
+    if district_id:
+        stmt = stmt.where(Survey.district_id == district_id)
+    surveys = (await db.execute(stmt)).scalars().all()
+    return [await build_survey_out(db, s, None) for s in surveys]
+
+
+@router.get("/leaderboard", response_model=list[LeaderboardRowOut])
+async def get_leaderboard(
+    district_id: int | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = select(User).where(User.is_moderator.is_(False))
+
+    if district_id is not None:
+        idea_authors = select(Idea.author_user_id).where(
+            Idea.district_id == district_id, Idea.author_user_id.is_not(None)
+        )
+        survey_voters = (
+            select(Vote.user_id)
+            .join(Survey, Vote.survey_id == Survey.id)
+            .where(Survey.district_id == district_id, Vote.user_id.is_not(None))
+        )
+        stmt = stmt.where(or_(User.id.in_(idea_authors), User.id.in_(survey_voters)))
+
+    users = (
+        await db.execute(stmt.order_by(User.points.desc(), User.id.asc()).limit(limit))
+    ).scalars().all()
+
+    user_ids = [u.id for u in users]
+    ideas_counts: dict[int, int] = {}
+    votes_counts: dict[int, int] = {}
+    if user_ids:
+        idea_rows = (
+            await db.execute(
+                select(Idea.author_user_id, func.count(Idea.id))
+                .where(Idea.author_user_id.in_(user_ids))
+                .group_by(Idea.author_user_id)
+            )
+        ).all()
+        ideas_counts = {uid: int(cnt) for uid, cnt in idea_rows if uid is not None}
+
+        vote_rows = (
+            await db.execute(
+                select(Vote.user_id, func.count(Vote.id))
+                .where(Vote.user_id.in_(user_ids))
+                .group_by(Vote.user_id)
+            )
+        ).all()
+        votes_counts = {uid: int(cnt) for uid, cnt in vote_rows if uid is not None}
+
+    return [
+        LeaderboardRowOut(
+            rank=idx,
+            user_id=u.id,
+            full_name=u.full_name,
+            masked_phone=u.masked_phone,
+            is_esia_verified=u.is_esia_verified,
+            points=u.points or 0,
+            ideas_count=ideas_counts.get(u.id, 0),
+            votes_count=votes_counts.get(u.id, 0),
+        )
+        for idx, u in enumerate(users, start=1)
+    ]
+
+
+@router.get("/cabinet", response_model=CabinetOut)
+async def get_cabinet(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    ideas = (
+        await db.execute(
+            select(Idea)
+            .options(selectinload(Idea.district), selectinload(Idea.photos))
+            .where(
+                or_(
+                    Idea.author_user_id == current_user.id,
+                    Idea.author_phone == current_user.phone_normalized,
+                )
+            )
+            .order_by(Idea.created_at.desc())
+        )
+    ).scalars().all()
+
+    vote_cond = Vote.phone_normalized == current_user.phone_normalized
+    if current_user.esia_oid:
+        vote_cond = or_(vote_cond, Vote.esia_oid == current_user.esia_oid)
+
+    votes_rows = (
+        await db.execute(
+            select(Vote, Survey, SurveyOption)
+            .join(Survey, Vote.survey_id == Survey.id)
+            .join(SurveyOption, Vote.option_id == SurveyOption.id)
+            .where(vote_cond)
+            .order_by(Vote.created_at.desc())
+        )
+    ).all()
+
+    my_votes = [
+        {
+            "survey_id": survey.id,
+            "question": survey.question,
+            "question_sah": survey.question_sah,
+            "status": survey.status,
+            "implementation_status": survey.implementation_status,
+            "chosen_option": opt.text,
+            "chosen_option_sah": opt.text_sah,
+            "voted_at": vote.created_at.isoformat(),
+        }
+        for vote, survey, opt in votes_rows
+    ]
+
+    events = (
+        await db.execute(
+            select(PointEvent)
+            .where(PointEvent.user_id == current_user.id)
+            .order_by(PointEvent.created_at.desc())
+        )
+    ).scalars().all()
+
+    return CabinetOut(
+        user=user_to_out(current_user),
+        my_ideas=[await build_idea_out(db, i, current_user) for i in ideas],
+        my_votes=my_votes,
+        point_events=[
+            PointEventOut(
+                id=e.id,
+                event_type=e.event_type,
+                points=e.points,
+                entity_id=e.entity_id,
+                created_at=e.created_at,
+            )
+            for e in events
+        ],
+    )

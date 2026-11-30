@@ -1,0 +1,315 @@
+from datetime import datetime
+from typing import Any, Literal
+from pydantic import BaseModel, ConfigDict, Field
+
+CategoryCode = Literal["roads", "transport", "improvement", "housing", "social", "ecology"]
+ImplementationStatus = Literal["planned", "in_progress", "completed"]
+
+
+class DistrictOut(BaseModel):
+    id: int
+    slug: str
+    label: str
+    label_sah: str
+
+
+class UserOut(BaseModel):
+    id: int
+    full_name: str
+    masked_phone: str
+    masked_esia_oid: str | None = None
+    is_esia_verified: bool = False
+    auth_method: str
+    points: int = 0
+    is_moderator: bool = False
+
+
+class SmsRequestIn(BaseModel):
+    phone: str = Field(..., min_length=10, max_length=32)
+
+
+class SmsRequestOut(BaseModel):
+    masked_phone: str
+    demo_code: str
+    expires_in_seconds: int = 300
+
+
+class SmsVerifyIn(BaseModel):
+    phone: str = Field(..., min_length=10, max_length=32)
+    code: str = Field(..., min_length=4, max_length=6)
+    full_name: str | None = None
+
+
+class EsiaDemoProfileOut(BaseModel):
+    esia_oid: str
+    masked_esia_oid: str | None = None
+    full_name: str
+    phone: str
+    masked_phone: str
+    description: str
+    code: str
+    state: str
+    callback_url: str
+
+
+class EsiaAuthorizeOut(BaseModel):
+    provider: str
+    state: str
+    redirect_uri: str
+    expires_in_seconds: int
+    profiles: list[EsiaDemoProfileOut]
+
+
+class EsiaCallbackIn(BaseModel):
+    code: str | None = None
+    state: str | None = None
+    esia_oid: str | None = None
+    phone: str | None = None
+    full_name: str | None = None
+
+
+class EsiaLoginIn(BaseModel):
+    phone: str = Field(..., min_length=10, max_length=32)
+    esia_oid: str = Field(..., min_length=4, max_length=128)
+    full_name: str = Field(default="Айтал Иванов", min_length=2, max_length=128)
+
+
+class ModeratorLoginIn(BaseModel):
+    username: str
+    password: str
+
+
+class AuthTokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserOut
+
+
+class IdeaPhotoOut(BaseModel):
+    id: int
+    url: str
+    content_type: str
+    size_bytes: int
+    nsfw_score: float = 0.0
+    nsfw_flagged: bool = False
+
+
+class CommentOut(BaseModel):
+    id: int
+    idea_id: int
+    author_name: str
+    body: str
+    body_sah: str = ""
+    status: str
+    toxicity_score: float = 0.0
+    moderation_reason: str | None = None
+    created_at: datetime
+
+
+class CommentCreateIn(BaseModel):
+    body: str = Field(..., min_length=2, max_length=1500)
+
+
+class IdeaOut(BaseModel):
+    id: int
+    district_id: int
+    district_label: str
+    district_label_sah: str = ""
+    category: str
+    title: str
+    title_sah: str = ""
+    description: str
+    description_sah: str = ""
+    latitude: float | None = None
+    longitude: float | None = None
+    status: str
+    duplicate_of_id: int | None = None
+    rejection_reason: str | None = None
+    official_reply: str | None = None
+    official_reply_sah: str | None = None
+    official_reply_at: datetime | None = None
+    before_photo_url: str | None = None
+    after_photo_url: str | None = None
+    support_count: int
+    supported_by_me: bool = False
+    linked_survey_id: int | None = None
+    photos: list[IdeaPhotoOut] = []
+    comments_count: int = 0
+    moderation_report: dict[str, Any] | None = None
+    created_at: datetime
+
+
+class IdeaDetailOut(IdeaOut):
+    comments: list[CommentOut] = []
+
+
+class IdeaMapPinOut(BaseModel):
+    id: int
+    district_id: int
+    district_label: str
+    district_label_sah: str = ""
+    category: str
+    title: str
+    title_sah: str = ""
+    status: str
+    latitude: float | None = None
+    longitude: float | None = None
+    support_count: int
+    linked_survey_id: int | None = None
+
+
+class SurveyOptionOut(BaseModel):
+    id: int
+    text: str
+    text_sah: str = ""
+    votes_count: int = 0
+    percent: float = 0.0
+
+
+class SurveyOut(BaseModel):
+    id: int
+    idea_id: int | None = None
+    district_id: int | None = None
+    district_label: str | None = None
+    district_label_sah: str | None = None
+    category: str
+    question: str
+    question_sah: str = ""
+    description: str
+    description_sah: str = ""
+    status: str
+    is_protected: bool = False
+    implementation_status: str | None = None
+    decision_text: str | None = None
+    decision_text_sah: str | None = None
+    before_photo_url: str | None = None
+    after_photo_url: str | None = None
+    starts_at: datetime
+    ends_at: datetime
+    total_votes: int = 0
+    already_voted: bool = False
+    user_voted_option_id: int | None = None
+    options: list[SurveyOptionOut] = []
+
+
+class VoteIn(BaseModel):
+    option_id: int
+
+
+class VoteOut(BaseModel):
+    survey_id: int
+    option_id: int
+    points_awarded: int = 0
+    message: str
+    survey: SurveyOut
+
+
+class PointEventOut(BaseModel):
+    id: int
+    event_type: str
+    points: int
+    entity_id: int
+    created_at: datetime
+
+
+class LeaderboardRowOut(BaseModel):
+    rank: int
+    user_id: int
+    full_name: str
+    masked_phone: str
+    is_esia_verified: bool
+    points: int
+    ideas_count: int
+    votes_count: int
+
+
+class CabinetOut(BaseModel):
+    user: UserOut
+    my_ideas: list[IdeaOut]
+    my_votes: list[dict[str, Any]]
+    point_events: list[PointEventOut] = []
+
+
+class ModeratorPublishIn(BaseModel):
+    category: str | None = None
+    create_survey: bool = False
+    survey_question: str | None = None
+    survey_question_sah: str | None = None
+    survey_description: str | None = None
+    survey_options: list[str] | None = None
+    survey_options_sah: list[str] | None = None
+
+
+class ModeratorMergeIn(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    target_idea_id: int = Field(..., alias="duplicate_of_id")
+
+
+class ModeratorMergeOut(BaseModel):
+    merged_idea_id: int
+    target_idea_id: int
+    transferred_supports: int
+    target_support_count: int
+    status: str
+
+
+class ModeratorRejectIn(BaseModel):
+    reason: str = Field(..., min_length=3, max_length=500)
+
+
+class ModeratorCommentActionIn(BaseModel):
+    action: Literal["publish", "hide"]
+
+
+class OfficialReplyIn(BaseModel):
+    reply: str = Field(..., min_length=3, max_length=2000)
+    reply_sah: str | None = None
+
+
+class SurveyCreateIn(BaseModel):
+    idea_id: int | None = None
+    district_id: int | None = None
+    category: str = "improvement"
+    question: str = Field(..., min_length=5, max_length=300)
+    question_sah: str = Field(default="", max_length=300)
+    description: str = Field(default="", max_length=2000)
+    description_sah: str = Field(default="", max_length=2000)
+    options: list[str] = Field(..., min_length=2, max_length=6)
+    options_sah: list[str] | None = None
+    days_open: int = Field(default=14, ge=1, le=90)
+
+
+class SurveyUpdateIn(BaseModel):
+    status: Literal["active", "closed"] | None = None
+    implementation_status: ImplementationStatus | None = None
+    decision_text: str | None = None
+    decision_text_sah: str | None = None
+    before_photo_url: str | None = None
+    after_photo_url: str | None = None
+
+
+class AuditVoteRow(BaseModel):
+    id: int
+    masked_phone: str
+    masked_esia_oid: str | None = None
+    option_text: str
+    created_at: datetime
+
+
+class AuditAttemptRow(BaseModel):
+    id: int
+    masked_phone: str
+    masked_esia_oid: str | None = None
+    reason: str
+    created_at: datetime
+
+
+class SurveyAuditOut(BaseModel):
+    survey_id: int
+    survey_question: str
+    total_votes: int
+    unique_in_db: int
+    blocked_attempts: int
+    votes: list[AuditVoteRow]
+    attempts: list[AuditAttemptRow]

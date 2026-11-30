@@ -1,0 +1,227 @@
+import json
+from typing import Any
+
+import httpx
+
+from app.config import settings
+
+CANONICAL_CATEGORIES: tuple[str, ...] = (
+    "roads",
+    "transport",
+    "improvement",
+    "housing",
+    "social",
+    "ecology",
+)
+
+CATEGORY_LABELS: dict[str, dict[str, str]] = {
+    "roads": {"ru": "Дороги", "sah": "Суоллар"},
+    "transport": {"ru": "Общественный транспорт", "sah": "Уопсастыбаннай тырааныспар"},
+    "improvement": {"ru": "Благоустройство", "sah": "Тупсаран оҥоруу"},
+    "housing": {"ru": "ЖКХ", "sah": "Дьиэ-уот, коммунальнай хаһаайыстыба"},
+    "social": {"ru": "Социальная сфера", "sah": "Социальнай эйгэ"},
+    "ecology": {"ru": "Экология", "sah": "Экология"},
+}
+
+CATEGORY_ALIASES: dict[str, str] = {
+    "roads": "roads",
+    "дороги": "roads",
+    "transport": "transport",
+    "транспорт": "transport",
+    "общественный транспорт": "transport",
+    "improvement": "improvement",
+    "beautification": "improvement",
+    "благоустройство": "improvement",
+    "housing": "housing",
+    "utilities": "housing",
+    "lighting": "housing",
+    "жкх": "housing",
+    "освещение": "housing",
+    "social": "social",
+    "социальная сфера": "social",
+    "ecology": "ecology",
+    "экология": "ecology",
+    "other": "housing",
+    "другое": "housing",
+}
+
+CATEGORY_KEYWORDS: dict[str, list[str]] = {
+    "roads": ["дорог", "яма", "асфальт", "переход", "светофор", "тротуар", "зебр", "лежач", "разметк"],
+    "transport": ["останов", "автобус", "маршрут", "транспорт", "тёплая остановка", "теплая остановка", "расписан"],
+    "improvement": ["площадк", "скамейк", "парк", "сквер", "двор", "детск", "спортив", "набережн", "благоустр"],
+    "housing": ["жкх", "фонар", "освещ", "свет", "темно", "снег", "расчист", "водопровод", "теплотрасс", "подъезд", "труб", "ливнев"],
+    "social": ["школ", "садик", "поликлиник", "библиотек", "клуб", "врач", "пенсионер", "доступн", "пандус", "инвалид"],
+    "ecology": ["эколог", "озелен", "дерев", "саженц", "берёз", "берез", "мусор", "свалк", "озер", "река", "воздух", "раздельн"],
+}
+
+
+def normalize_category(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    return CATEGORY_ALIASES.get(raw.strip().lower())
+
+
+def infer_category(title: str, description: str, fallback: str = "improvement") -> str:
+    combined = f"{title} {description}".lower()
+    best_cat = normalize_category(fallback) or "improvement"
+    best_hits = 0
+    for cat, kws in CATEGORY_KEYWORDS.items():
+        hits = sum(1 for kw in kws if kw in combined)
+        if hits > best_hits:
+            best_hits = hits
+            best_cat = cat
+    return best_cat
+
+
+def _make_local_summary(title: str, description: str) -> str:
+    clean_title = title.strip().rstrip(".!?")
+    clean_desc = " ".join(description.strip().split())
+    first_sentence = clean_desc.split(".")[0].strip() if clean_desc else clean_title
+    if len(first_sentence) > 160:
+        first_sentence = first_sentence[:157].rstrip() + "..."
+    return f"Предлагается инициатива «{clean_title}». {first_sentence}."
+
+
+class LLMAdapter:
+    """Layer 3 adapter for DeepSeek API (5s timeout) with instant deterministic local fallback."""
+
+    def local_fallback(
+        self,
+        title: str,
+        description: str,
+        selected_category: str,
+        l1: dict[str, Any],
+        l2: dict[str, Any],
+        duplicates: list[dict[str, Any]],
+        ai_draft_unavailable: bool = True,
+    ) -> dict[str, Any]:
+        suggested = infer_category(title, description, selected_category)
+        if l2.get("is_toxic") or l2.get("is_nsfw_flagged") or not l1.get("passed", True):
+            verdict = "reject"
+            reason = (
+                l2.get("reason")
+                or ("Обнаружен недопустимый контент на фото." if l2.get("is_nsfw_flagged") else None)
+                or "Не прошло базовую проверку текста (длина/спам/лексика)."
+            )
+        elif duplicates:
+            verdict = "review"
+            top = duplicates[0]
+            if top.get("distance_m") is not None:
+                reason = f"Найдена похожая инициатива #{top['idea_id']} на расстоянии {int(top['distance_m'])} м."
+            else:
+                reason = f"Найдена похожая инициатива #{top['idea_id']} (сходство {int(top['similarity'] * 100)}%)."
+        elif suggested != selected_category:
+            verdict = "review"
+            reason = f"Рекомендуется уточнить категорию на «{CATEGORY_LABELS[suggested]['ru']}»."
+        else:
+            verdict = "approve"
+            reason = "Инициатива корректно оформлена, дублей, токсичности и нарушений не выявлено."
+
+        clean_title = title.strip().rstrip(".!?")
+        return {
+            "engine": "local-fallback",
+            "ai_draft_unavailable": ai_draft_unavailable,
+            "suggested_category": suggested,
+            "summary": _make_local_summary(title, description),
+            "verdict": verdict,
+            "reason": reason,
+            "survey_draft": {
+                "question": f"Поддерживаете ли вы инициативу: «{clean_title}»?",
+                "question_sah": f"Бу көҕүлээһини өйүүгүт дуо: «{clean_title}»?",
+                "options": ["Поддерживаю", "Не поддерживаю", "Воздержался"],
+                "options_sah": ["Өйүүбүн", "Өйөөбөппүн", "Туттуннум"],
+            },
+        }
+
+    async def analyze(
+        self,
+        title: str,
+        description: str,
+        selected_category: str,
+        l1: dict[str, Any],
+        l2: dict[str, Any],
+        duplicates: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        if not settings.llm_api_key:
+            return self.local_fallback(
+                title, description, selected_category, l1, l2, duplicates, ai_draft_unavailable=True
+            )
+
+        system_prompt = (
+            "Ты ИИ-помощник модератора портала «Голос горожанина» г. Якутска. "
+            "Верни СТРОГО JSON без markdown:\n"
+            '{"suggested_category":"roads|transport|improvement|housing|social|ecology",'
+            '"summary":"резюме строго 2 предложения на русском",'
+            '"verdict":"approve|review|reject",'
+            '"reason":"1 строка на русском",'
+            '"survey_draft":{"question":"вопрос на русском","question_sah":"вопрос на якутском (Саха тыла)",'
+            '"options":["Поддерживаю","Не поддерживаю","Воздержался"],'
+            '"options_sah":["Өйүүбүн","Өйөөбөппүн","Туттуннум"]}}'
+        )
+        user_payload = {
+            "selected_category": selected_category,
+            "title": title,
+            "description": description,
+            "layer1_flags": l1.get("flags", []),
+            "toxicity_score": l2.get("toxicity_score", 0.0),
+            "is_nsfw_flagged": l2.get("is_nsfw_flagged", False),
+            "duplicates": duplicates,
+        }
+        url = settings.llm_base_url.rstrip("/") + "/chat/completions"
+        try:
+            async with httpx.AsyncClient(timeout=settings.llm_timeout_seconds) as client:
+                resp = await client.post(
+                    url,
+                    headers={"Authorization": f"Bearer {settings.llm_api_key}"},
+                    json={
+                        "model": settings.llm_model,
+                        "temperature": 0.1,
+                        "response_format": {"type": "json_object"},
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)},
+                        ],
+                    },
+                )
+                resp.raise_for_status()
+                content = resp.json()["choices"][0]["message"]["content"]
+                parsed = json.loads(content)
+
+                suggested = normalize_category(parsed.get("suggested_category")) or selected_category
+                verdict = parsed.get("verdict", "review")
+                if verdict not in {"approve", "review", "reject"}:
+                    verdict = "review"
+                draft = parsed.get("survey_draft") or {}
+                options = draft.get("options") if isinstance(draft.get("options"), list) else []
+                if len(options) < 2:
+                    options = ["Поддерживаю", "Не поддерживаю", "Воздержался"]
+                options_sah = draft.get("options_sah") if isinstance(draft.get("options_sah"), list) else []
+                if len(options_sah) != len(options):
+                    options_sah = ["Өйүүбүн", "Өйөөбөппүн", "Туттуннум"][: len(options)]
+
+                clean_title = title.strip().rstrip(".!?")
+                return {
+                    "engine": settings.llm_model,
+                    "ai_draft_unavailable": False,
+                    "suggested_category": suggested,
+                    "summary": str(parsed.get("summary") or _make_local_summary(title, description))[:400],
+                    "verdict": verdict,
+                    "reason": str(parsed.get("reason") or "Проверено ИИ-модератором")[:240],
+                    "survey_draft": {
+                        "question": str(
+                            draft.get("question") or f"Поддерживаете ли вы инициативу: «{clean_title}»?"
+                        )[:280],
+                        "question_sah": str(
+                            draft.get("question_sah") or f"Бу көҕүлээһини өйүүгүт дуо: «{clean_title}»?"
+                        )[:280],
+                        "options": [str(o)[:120] for o in options],
+                        "options_sah": [str(o)[:120] for o in options_sah],
+                    },
+                }
+        except Exception:
+            return self.local_fallback(
+                title, description, selected_category, l1, l2, duplicates, ai_draft_unavailable=True
+            )
+
+
+llm_adapter = LLMAdapter()
