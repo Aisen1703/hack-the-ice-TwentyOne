@@ -36,7 +36,8 @@ SessionLocal = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSe
 def _make_alembic_config(database_url: str) -> AlembicConfig:
     cfg = AlembicConfig(str(BASE_DIR / "alembic.ini"))
     cfg.set_main_option("script_location", str(Path(BASE_DIR) / "alembic"))
-    cfg.set_main_option("sqlalchemy.url", database_url)
+    # Escape '%' for ConfigParser interpolation (e.g. Windows drive 'C%3A' in SQLite URLs)
+    cfg.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
     cfg.attributes["database_url"] = database_url
     return cfg
 
@@ -44,7 +45,7 @@ def _make_alembic_config(database_url: str) -> AlembicConfig:
 async def run_migrations(target_engine: AsyncEngine | None = None, database_url: str | None = None) -> None:
     """Apply Alembic migrations (no Base.metadata.create_all) on SQLite or PostgreSQL."""
     eng = target_engine or engine
-    url = database_url or str(eng.url)
+    url = database_url or eng.url.render_as_string(hide_password=False)
     cfg = _make_alembic_config(url)
 
     def _upgrade(sync_conn) -> None:

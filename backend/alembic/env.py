@@ -20,7 +20,7 @@ if config.config_file_name is not None and config.attributes.get("connection") i
     fileConfig(config.config_file_name)
 
 target_url = config.attributes.get("database_url") or settings.database_url
-config.set_main_option("sqlalchemy.url", target_url)
+config.set_main_option("sqlalchemy.url", target_url.replace("%", "%%"))
 target_metadata = Base.metadata
 
 

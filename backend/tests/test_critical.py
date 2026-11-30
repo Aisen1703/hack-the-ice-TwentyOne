@@ -559,3 +559,24 @@ async def test_rate_limit_for_ideas_and_votes(client):
     assert all(s == 409 for s in statuses[1:5])
     assert statuses[5] == 429
     rate_limiter.reset()
+
+
+@pytest.mark.asyncio
+async def test_alembic_handles_percent_encoded_windows_drive_url(tmp_path: Path):
+    from app.db import _make_alembic_config, make_engine, run_migrations
+
+    encoded_url = "sqlite+aiosqlite:///C%3A/Users/test/golos.db"
+    cfg = _make_alembic_config(encoded_url)
+    assert cfg.get_main_option("sqlalchemy.url") == encoded_url
+    assert cfg.attributes["database_url"] == encoded_url
+
+    db_file = tmp_path / "win_c3a_test.db"
+    raw_win_url = f"sqlite+aiosqlite:///{db_file.as_posix()}"
+    real_encoded_url = f"sqlite+aiosqlite:///{db_file.as_posix().replace(':', '%3A')}"
+    eng = make_engine(raw_win_url)
+    try:
+        # Simulate default lifespan call without explicit database_url (eng.url renders C%3A on Windows)
+        await run_migrations(target_engine=eng)
+        await run_migrations(target_engine=eng, database_url=real_encoded_url)
+    finally:
+        await eng.dispose()
