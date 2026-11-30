@@ -1,3 +1,4 @@
+import { votingState } from "./voting-dates";
 import {
   ARCHIVE_PROJECTS,
   DISTRICTS,
@@ -136,7 +137,13 @@ export function getArchiveProjects(): ArchiveProjectItem[] {
 // --- Ideas & Voting ---
 
 function getStoredIdeas(): IdeaItem[] {
-  return readJson<IdeaItem[]>(STORAGE_KEYS.IDEAS, INITIAL_IDEAS);
+  const stored = readJson<IdeaItem[]>(STORAGE_KEYS.IDEAS, INITIAL_IDEAS);
+  return stored.map(idea => {
+    const seed = INITIAL_IDEAS.find(item => item.id === idea.id && item.survey);
+    const user = getUserProfile();
+    const votes = user.phone ? readJson<Record<string, VoteChoice>>(`yakutsk_demo_votes_${user.phone}`, {}) : {};
+    return {...idea, ...(seed ? {survey:seed.survey, createdAt:seed.createdAt} : {}), userVote:votes[idea.id] ?? null};
+  });
 }
 
 function saveIdeas(ideas: IdeaItem[]): void {
@@ -148,7 +155,7 @@ export function getIdeas(filters?: IdeasFilterParams): IdeaItem[] {
   if (!filters) return list;
 
   if (filters.onlyVoting) {
-    list = list.filter((i) => i.status === "voting");
+    list = list.filter((i) => votingState(i) === "active");
   }
   if (filters.unvotedOnly) {
     list = list.filter((i) => i.userVote === null);
@@ -176,27 +183,18 @@ export function getIdeaById(id: string): IdeaItem | undefined {
 }
 
 export function voteIdea(id: string, choice: Exclude<VoteChoice, null>): IdeaItem[] {
-  const ideas = getStoredIdeas().map((idea) => {
-    if (idea.id !== id) return idea;
-    let likes = idea.likes;
-    let dislikes = idea.dislikes;
-    let nextVote: VoteChoice = choice;
-
-    if (idea.userVote === choice) {
-      // Toggle off existing vote
-      if (choice === "like") likes = Math.max(0, likes - 1);
-      if (choice === "dislike") dislikes = Math.max(0, dislikes - 1);
-      nextVote = null;
-    } else {
-      if (idea.userVote === "like") likes = Math.max(0, likes - 1);
-      if (idea.userVote === "dislike") dislikes = Math.max(0, dislikes - 1);
-      if (choice === "like") likes += 1;
-      if (choice === "dislike") dislikes += 1;
-    }
-    return { ...idea, likes, dislikes, userVote: nextVote };
-  });
+  const user = getUserProfile();
+  if (!user.isAuthenticated || !user.phone) throw new Error("Войдите по номеру телефона, чтобы голосовать.");
+  const idea = getIdeaById(id);
+  if (!idea || votingState(idea) !== "active") throw new Error("Голосование недоступно.");
+  const key = `yakutsk_demo_votes_${user.phone}`;
+  const votes = readJson<Record<string, VoteChoice>>(key, {});
+  if (votes[id]) throw new Error("Вы уже приняли участие в данном голосовании.");
+  const ideas = getStoredIdeas().map(i => i.id !== id ? i : {...i, likes:i.likes+Number(choice === "like"), dislikes:i.dislikes+Number(choice === "dislike"), abstentions:(i.abstentions ?? 0)+Number(choice === "abstain"), userVote:null});
   saveIdeas(ideas);
-  return ideas;
+  writeJson(key, {...votes, [id]:choice});
+  writeJson(STORAGE_KEYS.USER, {...user, points:user.points+2});
+  return getStoredIdeas();
 }
 
 export function addIdeaComment(id: string, author: string, text: string): IdeaItem | undefined {
@@ -364,8 +362,8 @@ export function getUserProfile(): UserProfile {
   return readJson<UserProfile>(STORAGE_KEYS.USER, DEFAULT_USER);
 }
 
-export function loginDemoUser(name = "Алексей Соколов"): UserProfile {
-  const next: UserProfile = { isAuthenticated: true, name, points: 1250 };
+export function loginDemoUser(name = "Алексей Соколов", phone?: string): UserProfile {
+  const next: UserProfile = { isAuthenticated: true, name, phone, points: 0 };
   writeJson(STORAGE_KEYS.USER, next);
   return next;
 }

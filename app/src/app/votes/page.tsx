@@ -3,6 +3,7 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageShell } from "@/components/PageShell";
+import { votingState } from "@/lib/voting-dates";
 import { IdeaVoteCard } from "@/components/IdeaVoteCard";
 import { IdeaDetailDialog } from "@/components/IdeaDetailDialog";
 import { DISTRICTS, INITIAL_IDEAS, SPHERES } from "@/lib/seed-data";
@@ -94,7 +95,7 @@ function VotesContent() {
     });
 
     return ordered.filter((item) => {
-      if (onlyVoting && item.status !== "voting") return false;
+      if (onlyVoting && votingState(item) !== "active") return false;
       if (unvotedOnly && item.userVote !== null) return false;
       if (mineOnly && !item.isMine) return false;
       if (implementedOnly && item.status !== "implemented") return false;
@@ -115,7 +116,8 @@ function VotesContent() {
   ]);
 
   function handleVote(id: string, choice: Exclude<VoteChoice, null>) {
-    const next = voteIdea(id, choice);
+    let next: IdeaItem[];
+    try { next = voteIdea(id, choice); } catch (error) { window.alert(error instanceof Error ? error.message : "Ошибка голосования"); return; }
     setAllIdeas(next);
     if (selectedIdea && selectedIdea.id === id) {
       setSelectedIdea(next.find((i) => i.id === id) ?? null);

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatYakutskDate, votingState, remainingDays } from "@/lib/voting-dates";
 import React, { useState } from "react";
 import { IdeaItem, VoteChoice } from "@/lib/types";
 import {
@@ -39,11 +40,13 @@ export function IdeaDetailDialog({
 
   if (!idea) return null;
 
+  const state = votingState(idea);
+  const days = remainingDays(idea);
   const statusLabel =
     idea.status === "implemented"
       ? "Реализовано"
       : idea.status === "voting"
-      ? "Идет голосование"
+      ? (state === "active" ? "Идёт голосование" : state === "upcoming" ? "Скоро начнётся" : "Голосование завершено")
       : "На рассмотрении";
 
   const statusColor =
@@ -110,25 +113,34 @@ export function IdeaDetailDialog({
             </div>
           )}
 
+          <div className="mt-3 space-y-1 text-sm text-[#4B5563]">
+            <p>Опубликовано: {formatYakutskDate(idea.createdAt)}</p>
+            {idea.survey && <>
+              <p>Начало голосования: {formatYakutskDate(idea.survey.startsAt)}</p>
+              <p>Окончание: {formatYakutskDate(idea.survey.endsAt)} (ЯКТ)</p>
+            </>}
+          </div>
+          {idea.survey && <div className="space-y-2"><h3 className="font-semibold">{idea.survey.question}</h3><p>{idea.survey.description}</p></div>}
           {/* Voting Bar */}
           <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-[16px] bg-[#fafafa] border border-[#E5E7EB]">
             <div className="flex items-center gap-5 text-[14px] text-[#575756]">
               <span className="inline-flex items-center gap-1.5">
                 <VotesCountIcon className="w-4 h-4 text-[#8a8a8a]" />
-                <span>Всего голосов: {idea.likes + idea.dislikes}</span>
+                <span>Всего голосов: {idea.likes + idea.dislikes + (idea.abstentions ?? 0)}</span>
               </span>
-              {idea.daysLeft > 0 && (
+              {state === "active" && days > 0 && (
                 <span className="inline-flex items-center gap-1.5">
                   <ClockIcon className="w-4 h-4 text-[#8a8a8a]" />
-                  <span>Осталось {idea.daysLeft} дн.</span>
+                  <span>Осталось {days} дн.</span>
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={() => onVote(idea.id, "like")}
+                disabled={state !== "active" || !!idea.userVote}
+              onClick={() => onVote(idea.id, "like")}
                 className={`inline-flex items-center gap-2 h-10 px-4 rounded-[10px] border text-[14px] font-medium transition-colors cursor-pointer ${
                   idea.userVote === "like"
                     ? "bg-[#059669] border-[#059669] text-white"
@@ -136,11 +148,12 @@ export function IdeaDetailDialog({
                 }`}
               >
                 <ThumbUpIcon className="w-4 h-4" />
-                <span>За ({idea.likes})</span>
+                <span>Поддерживаю ({idea.likes})</span>
               </button>
               <button
                 type="button"
-                onClick={() => onVote(idea.id, "dislike")}
+                disabled={state !== "active" || !!idea.userVote}
+              onClick={() => onVote(idea.id, "dislike")}
                 className={`inline-flex items-center gap-2 h-10 px-4 rounded-[10px] border text-[14px] font-medium transition-colors cursor-pointer ${
                   idea.userVote === "dislike"
                     ? "bg-[#DC2626] border-[#DC2626] text-white"
@@ -148,8 +161,10 @@ export function IdeaDetailDialog({
                 }`}
               >
                 <ThumbDownIcon className="w-4 h-4" />
-                <span>Против ({idea.dislikes})</span>
+                <span>Не поддерживаю ({idea.dislikes})</span>
               </button>
+              <button type="button" disabled={state !== "active" || !!idea.userVote} onClick={() => onVote(idea.id, "abstain")} className="yak-button border">Воздержался ({idea.abstentions ?? 0})</button>
+              {idea.userVote && <p role="status">Вы уже проголосовали</p>}
             </div>
           </div>
 

@@ -1,4 +1,5 @@
 import districtData from "@/constants/data_Yakutsk.json";
+import survey from "@/constants/example_survey_Yakutsk.json";
 import example from "@/constants/example_init_Yakutsk.json";
 import {
   IdeaItem,
@@ -30,7 +31,7 @@ export const INITIAL_STATS: PlatformStats = {
 export const SPHERES: SphereItem[] = [{"slug": "transport", "name": "Транспорт", "description": "Транспорт", "color": "#0052CC", "themes": ["Транспорт"]}, {"slug": "ecology", "name": "Экология", "description": "Экология", "color": "#0052CC", "themes": ["Экология"]}, {"slug": "roads", "name": "Дороги", "description": "Дороги", "color": "#0052CC", "themes": ["Дороги"]}, {"slug": "improvement", "name": "Благоустройство", "description": "Благоустройство", "color": "#0052CC", "themes": ["Благоустройство"]}, {"slug": "social", "name": "Социальная сфера", "description": "Социальная сфера", "color": "#0052CC", "themes": ["Социальная сфера"]}, {"slug": "other", "name": "Другое", "description": "Другое", "color": "#0052CC", "themes": ["Другое"]}];
 
 export const INITIAL_IDEAS: IdeaItem[] = [
- {id:String(example.id),title:example.title,description:example.description,author:"Житель Якутска",sphereSlug:"improvement",sphereName:"Благоустройство",theme:"Благоустройство",district:DISTRICTS[example.district_id-1],status:"voting",likes:0,dislikes:0,userVote:null,daysLeft:10,createdAt:example.created_at,comments:[]},
+ {id:String(example.id),title:example.title,description:example.description,author:"Житель Якутска",sphereSlug:"improvement",sphereName:"Благоустройство",theme:"Благоустройство",district:DISTRICTS[example.district_id-1],status:"voting",likes:0,dislikes:0,userVote:null,daysLeft:10,survey: {id:survey.id,question:survey.question,description:survey.description,startsAt:survey.starts_at,endsAt:survey.ends_at,status:survey.status},createdAt:example.created_at,comments:[]},
   {
     "id": "demo-stop",
     "title": "Установка новой тёплой остановки у школы",

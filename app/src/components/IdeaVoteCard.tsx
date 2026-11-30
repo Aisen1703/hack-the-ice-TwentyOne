@@ -1,5 +1,6 @@
 "use client";
 
+import { formatYakutskDate, votingState, remainingDays } from "@/lib/voting-dates";
 import React from "react";
 import { IdeaItem, VoteChoice } from "@/lib/types";
 import {
@@ -44,7 +45,9 @@ export function IdeaVoteCard({
   compact?: boolean;
   denseText?: boolean;
 }) {
-  const totalVotes = idea.likes + idea.dislikes;
+  const state = votingState(idea);
+  const days = remainingDays(idea);
+  const totalVotes = idea.likes + idea.dislikes + (idea.abstentions ?? 0);
 
   return (
     <div
@@ -99,6 +102,7 @@ export function IdeaVoteCard({
             </div>
           )}
 
+          {idea.userVote ? <p role="status" className="mt-2 text-sm">Вы уже проголосовали</p> : <button type="button" className="yak-button border mt-2" disabled={state !== "active"} onClick={() => onVote(idea.id, "abstain")}>Воздержался</button>}
           {/* Mobile vote buttons row (<= 550px) */}
           <div className="flex min-[551px]:hidden items-center justify-between mt-4 gap-3">
             <div className="flex items-center gap-2 text-[12px] text-[#8a8a8a]">
@@ -110,6 +114,7 @@ export function IdeaVoteCard({
           <div className="flex min-[551px]:hidden items-center gap-3 mt-3">
             <button
               type="button"
+              disabled={state !== "active" || !!idea.userVote}
               onClick={() => onVote(idea.id, "like")}
               aria-label="Поддержать идею"
               className={`flex-1 h-12 rounded-[10px] border flex items-center justify-center transition-colors cursor-pointer ${
@@ -122,6 +127,7 @@ export function IdeaVoteCard({
             </button>
             <button
               type="button"
+              disabled={state !== "active" || !!idea.userVote}
               onClick={() => onVote(idea.id, "dislike")}
               aria-label="Против идеи"
               className={`flex-1 h-12 rounded-[10px] border flex items-center justify-center transition-colors cursor-pointer ${
@@ -134,6 +140,13 @@ export function IdeaVoteCard({
             </button>
           </div>
 
+          <div className="mt-3 space-y-1 text-sm text-[#4B5563]">
+            <p>Опубликовано: {formatYakutskDate(idea.createdAt)}</p>
+            {idea.survey && <>
+              <p>Начало голосования: {formatYakutskDate(idea.survey.startsAt)}</p>
+              <p>Окончание: {formatYakutskDate(idea.survey.endsAt)} (ЯКТ)</p>
+            </>}
+          </div>
           {/* Meta footer */}
           <div className="flex flex-wrap items-center justify-between gap-4 mt-3.5 text-[12px] text-[#8a8a8a]">
             <div className="hidden min-[551px]:flex items-center gap-4">
@@ -153,7 +166,7 @@ export function IdeaVoteCard({
 
             <div className="flex items-center gap-1.5 text-[#8a8a8a]">
               <ClockIcon className="w-4 h-4 text-[#8a8a8a]" />
-              <span>{pluralizeDays(idea.daysLeft)}</span>
+              <span>{state === "upcoming" ? "Скоро начнётся" : state === "closed" ? (idea.status === "implemented" ? "Реализовано" : "Голосование закрыто") : pluralizeDays(days)}</span>
             </div>
           </div>
         </div>
@@ -162,7 +175,8 @@ export function IdeaVoteCard({
         <div className="hidden min-[551px]:flex items-center gap-4 shrink-0">
           <button
             type="button"
-            onClick={() => onVote(idea.id, "like")}
+            disabled={state !== "active" || !!idea.userVote}
+              onClick={() => onVote(idea.id, "like")}
             aria-label="Голосовать за идею"
             className={`w-[56px] h-[56px] rounded-[12px] border flex items-center justify-center transition-all cursor-pointer ${
               idea.userVote === "like"
@@ -175,7 +189,8 @@ export function IdeaVoteCard({
 
           <button
             type="button"
-            onClick={() => onVote(idea.id, "dislike")}
+            disabled={state !== "active" || !!idea.userVote}
+              onClick={() => onVote(idea.id, "dislike")}
             aria-label="Голосовать против идеи"
             className={`w-[56px] h-[56px] rounded-[12px] border flex items-center justify-center transition-all cursor-pointer ${
               idea.userVote === "dislike"

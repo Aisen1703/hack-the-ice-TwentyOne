@@ -1,5 +1,5 @@
 export type IdeaStatus = "voting" | "implemented" | "under_review";
-export type VoteChoice = "like" | "dislike" | null;
+export type VoteChoice = "like" | "dislike" | "abstain" | null;
 
 export interface IdeaComment {
   id: string;
@@ -21,8 +21,10 @@ export interface IdeaItem {
   status: IdeaStatus;
   likes: number;
   dislikes: number;
+  abstentions?: number;
   userVote: VoteChoice;
   daysLeft: number;
+  survey?: { id: number; question: string; description: string; startsAt: string; endsAt: string; status: string };
   createdAt: string;
   isMine?: boolean;
   photos?: string[];
@@ -119,6 +121,7 @@ export interface MapClusterItem {
 
 export interface UserProfile {
   isAuthenticated: boolean;
+  phone?: string;
   name: string;
   points: number;
 }
