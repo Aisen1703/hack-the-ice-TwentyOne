@@ -1,515 +1,616 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Lightbulb,
+  MapPin,
+  Sparkles,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { PageShell } from "@/components/PageShell";
-import { DISTRICTS, SPHERES } from "@/lib/seed-data";
-import { createIdea, findSimilarIdeas, getSpheres } from "@/lib/api";
-import { IdeaItem } from "@/lib/types";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { AlertCircle, CheckCircle2, Lightbulb, Sparkles, Upload } from "lucide-react";
+  ApiError,
+  createIdea,
+  DISTRICT_COORDS,
+  fetchDistricts,
+  fetchIdeas,
+  type DistrictOut,
+  type IdeaOut,
+} from "@/lib/api";
+import { useApp } from "@/providers/AppProvider";
+import { CATEGORIES, categoryLabel, pickLang, t } from "@/lib/i18n";
 
-const SPHERE_IMAGES: Record<string, string> = {
-  tram: "/images/promo-tram.jpg",
-  dpir: "/images/news-metro.jpg",
-  transport: "/images/hero-bus-stop.jpg",
-  pets: "/images/promo-dog.jpg",
-  sport: "/images/news-sport.jpg",
-  molodezh: "/images/promo-volunteer.jpg",
-  volunteer: "/images/promo-volunteer.jpg",
-  culture: "/images/gallery-concert.jpg",
-  improvement: "/images/hero-dream-city.jpg",
-  parks: "/images/gallery-pingpong.jpg",
-  movement: "/images/news-crosswalk.jpg",
-  bicycle: "/images/gallery-pingpong.jpg",
-  social: "/images/gallery-longevity.jpg",
-  railway: "/images/news-metro.jpg",
-  digital: "/images/about-register.jpg",
-  ecology: "/images/gallery-craft.jpg",
-  metro: "/images/news-metro.jpg",
-  holidays: "/images/special-ny2026.jpg",
+const DRAFT_KEY = "yakutsk_propose_draft_v1";
+const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const MAX_PHOTOS = 3;
+
+// Yakutsk coordinate box for interactive mini-map picker
+const MAP_BOUNDS = {
+  minLat: 61.81,
+  maxLat: 62.37,
+  minLon: 129.51,
+  maxLon: 130.01,
 };
+
+function latLonToSvg(lat: number, lon: number) {
+  const x = ((lon - MAP_BOUNDS.minLon) / (MAP_BOUNDS.maxLon - MAP_BOUNDS.minLon)) * 400;
+  const y = (1 - (lat - MAP_BOUNDS.minLat) / (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat)) * 220;
+  return {
+    x: Math.max(10, Math.min(390, x)),
+    y: Math.max(10, Math.min(210, y)),
+  };
+}
+
+interface LocalPhoto {
+  file: File;
+  previewUrl: string;
+}
 
 function ProposeContent() {
   const searchParams = useSearchParams();
-  const spheres = getSpheres();
+  const { lang, user } = useApp();
 
-  const [formOpen, setFormOpen] = useState(false);
-  const [rulesOpen, setRulesOpen] = useState(false);
-
-  const [sphereSlug, setSphereSlug] = useState(spheres[0].slug);
-  const [theme, setTheme] = useState(spheres[0].themes[0]);
-  const [district, setDistrict] = useState(DISTRICTS[0]);
-  const [address, setAddress] = useState("");
+  const [districts, setDistricts] = useState<DistrictOut[]>([]);
+  const [category, setCategory] = useState<string>("housing");
+  const [districtId, setDistrictId] = useState<number>(1);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [author, setAuthor] = useState("");
-  const [photos, setPhotos] = useState<string[]>([]);
-  const [createdIdea, setCreatedIdea] = useState<IdeaItem | null>(null);
+  const [latitude, setLatitude] = useState<string>(String(DISTRICT_COORDS[1].lat));
+  const [longitude, setLongitude] = useState<string>(String(DISTRICT_COORDS[1].lon));
+  const [photos, setPhotos] = useState<LocalPhoto[]>([]);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [draftRestored, setDraftRestored] = useState(false);
+
+  const [similarIdeas, setSimilarIdeas] = useState<IdeaOut[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [createdIdea, setCreatedIdea] = useState<IdeaOut | null>(null);
 
   useEffect(() => {
-    const qSphere = searchParams.get("sphere");
-    const qTheme = searchParams.get("theme");
-    const qOpen = searchParams.get("open");
-    if (qSphere) {
-      const found = spheres.find((s) => s.slug === qSphere);
-      if (found) {
-        setSphereSlug(found.slug);
-        setTheme(
-          qTheme && found.themes.includes(qTheme) ? qTheme : found.themes[0]
-        );
-        setFormOpen(true);
+    fetchDistricts()
+      .then((list) => setDistricts(list))
+      .catch(() => {});
+  }, []);
+
+  // Restore draft from localStorage once on mount
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const d = JSON.parse(raw) as {
+          category?: string;
+          districtId?: number;
+          title?: string;
+          description?: string;
+          latitude?: string;
+          longitude?: string;
+        };
+        if (d.category) setCategory(d.category);
+        if (d.districtId) setDistrictId(d.districtId);
+        if (d.title) setTitle(d.title);
+        if (d.description) setDescription(d.description);
+        if (d.latitude) setLatitude(d.latitude);
+        if (d.longitude) setLongitude(d.longitude);
+        if (d.title || d.description) setDraftRestored(true);
       }
-    } else if (qOpen === "true") {
-      setFormOpen(true);
+    } catch {
+      // ignore invalid draft
     }
-  }, [searchParams, spheres]);
 
-  const currentSphere = useMemo(
-    () => spheres.find((s) => s.slug === sphereSlug) ?? spheres[0],
-    [spheres, sphereSlug]
-  );
+    const qCat = searchParams.get("category");
+    if (qCat && CATEGORIES.some((c) => c.code === qCat)) {
+      setCategory(qCat);
+    }
+  }, [searchParams]);
 
-  const similarIdeas = useMemo(() => {
-    const query = `${title} ${description}`.trim();
-    if (query.length < 4) return [];
-    return findSimilarIdeas(query, sphereSlug);
-  }, [title, description, sphereSlug]);
+  // Autosave draft to localStorage
+  useEffect(() => {
+    if (createdIdea) return;
+    try {
+      localStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({ category, districtId, title, description, latitude, longitude })
+      );
+    } catch {
+      // ignore
+    }
+  }, [category, districtId, title, description, latitude, longitude, createdIdea]);
 
-  function openForSphere(slug: string, selectedTheme?: string) {
-    const found = spheres.find((s) => s.slug === slug) ?? spheres[0];
-    setSphereSlug(found.slug);
-    setTheme(selectedTheme ?? found.themes[0]);
-    setCreatedIdea(null);
-    setFormOpen(true);
-  }
+  // Live similar ideas search (debounced)
+  useEffect(() => {
+    const q = title.trim();
+    if (q.length < 3) {
+      setSimilarIdeas([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      fetchIdeas({ q })
+        .then((res) => setSimilarIdeas(res.slice(0, 3)))
+        .catch(() => {});
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [title]);
 
-  function handleSphereChange(nextSlug: string) {
-    setSphereSlug(nextSlug);
-    const found = spheres.find((s) => s.slug === nextSlug);
-    if (found) setTheme(found.themes[0]);
-  }
-
-  function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setPhotos((prev) => [...prev.slice(0, 2), reader.result as string]);
-      }
+  // Cleanup object URLs on unmount
+  useEffect(() => {
+    return () => {
+      photos.forEach((p) => URL.revokeObjectURL(p.previewUrl));
     };
-    reader.readAsDataURL(file);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function handleDistrictChange(nextId: number) {
+    setDistrictId(nextId);
+    const coords = DISTRICT_COORDS[nextId];
+    if (coords) {
+      setLatitude(coords.lat.toFixed(6));
+      setLongitude(coords.lon.toFixed(6));
+    }
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!title.trim() || !description.trim()) return;
-    const idea = createIdea({
-      title,
-      description,
-      sphereSlug,
-      theme,
-      district,
-      address,
-      author,
-      photos,
+  function handleMiniMapClick(e: React.MouseEvent<SVGSVGElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const rx = (e.clientX - rect.left) / rect.width;
+    const ry = (e.clientY - rect.top) / rect.height;
+    const lon = MAP_BOUNDS.minLon + rx * (MAP_BOUNDS.maxLon - MAP_BOUNDS.minLon);
+    const lat = MAP_BOUNDS.maxLat - ry * (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat);
+    setLatitude(lat.toFixed(6));
+    setLongitude(lon.toFixed(6));
+  }
+
+  function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    setPhotoError(null);
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length) return;
+
+    const next: LocalPhoto[] = [...photos];
+    for (const file of files) {
+      if (next.length >= MAX_PHOTOS) {
+        setPhotoError(`Можно прикрепить не более ${MAX_PHOTOS} фотографий.`);
+        break;
+      }
+      if (!ALLOWED_MIME.has(file.type)) {
+        setPhotoError(`Файл «${file.name}» отклонён: допустимы только JPEG, PNG или WebP.`);
+        continue;
+      }
+      if (file.size > MAX_PHOTO_BYTES) {
+        setPhotoError(`Файл «${file.name}» превышает лимит 5 МБ.`);
+        continue;
+      }
+      next.push({ file, previewUrl: URL.createObjectURL(file) });
+    }
+    setPhotos(next);
+  }
+
+  function removePhoto(idx: number) {
+    setPhotos((prev) => {
+      const target = prev[idx];
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((_, i) => i !== idx);
     });
-    setCreatedIdea(idea);
+  }
+
+  function clearDraft() {
     setTitle("");
     setDescription("");
-    setAddress("");
+    photos.forEach((p) => URL.revokeObjectURL(p.previewUrl));
     setPhotos([]);
+    setDraftRestored(false);
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      // ignore
+    }
   }
 
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitError(null);
+    if (!user) {
+      setSubmitError("Войдите по SMS или через ЕСИА, чтобы отправить инициативу.");
+      return;
+    }
+    if (title.trim().length < 5) {
+      setSubmitError("Заголовок должен содержать минимум 5 символов.");
+      return;
+    }
+    if (description.trim().length < 10) {
+      setSubmitError("Описание должно содержать минимум 10 символов.");
+      return;
+    }
+
+    const fd = new FormData();
+    fd.append("district_id", String(districtId));
+    fd.append("category", category);
+    fd.append("title", title.trim());
+    fd.append("description", description.trim());
+    if (latitude.trim() && longitude.trim()) {
+      fd.append("latitude", latitude.trim());
+      fd.append("longitude", longitude.trim());
+    }
+    for (const item of photos) {
+      fd.append("photos", item.file);
+    }
+
+    setSubmitting(true);
+    try {
+      const created = await createIdea(fd);
+      setCreatedIdea(created);
+      clearDraft();
+    } catch (err) {
+      setSubmitError(
+        err instanceof ApiError ? err.detail : "Ошибка отправки инициативы. Проверьте соединение."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const parsedLat = Number.parseFloat(latitude);
+  const parsedLon = Number.parseFloat(longitude);
+  const pinPos =
+    Number.isFinite(parsedLat) && Number.isFinite(parsedLon)
+      ? latLonToSvg(parsedLat, parsedLon)
+      : latLonToSvg(62.0339, 129.7331);
+
   return (
-    <div className="max-w-[1272px] mx-auto px-6 max-[550px]:px-5 pt-8 pb-16">
-      <div className="text-[60px] leading-[72px] max-[768px]:text-[50px] max-[768px]:leading-[60px] max-[500px]:text-[40px] max-[500px]:leading-[44px] font-bold text-[#282828] tracking-[-0.5px]">
-        Предложить идею
-      </div>
-
-      <div className="text-[18px] max-[834px]:text-[16px] leading-7 text-[#282828] mt-5 max-w-[1140px]">
-        Вы можете участвовать в жизни города, предлагая свои идеи по его развитию, в любое
-        удобное для вас время. Ознакомьтесь с{" "}
-        <button
-          type="button"
-          onClick={() => setRulesOpen(true)}
-          className="text-[#0052CC] hover:underline cursor-pointer"
-        >
-          правилами обработки идей
-        </button>
-        , выберите интересующую вас тему из списка ниже и опишите ваше предложение.
-        Лучшие идеи обязательно реализуют.
-      </div>
-
-      {/* Dream City Promo Banner */}
-      <div className="mt-6 rounded-[24px] overflow-hidden relative bg-[#eff6fc] border border-[#dceefa]">
-        <div className="grid grid-cols-1 min-[700px]:grid-cols-[1.2fr_1fr] items-center">
-          <div className="p-7 max-[550px]:p-5 flex flex-col min-[700px]:flex-row items-start min-[700px]:items-center justify-between gap-5">
-            <div>
-              <div className="text-[28px] max-[550px]:text-[22px] font-extrabold text-[#1473e6] leading-tight">
-                ГОРОД ИДЕЙ —
-                <br />
-                ГОРОД <span className="text-[#0052CC] italic font-semibold">Мечты</span>
-              </div>
-            </div>
-            <div>
-              <div className="text-[16px] font-medium text-[#282828] mb-3">
-                Найди идеи — получи <strong className="text-[#1473e6]">награду</strong>
-              </div>
-              <a
-                href="/specialprojects/"
-                className="inline-flex items-center justify-center px-8 py-2 rounded-full bg-[#1473e6] hover:bg-[#0f5ec0] text-white text-[13px] font-semibold uppercase tracking-wide"
-              >
-                ИГРАТЬ
-              </a>
-            </div>
-          </div>
-          <div className="relative h-[150px] min-[700px]:h-[175px] overflow-hidden">
-            <img
-              src="/images/hero-dream-city.jpg"
-              alt="Город идей — Город мечты"
-              loading="eager"
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 pointer-events-none" style={{ backgroundColor: "rgba(28, 28, 28, 0.3)" }} />
-          </div>
+    <div className="yak-container py-8 space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-bold text-[#111827]">{t(lang, "proposeTitle")}</h1>
+          <p className="text-sm text-[#4B5563] mt-1 max-w-2xl">{t(lang, "proposeSubtitle")}</p>
         </div>
+        <Link href="/votes" className="yak-button border border-[#D1D5DB] bg-white text-sm">
+          {t(lang, "navVotes")}
+        </Link>
       </div>
 
-      <div className="mt-6">
-        <Button
-          type="button"
-          onClick={() => {
-            setCreatedIdea(null);
-            setFormOpen(true);
-          }}
-          className="h-11 px-7 rounded-[8px] bg-[#0052CC] hover:bg-[#0043A8] text-white font-medium text-[14px] uppercase tracking-wide cursor-pointer"
-        >
-          ПРЕДЛОЖИТЬ ИДЕЮ
-        </Button>
-      </div>
-
-      {/* 18 Sphere Cards 2-col Grid inside semantic section */}
-      <section className="grid grid-cols-1 min-[901px]:grid-cols-2 gap-6 mt-6">
-        {spheres.map((sphere) => (
-          <div
-            key={sphere.slug}
-            className="bg-white rounded-[8px] shadow-[0_2px_10px_rgba(0,0,0,0.08)] overflow-hidden flex flex-col min-[551px]:flex-row min-h-[243px]"
-          >
-            <button
-              type="button"
-              onClick={() => openForSphere(sphere.slug)}
-              className="relative w-full min-[551px]:w-[208px] min-[551px]:max-w-[208px] h-[190px] min-[551px]:h-auto shrink-0 overflow-hidden cursor-pointer group"
-            >
-              <img
-                src={SPHERE_IMAGES[sphere.slug] || "/images/hero-dream-city.jpg"}
-                alt={sphere.name}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-              />
-              <span className="absolute inset-x-0 bottom-0 h-6 bg-[#1c1c1c4d]" />
-            </button>
-
-            <div className="flex-1 p-5 min-[551px]:py-[11px] min-[551px]:px-5 flex flex-col justify-between min-w-0">
-              <div>
-                <div className="mb-1.5">
-                  <button
-                    type="button"
-                    onClick={() => openForSphere(sphere.slug)}
-                    className="text-left text-[24px] max-[550px]:text-[20px] leading-8 font-semibold text-[#282828] hover:text-[#0052CC] transition-colors cursor-pointer"
-                  >
-                    <span>{sphere.name}</span>
-                    {sphere.isNew && (
-                      <>
-                        {" "}
-                        <span className="ml-2 inline-block align-middle px-2 py-0.5 rounded-[4px] border border-[#0052CC] text-[#0052CC] text-[10px] font-semibold uppercase">
-                          НОВОЕ
-                        </span>
-                      </>
-                    )}
-                  </button>
+      {/* 6 Yakutsk categories selector */}
+      <section aria-label="Сферы развития Якутска">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {CATEGORIES.map((cat) => {
+            const active = category === cat.code;
+            return (
+              <button
+                key={cat.code}
+                type="button"
+                onClick={() => setCategory(cat.code)}
+                className={`text-left rounded-xl overflow-hidden border transition cursor-pointer bg-white ${
+                  active
+                    ? "border-[#0052CC] ring-2 ring-[#0052CC]/30"
+                    : "border-[#E5E7EB] hover:border-[#0052CC]/60"
+                }`}
+              >
+                <div className="h-20 w-full overflow-hidden bg-[#F3F4F6]" data-decorative-media="true">
+                  <img
+                    src={cat.image}
+                    alt={lang === "sah" ? cat.sah : cat.ru}
+                    className="w-full h-full object-cover"
+                  />
                 </div>
-                <p className="text-[12px] leading-[18px] text-[#282828]/85 line-clamp-3 m-0">
-                  {sphere.description}
-                </p>
-              </div>
-
-              <ul className="mt-3 max-h-[92px] overflow-y-auto pr-2 flex flex-col gap-1 list-none p-0 m-0">
-                {sphere.themes.map((t) => (
-                  <li key={t}>
-                    <button
-                      type="button"
-                      onClick={() => openForSphere(sphere.slug, t)}
-                      className="text-left text-[13px] leading-[18px] text-[#0052CC] hover:text-[#1473e6] hover:underline cursor-pointer truncate w-full"
-                    >
-                      {t}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        ))}
+                <div className="p-2.5">
+                  <div className="text-xs font-bold text-[#111827] leading-snug">
+                    {lang === "sah" ? cat.sah : cat.ru}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </section>
 
-      {/* Propose Idea Form Modal with Similar Ideas Check */}
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="sm:max-w-[640px] max-h-[92vh] overflow-y-auto rounded-[24px] p-6 bg-white">
-          <DialogHeader>
-            <DialogTitle className="text-[22px] font-semibold text-[#282828] flex items-center gap-2">
-              <Lightbulb className="w-5 h-5 text-[#0052CC]" />
-              <span>Предложить идею</span>
-            </DialogTitle>
-            <DialogDescription className="text-[14px] text-[#8a8a8a]">
-              Выберите сферу и тему, опишите ваше предложение и проверьте похожие идеи
-            </DialogDescription>
-          </DialogHeader>
+      {!user && (
+        <div className="yak-card bg-[#EBF3FF] border-[#0052CC]/40 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-sm text-[#003D99]">
+            <AlertCircle size={18} className="shrink-0" />
+            <span>
+              Для отправки инициативы требуется вход (SMS или ЕСИА). Ваш черновик сохраняется
+              автоматически.
+            </span>
+          </div>
+          <Link
+            href="/login?next=/propose"
+            className="yak-button bg-[#0052CC] text-white text-sm"
+          >
+            {t(lang, "navLogin")}
+          </Link>
+        </div>
+      )}
 
-          {createdIdea ? (
-            <div className="flex flex-col items-center text-center gap-4 py-6">
-              <div className="w-14 h-14 rounded-full bg-[#059669]/15 text-[#059669] flex items-center justify-center">
-                <CheckCircle2 className="w-8 h-8" />
+      {createdIdea ? (
+        <section className="yak-card p-8 text-center space-y-4">
+          <div className="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
+            <CheckCircle2 size={32} />
+          </div>
+          <h2 className="text-xl font-bold text-[#111827]">
+            Инициатива #{createdIdea.id} «{createdIdea.title}» отправлена!
+          </h2>
+          <p className="text-sm text-[#4B5563] max-w-xl mx-auto">
+            Заявка получила статус <strong>«На модерации»</strong> и прошла автоматическую
+            проверку 3 слоёв ИИ (дубли, ruBERT/NSFW, черновик опроса). Вы можете отслеживать её
+            в личном кабинете.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3 pt-2">
+            <Link href="/profile" className="yak-button bg-[#0052CC] text-white text-sm">
+              Перейти в личный кабинет
+            </Link>
+            <Link
+              href="/moderator"
+              className="yak-button border border-[#0052CC] text-[#0052CC] text-sm"
+            >
+              Открыть очередь модерации
+            </Link>
+            <button
+              type="button"
+              onClick={() => setCreatedIdea(null)}
+              className="yak-button border border-[#D1D5DB] bg-white text-sm"
+            >
+              Предложить ещё одну
+            </button>
+          </div>
+        </section>
+      ) : (
+        <form onSubmit={handleSubmit} className="yak-card p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-3">
+            <div className="flex items-center gap-2 font-bold text-lg text-[#111827]">
+              <Lightbulb size={20} className="text-[#0052CC]" />
+              <span>Форма подачи инициативы · {categoryLabel(lang, category)}</span>
+            </div>
+            {draftRestored && (
+              <div className="flex items-center gap-2 text-xs text-[#0052CC]">
+                <span>Черновик восстановлен</span>
+                <button type="button" onClick={clearDraft} className="underline cursor-pointer">
+                  Очистить
+                </button>
               </div>
-              <div>
-                <div className="text-[20px] font-semibold text-[#282828] mb-1">
-                  Идея «{createdIdea.title}» отправлена!
-                </div>
-                <div className="text-[14px] text-[#8a8a8a]">
-                  Она уже доступна в разделе «Оценить идею» и во вкладке «Мои идеи».
-                </div>
+            )}
+          </div>
+
+          {submitError && (
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl bg-red-50 border border-red-300 text-red-900 text-sm font-medium"
+            >
+              {submitError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <label className="block space-y-1">
+              <span className="text-sm font-semibold">Округ Якутска (1–15) *</span>
+              <select
+                className="yak-field"
+                value={districtId}
+                onChange={(e) => handleDistrictChange(Number(e.target.value))}
+              >
+                {districts.length > 0 ? (
+                  districts.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.id}. {pickLang(lang, d.label, d.label_sah)}
+                    </option>
+                  ))
+                ) : (
+                  <option value={1}>1. Автодорожный округ</option>
+                )}
+              </select>
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-sm font-semibold">Сфера / категория *</span>
+              <select
+                className="yak-field"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              >
+                {CATEGORIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {lang === "sah" ? c.sah : c.ru}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <label className="block space-y-1">
+            <span className="text-sm font-semibold">Заголовок инициативы *</span>
+            <input
+              type="text"
+              required
+              minLength={5}
+              maxLength={200}
+              className="yak-field"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Например: Освещение двора по ул. Автодорожная, 12"
+            />
+          </label>
+
+          {similarIdeas.length > 0 && (
+            <div className="p-4 rounded-xl bg-[#EBF3FF] border border-[#0052CC]/30 space-y-2">
+              <div className="flex items-center gap-1.5 text-sm font-bold text-[#003D99]">
+                <Sparkles size={16} />
+                <span>Найдены похожие инициативы в Якутске ({similarIdeas.length}):</span>
               </div>
-              <div className="flex flex-wrap gap-3 justify-center">
-                <a
-                  href="/votes/?mine=true"
-                  className="inline-flex items-center justify-center h-11 px-6 rounded-[12px] bg-[#0052CC] hover:bg-[#0043A8] text-white text-[14px] font-medium uppercase"
-                >
-                  Перейти к моим идеям
-                </a>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setCreatedIdea(null)}
-                  className="h-11 px-6 rounded-[12px] border-[#dedede]"
-                >
-                  Предложить еще одну
-                </Button>
+              <div className="space-y-2">
+                {similarIdeas.map((sim) => (
+                  <Link
+                    key={sim.id}
+                    href={`/votes?idea=${sim.id}`}
+                    className="block p-2.5 rounded-lg bg-white border border-[#D1D5DB] hover:border-[#0052CC] transition"
+                  >
+                    <div className="text-sm font-semibold text-[#111827]">
+                      #{sim.id} · {pickLang(lang, sim.title, sim.title_sah)}
+                    </div>
+                    <div className="text-xs text-[#4B5563]">
+                      {pickLang(lang, sim.district_label, sim.district_label_sah)} · Поддержек:{" "}
+                      {sim.support_count}
+                    </div>
+                  </Link>
+                ))}
               </div>
             </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4 mt-1">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[14px] font-medium text-[#282828]">
-                    Сфера
-                  </label>
-                  <Select
-                    name="Выбор сферы"
-                    value={sphereSlug}
-                    onValueChange={(val) => val && handleSphereChange(val)}
-                  >
-                    <SelectTrigger className="w-full h-11 rounded-[12px] border-[#dedede]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {SPHERES.map((s) => (
-                        <SelectItem key={s.slug} value={s.slug}>
-                          {s.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+          )}
 
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[14px] font-medium text-[#282828]">
-                    Тема
-                  </label>
-                  <Select
-                    name="Выбор темы"
-                    value={theme}
-                    onValueChange={(val) => val && setTheme(val)}
-                  >
-                    <SelectTrigger className="w-full h-11 rounded-[12px] border-[#dedede]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {currentSphere.themes.map((t) => (
-                        <SelectItem key={t} value={t}>
-                          {t}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+          <label className="block space-y-1">
+            <span className="text-sm font-semibold">Подробное описание проблемы и решения *</span>
+            <textarea
+              required
+              minLength={10}
+              rows={4}
+              className="yak-field"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Укажите конкретный адрес в Якутске, суть проблемы и предлагаемое решение..."
+            />
+          </label>
+
+          {/* Geo coordinates + interactive mini-map picker */}
+          <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-sm font-semibold text-[#111827]">
+                <MapPin size={16} className="text-[#0052CC]" />
+                <span>Точка на карте Якутска (кликните по карте или введите координаты)</span>
               </div>
+              <button
+                type="button"
+                onClick={() => handleDistrictChange(districtId)}
+                className="text-xs text-[#0052CC] underline cursor-pointer"
+              >
+                Центр выбранного округа
+              </button>
+            </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[14px] font-medium text-[#282828]">
-                    Административный округ
-                  </label>
-                  <Select
-                    name="Выбор округа"
-                    value={district}
-                    onValueChange={(val) => val && setDistrict(val)}
-                  >
-                    <SelectTrigger className="w-full h-11 rounded-[12px] border-[#dedede]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {DISTRICTS.map((d) => (
-                        <SelectItem key={d} value={d}>
-                          {d}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[14px] font-medium text-[#282828]">
-                    Адрес или место (необязательно)
-                  </label>
-                  <Input
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="Улица, дом или станция метро"
-                    className="h-11 rounded-[12px] border-[#dedede]"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[14px] font-medium text-[#282828]">
-                  Заголовок идеи
-                </label>
-                <Input
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Кратко сформулируйте ваше предложение"
-                  className="h-11 rounded-[12px] border-[#dedede]"
+            <div className="grid grid-cols-1 md:grid-cols-[1.4fr_1fr] gap-4 items-center">
+              <svg
+                viewBox="0 0 400 220"
+                onClick={handleMiniMapClick}
+                role="img"
+                aria-label="Мини-карта Якутска для выбора координат"
+                className="w-full h-44 rounded-lg border border-[#D1D5DB] bg-[#E8F1FB] cursor-crosshair select-none"
+              >
+                {/* Stylized Lena River */}
+                <path
+                  d="M 290 0 C 275 60, 260 110, 240 160 C 228 190, 220 205, 212 220 L 252 220 C 262 195, 275 160, 290 120 C 308 75, 322 35, 336 0 Z"
+                  fill="#93C5FD"
+                  opacity="0.7"
                 />
-              </div>
+                {/* District dots */}
+                {Object.entries(DISTRICT_COORDS).map(([idStr, c]) => {
+                  const pt = latLonToSvg(c.lat, c.lon);
+                  return (
+                    <circle
+                      key={idStr}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={Number(idStr) === districtId ? 4 : 2.5}
+                      fill={Number(idStr) === districtId ? "#0052CC" : "#64748B"}
+                      opacity={0.55}
+                    />
+                  );
+                })}
+                {/* Selected pin */}
+                <circle cx={pinPos.x} cy={pinPos.y} r="8" fill="#0052CC" stroke="#ffffff" strokeWidth="2.5" />
+                <text x="10" y="18" fontSize="10" fill="#1E3A8A" fontWeight="600">
+                  ГО «Город Якутск» · кликните для уточнения
+                </text>
+              </svg>
 
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[14px] font-medium text-[#282828]">
-                  Описание идеи
-                </label>
-                <Textarea
-                  required
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Опишите, что и где нужно улучшить и какую пользу это принесет жителям..."
-                  rows={4}
-                  className="rounded-[12px] border-[#dedede]"
-                />
-              </div>
-
-              {similarIdeas.length > 0 && (
-                <div className="p-4 rounded-[16px] bg-[#eefbff] border border-[#0052CC]/40">
-                  <div className="flex items-center gap-2 text-[14px] font-semibold text-[#1473e6] mb-2">
-                    <Sparkles className="w-4 h-4" />
-                    <span>Найдены похожие идеи жителей ({similarIdeas.length})</span>
-                  </div>
-                  <div className="text-[12px] text-[#575756] mb-2.5">
-                    Возможно, похожее предложение уже участвует в голосовании. Вы можете поддержать его или отправить своё:
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    {similarIdeas.map((sim) => (
-                      <a
-                        key={sim.id}
-                        href={`/votes/?idea=${sim.id}`}
-                        className="block p-2.5 rounded-[10px] bg-white border border-[#dedede] hover:border-[#0052CC] transition-colors"
-                      >
-                        <div className="text-[13px] font-semibold text-[#282828]">
-                          {sim.title}
-                        </div>
-                        <div className="text-[12px] text-[#8a8a8a] line-clamp-1">
-                          {sim.sphereName} · {sim.district} · {sim.likes + sim.dislikes} голосов
-                        </div>
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[14px] font-medium text-[#282828]">
-                    Ваше имя
-                  </label>
-                  <Input
-                    value={author}
-                    onChange={(e) => setAuthor(e.target.value)}
-                    placeholder="Например, Анна К."
-                    className="h-11 rounded-[12px] border-[#dedede]"
+              <div className="space-y-2.5">
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-[#374151]">Широта (latitude)</span>
+                  <input
+                    type="number"
+                    step="0.000001"
+                    className="yak-field text-sm"
+                    value={latitude}
+                    onChange={(e) => setLatitude(e.target.value)}
                   />
-                </div>
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-[#374151]">Долгота (longitude)</span>
+                  <input
+                    type="number"
+                    step="0.000001"
+                    className="yak-field text-sm"
+                    value={longitude}
+                    onChange={(e) => setLongitude(e.target.value)}
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
 
-                <label className="h-11 px-4 rounded-[12px] border border-dashed border-[#0052CC] bg-[#eefbff]/50 flex items-center justify-center gap-2 text-[13px] font-medium text-[#1473e6] cursor-pointer hover:bg-[#eefbff]">
-                  <Upload className="w-4 h-4" />
-                  <span>
-                    {photos.length > 0
-                      ? `Прикреплено фото: ${photos.length}`
-                      : "Прикрепить фото"}
-                  </span>
+          {/* Photo upload up to 3 photos <= 5MB JPEG/PNG/WebP */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-semibold">
+                Фотографии (до {MAX_PHOTOS} шт., JPEG/PNG/WebP, до 5 МБ; EXIF удаляется на сервере)
+              </span>
+              <span className="text-xs text-[#4B5563]">
+                {photos.length} / {MAX_PHOTOS}
+              </span>
+            </div>
+
+            {photoError && (
+              <div role="alert" className="text-xs text-red-700 font-medium">
+                {photoError}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-3">
+              {photos.map((p, idx) => (
+                <div
+                  key={p.previewUrl}
+                  className="relative w-24 h-24 rounded-lg overflow-hidden border border-[#D1D5DB]"
+                >
+                  <img
+                    src={p.previewUrl}
+                    alt={`Фото ${idx + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removePhoto(idx)}
+                    aria-label="Удалить фото"
+                    className="absolute top-1 right-1 p-1 rounded-md bg-black/70 text-white cursor-pointer"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+
+              {photos.length < MAX_PHOTOS && (
+                <label className="yak-button border border-dashed border-[#0052CC] bg-[#EBF3FF]/60 text-[#0052CC] gap-2 text-sm">
+                  <Upload size={16} aria-hidden />
+                  <span>Добавить фото</span>
                   <input
                     type="file"
-                    accept="image/*"
-                    onChange={handlePhotoUpload}
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    onChange={handlePhotoSelect}
                     className="hidden"
                   />
                 </label>
-              </div>
+              )}
+            </div>
+          </div>
 
-              <Button
-                type="submit"
-                className="w-full h-11 rounded-[12px] bg-[#0052CC] hover:bg-[#0043A8] text-white font-medium uppercase tracking-wide cursor-pointer mt-1"
-              >
-                Отправить идею
-              </Button>
-            </form>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Moderation Rules Dialog */}
-      <Dialog open={rulesOpen} onOpenChange={setRulesOpen}>
-        <DialogContent className="sm:max-w-[520px] rounded-[24px] p-6 bg-white">
-          <DialogHeader>
-            <DialogTitle className="text-[20px] font-semibold text-[#282828] flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-[#0052CC]" />
-              <span>Правила обработки идей</span>
-            </DialogTitle>
-            <DialogDescription className="text-[14px] text-[#8a8a8a]">
-              Основные критерии модерации и отбора предложений москвичей
-            </DialogDescription>
-          </DialogHeader>
-          <ul className="flex flex-col gap-2.5 text-[14px] leading-6 text-[#282828] list-disc pl-5">
-            <li>Идея должна соответствовать выбранной сфере и теме развития города.</li>
-            <li>Предложение должно быть конкретным, реализуемым и относиться к территории Москвы.</li>
-            <li>Перед публикацией проверяется наличие дубликатов среди уже выдвинутых инициатив.</li>
-            <li>Прошедшие отбор идеи выносятся на открытое голосование жителей, а затем передаются в профильные ведомства для реализации.</li>
-          </ul>
-        </DialogContent>
-      </Dialog>
+          <button
+            type="submit"
+            disabled={submitting || !user}
+            className="yak-button w-full bg-[#0052CC] text-white hover:bg-[#0043A8] text-base"
+          >
+            {submitting ? "Отправка и проверка ИИ..." : "Отправить инициативу на проверку"}
+          </button>
+        </form>
+      )}
     </div>
   );
 }
@@ -517,7 +618,7 @@ function ProposeContent() {
 export default function ProposePage() {
   return (
     <PageShell>
-      <Suspense fallback={<div className="max-w-[1272px] mx-auto px-6 py-12">Загрузка...</div>}>
+      <Suspense fallback={<div className="yak-container py-10">Загрузка...</div>}>
         <ProposeContent />
       </Suspense>
     </PageShell>

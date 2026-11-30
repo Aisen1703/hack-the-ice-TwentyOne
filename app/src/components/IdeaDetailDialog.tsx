@@ -1,8 +1,28 @@
 "use client";
 
-import { formatYakutskDate, votingState, remainingDays } from "@/lib/voting-dates";
-import React, { useState } from "react";
-import { IdeaItem, VoteChoice } from "@/lib/types";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  MapPin,
+  MessageSquare,
+  Send,
+  ShieldCheck,
+  ThumbsUp,
+  Vote,
+} from "lucide-react";
+import {
+  ApiError,
+  castVote,
+  createComment,
+  fetchIdeaDetail,
+  fetchSurvey,
+  mediaUrl,
+  supportIdea,
+  type IdeaDetailOut,
+  type SurveyOut,
+} from "@/lib/api";
 import {
   Dialog,
   DialogContent,
@@ -10,225 +30,456 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import {
-  ClockIcon,
-  ThumbDownIcon,
-  ThumbUpIcon,
-  VotesCountIcon,
-} from "@/components/icons/CrowdIcons";
-import { MapPin, MessageSquare, Send } from "lucide-react";
+import { useApp } from "@/providers/AppProvider";
+import { categoryLabel, pickLang, statusLabel, t } from "@/lib/i18n";
+import { formatYakutskDate } from "@/lib/voting-dates";
+
+const LIFECYCLE_STEPS = [
+  { key: "pending_moderation", ru: "Проверка", sah: "Бэрэбиэркэ" },
+  { key: "published", ru: "Опубликовано", sah: "Бэчээттэннэ" },
+  { key: "voting", ru: "Голосование", sah: "Куоластааһын" },
+  { key: "planned", ru: "В плане", sah: "Былааҥҥа" },
+  { key: "in_progress", ru: "В работе", sah: "Үлэҕэ" },
+  { key: "completed", ru: "Реализовано", sah: "Олоххо киирдэ" },
+];
 
 export function IdeaDetailDialog({
-  idea,
+  ideaId,
   open,
   onOpenChange,
-  onVote,
-  onAddComment,
+  onIdeaUpdated,
 }: {
-  idea: IdeaItem | null;
+  ideaId: number | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onVote: (id: string, choice: Exclude<VoteChoice, null>) => void;
-  onAddComment: (id: string, author: string, text: string) => void;
+  onIdeaUpdated?: () => void;
 }) {
-  const [commentAuthor, setCommentAuthor] = useState("");
-  const [commentText, setCommentText] = useState("");
+  const { lang, user, refreshUser } = useApp();
+  const [idea, setIdea] = useState<IdeaDetailOut | null>(null);
+  const [survey, setSurvey] = useState<SurveyOut | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  if (!idea) return null;
+  const [commentBody, setCommentBody] = useState("");
+  const [commentStatus, setCommentStatus] = useState<{
+    type: "ok" | "pending" | "error";
+    text: string;
+  } | null>(null);
+  const [commentBusy, setCommentBusy] = useState(false);
 
-  const state = votingState(idea);
-  const days = remainingDays(idea);
-  const statusLabel =
-    idea.status === "implemented"
-      ? "Реализовано"
-      : idea.status === "voting"
-      ? (state === "active" ? "Идёт голосование" : state === "upcoming" ? "Скоро начнётся" : "Голосование завершено")
-      : "На рассмотрении";
+  const [voteNotice, setVoteNotice] = useState<{
+    type: "ok" | "conflict" | "error";
+    text: string;
+  } | null>(null);
+  const [voteBusy, setVoteBusy] = useState(false);
 
-  const statusColor =
-    idea.status === "implemented"
-      ? "bg-[#059669]/15 text-[#0a8d61]"
-      : "bg-[#0052CC]/15 text-[#1473e6]";
+  useEffect(() => {
+    if (!open || !ideaId) {
+      setIdea(null);
+      setSurvey(null);
+      setCommentStatus(null);
+      setVoteNotice(null);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setError(null);
+    fetchIdeaDetail(ideaId)
+      .then(async (detail) => {
+        if (!active) return;
+        setIdea(detail);
+        if (detail.linked_survey_id) {
+          try {
+            const s = await fetchSurvey(detail.linked_survey_id);
+            if (active) setSurvey(s);
+          } catch {
+            // ignore survey load failure
+          }
+        } else {
+          setSurvey(null);
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof ApiError ? err.detail : "Не удалось загрузить инициативу.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, ideaId]);
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!idea || !commentText.trim()) return;
-    onAddComment(idea.id, commentAuthor, commentText);
-    setCommentText("");
+  async function handleSupport() {
+    if (!idea) return;
+    if (!user) {
+      setVoteNotice({ type: "error", text: "Войдите, чтобы поддержать инициативу." });
+      return;
+    }
+    try {
+      const res = await supportIdea(idea.id);
+      setIdea({ ...idea, support_count: res.support_count, supported_by_me: res.supported_by_me });
+      onIdeaUpdated?.();
+    } catch (err) {
+      setVoteNotice({
+        type: "error",
+        text: err instanceof ApiError ? err.detail : "Ошибка поддержки",
+      });
+    }
   }
+
+  async function handleVote(optionId: number) {
+    if (!survey) return;
+    if (!user) {
+      setVoteNotice({ type: "error", text: "Войдите по SMS или через ЕСИА для голосования." });
+      return;
+    }
+    setVoteBusy(true);
+    setVoteNotice(null);
+    try {
+      const res = await castVote(survey.id, optionId);
+      setSurvey(res.survey);
+      setVoteNotice({
+        type: "ok",
+        text: `${res.message}${res.points_awarded > 0 ? ` Начислено +${res.points_awarded} балла.` : ""}`,
+      });
+      await refreshUser();
+      onIdeaUpdated?.();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        setVoteNotice({
+          type: "conflict",
+          text: `409 Conflict: ${err.detail} Попытка зафиксирована в Аудите БД.`,
+        });
+      } else {
+        setVoteNotice({
+          type: "error",
+          text: err instanceof ApiError ? err.detail : "Ошибка голосования",
+        });
+      }
+    } finally {
+      setVoteBusy(false);
+    }
+  }
+
+  async function handleCommentSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!idea || !commentBody.trim()) return;
+    if (!user) {
+      setCommentStatus({ type: "error", text: "Войдите, чтобы оставить комментарий." });
+      return;
+    }
+    setCommentBusy(true);
+    setCommentStatus(null);
+    try {
+      const created = await createComment(idea.id, commentBody.trim());
+      setCommentBody("");
+      if (created.status === "published") {
+        setIdea({
+          ...idea,
+          comments: [...idea.comments, created],
+          comments_count: idea.comments_count + 1,
+        });
+        setCommentStatus({ type: "ok", text: "Комментарий опубликован!" });
+        onIdeaUpdated?.();
+      } else {
+        setCommentStatus({
+          type: "pending",
+          text: `Комментарий скрыт авто-модерацией ruBERT (${Math.round(
+            created.toxicity_score * 100
+          )}%): ${created.moderation_reason || "направлен на проверку модератору"}.`,
+        });
+      }
+    } catch (err) {
+      setCommentStatus({
+        type: "error",
+        text: err instanceof ApiError ? err.detail : "Не удалось отправить комментарий.",
+      });
+    } finally {
+      setCommentBusy(false);
+    }
+  }
+
+  const currentStepIndex = idea
+    ? LIFECYCLE_STEPS.findIndex((s) => s.key === idea.status)
+    : -1;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[680px] max-h-[90vh] overflow-y-auto rounded-[24px] p-6 bg-white">
-        <DialogHeader>
-          <div className="flex flex-wrap items-center gap-2 mb-1">
-            <Badge className={`${statusColor} border-0 font-medium`}>
-              {statusLabel}
-            </Badge>
-            <Badge variant="outline" className="border-[#dedede] text-[#575756]">
-              {idea.sphereName}
-            </Badge>
-            <Badge variant="outline" className="border-[#dedede] text-[#8a8a8a]">
-              {idea.district}
-            </Badge>
-          </div>
-          <DialogTitle className="text-[22px] leading-7 font-semibold text-[#282828]">
-            {idea.title}
-          </DialogTitle>
-          <DialogDescription className="text-[13px] text-[#8a8a8a]">
-            Автор: <span className="font-semibold text-[#282828]">{idea.author}</span> · Тема: {idea.theme}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="flex flex-col gap-5 mt-1">
-          <p className="text-[15px] leading-6 text-[#282828] whitespace-pre-line">
-            {idea.description}
-          </p>
-
-          {idea.address && (
-            <div className="flex items-center gap-2 text-[14px] text-[#575756] bg-[#f7f7f7] px-3.5 py-2.5 rounded-[12px]">
-              <MapPin className="w-4 h-4 text-[#0052CC] shrink-0" />
-              <span>{idea.address}</span>
-            </div>
-          )}
-
-          {idea.photos && idea.photos.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {idea.photos.map((src, i) => (
-                <div
-                  key={`${idea.id}-modal-ph-${i}`}
-                  className="aspect-[4/3] rounded-[12px] overflow-hidden border border-[#E5E7EB]"
-                >
-                  <img
-                    src={src}
-                    alt={`${idea.title} ${i + 1}`}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="mt-3 space-y-1 text-sm text-[#4B5563]">
-            <p>Опубликовано: {formatYakutskDate(idea.createdAt)}</p>
-            {idea.survey && <>
-              <p>Начало голосования: {formatYakutskDate(idea.survey.startsAt)}</p>
-              <p>Окончание: {formatYakutskDate(idea.survey.endsAt)} (ЯКТ)</p>
-            </>}
-          </div>
-          {idea.survey && <div className="space-y-2"><h3 className="font-semibold">{idea.survey.question}</h3><p>{idea.survey.description}</p></div>}
-          {/* Voting Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-[16px] bg-[#fafafa] border border-[#E5E7EB]">
-            <div className="flex items-center gap-5 text-[14px] text-[#575756]">
-              <span className="inline-flex items-center gap-1.5">
-                <VotesCountIcon className="w-4 h-4 text-[#8a8a8a]" />
-                <span>Всего голосов: {idea.likes + idea.dislikes + (idea.abstentions ?? 0)}</span>
-              </span>
-              {state === "active" && days > 0 && (
-                <span className="inline-flex items-center gap-1.5">
-                  <ClockIcon className="w-4 h-4 text-[#8a8a8a]" />
-                  <span>Осталось {days} дн.</span>
+      <DialogContent className="sm:max-w-[720px] max-h-[90vh] overflow-y-auto rounded-2xl p-6 bg-white">
+        {loading ? (
+          <div className="py-10 text-center text-sm text-[#4B5563]">{t(lang, "loading")}</div>
+        ) : error ? (
+          <div className="py-8 text-center text-sm text-red-700">{error}</div>
+        ) : idea ? (
+          <>
+            <DialogHeader>
+              <div className="flex flex-wrap items-center gap-2 mb-1 text-xs">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#EBF3FF] text-[#0052CC] font-semibold">
+                  {statusLabel(lang, idea.status)}
                 </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                disabled={state !== "active" || !!idea.userVote}
-              onClick={() => onVote(idea.id, "like")}
-                className={`inline-flex items-center gap-2 h-10 px-4 rounded-[10px] border text-[14px] font-medium transition-colors cursor-pointer ${
-                  idea.userVote === "like"
-                    ? "bg-[#059669] border-[#059669] text-white"
-                    : "bg-white border-[#dedede] text-[#059669] hover:bg-[#eefcf7]"
-                }`}
-              >
-                <ThumbUpIcon className="w-4 h-4" />
-                <span>Поддерживаю ({idea.likes})</span>
-              </button>
-              <button
-                type="button"
-                disabled={state !== "active" || !!idea.userVote}
-              onClick={() => onVote(idea.id, "dislike")}
-                className={`inline-flex items-center gap-2 h-10 px-4 rounded-[10px] border text-[14px] font-medium transition-colors cursor-pointer ${
-                  idea.userVote === "dislike"
-                    ? "bg-[#DC2626] border-[#DC2626] text-white"
-                    : "bg-white border-[#dedede] text-[#DC2626] hover:bg-[#fff2f4]"
-                }`}
-              >
-                <ThumbDownIcon className="w-4 h-4" />
-                <span>Не поддерживаю ({idea.dislikes})</span>
-              </button>
-              <button type="button" disabled={state !== "active" || !!idea.userVote} onClick={() => onVote(idea.id, "abstain")} className="yak-button border">Воздержался ({idea.abstentions ?? 0})</button>
-              {idea.userVote && <p role="status">Вы уже проголосовали</p>}
-            </div>
-          </div>
-
-          {/* Comments Section */}
-          <div className="pt-2 border-t border-[#E5E7EB]">
-            <div className="flex items-center gap-2 mb-3 text-[16px] font-semibold text-[#282828]">
-              <MessageSquare className="w-4 h-4 text-[#0052CC]" />
-              <span>Комментарии ({idea.comments.length})</span>
-            </div>
-
-            <form onSubmit={handleSubmit} className="flex flex-col gap-2.5 mb-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <Input
-                  value={commentAuthor}
-                  onChange={(e) => setCommentAuthor(e.target.value)}
-                  placeholder="Ваше имя (необязательно)"
-                  className="h-10 rounded-[10px] border-[#dedede]"
-                />
-                <div className="sm:col-span-2 flex gap-2">
-                  <Textarea
-                    value={commentText}
-                    onChange={(e) => setCommentText(e.target.value)}
-                    placeholder="Напишите комментарий к идее..."
-                    rows={1}
-                    className="min-h-[40px] rounded-[10px] border-[#dedede] resize-none"
-                  />
-                  <Button
-                    type="submit"
-                    className="h-10 px-4 rounded-[10px] bg-[#0052CC] hover:bg-[#0043A8] text-white shrink-0 cursor-pointer"
-                  >
-                    <Send className="w-4 h-4" />
-                  </Button>
-                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#F3F4F6] text-[#374151]">
+                  {categoryLabel(lang, idea.category)}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#F3F4F6] text-[#4B5563]">
+                  {pickLang(lang, idea.district_label, idea.district_label_sah)}
+                </span>
               </div>
-            </form>
+              <DialogTitle className="text-xl font-bold text-[#111827]">
+                #{idea.id} · {pickLang(lang, idea.title, idea.title_sah)}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-[#6B7280]">
+                Дата подачи: {formatYakutskDate(idea.created_at)} (ЯКТ)
+              </DialogDescription>
+            </DialogHeader>
 
-            {idea.comments.length === 0 ? (
-              <p className="text-[14px] text-[#8a8a8a] py-2">
-                Пока нет комментариев. Станьте первым, кто выскажет мнение!
+            <div className="space-y-5 mt-2">
+              {/* Lifecycle status progress bar */}
+              {currentStepIndex >= 0 && (
+                <div className="p-3 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
+                  <div className="text-xs font-semibold text-[#4B5563] mb-2">
+                    Этап жизненного цикла инициативы
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                    {LIFECYCLE_STEPS.map((step, idx) => {
+                      const reached = idx <= currentStepIndex;
+                      return (
+                        <div
+                          key={step.key}
+                          className={`px-2 py-1.5 rounded-lg text-[11px] text-center font-semibold border ${
+                            reached
+                              ? "bg-[#0052CC] text-white border-[#0052CC]"
+                              : "bg-white text-[#6B7280] border-[#E5E7EB]"
+                          }`}
+                        >
+                          {lang === "sah" ? step.sah : step.ru}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <p className="text-sm leading-6 text-[#1F2937] whitespace-pre-line">
+                {pickLang(lang, idea.description, idea.description_sah)}
               </p>
-            ) : (
-              <div className="flex flex-col gap-3">
-                {idea.comments.map((comment) => (
-                  <div
-                    key={comment.id}
-                    className="p-3.5 rounded-[12px] bg-[#f7f7f7] border border-[#E5E7EB]"
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-[13px] font-semibold text-[#282828]">
-                        {comment.author}
+
+              {idea.latitude !== null && idea.longitude !== null && (
+                <div className="flex items-center gap-2 text-xs text-[#4B5563] bg-[#F9FAFB] px-3 py-2 rounded-lg border border-[#E5E7EB]">
+                  <MapPin size={15} className="text-[#0052CC]" />
+                  <span>
+                    Координаты: {idea.latitude.toFixed(5)}, {idea.longitude.toFixed(5)}
+                  </span>
+                </div>
+              )}
+
+              {idea.photos.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {idea.photos.map((p) => (
+                    <div
+                      key={p.id}
+                      className="aspect-[4/3] rounded-xl overflow-hidden border border-[#E5E7EB]"
+                    >
+                      <img
+                        src={mediaUrl(p.url)}
+                        alt={idea.title}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Official OA Yakutsk Reply */}
+              {idea.official_reply && (
+                <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-300 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-sm font-bold text-emerald-900">
+                    <span className="inline-flex items-center gap-1.5">
+                      <ShieldCheck size={18} />
+                      {t(lang, "officialReply")}
+                    </span>
+                    {idea.official_reply_at && (
+                      <span className="text-xs font-normal text-emerald-800">
+                        {formatYakutskDate(idea.official_reply_at)}
                       </span>
-                      <span className="text-[12px] text-[#8a8a8a]">
-                        {comment.createdAt}
+                    )}
+                  </div>
+                  <p className="text-sm text-emerald-950 leading-relaxed">
+                    {pickLang(lang, idea.official_reply, idea.official_reply_sah)}
+                  </p>
+                </div>
+              )}
+
+              {/* Support row */}
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
+                <span className="text-sm text-[#374151]">
+                  Поддержали жителей: <strong>{idea.support_count}</strong>
+                </span>
+                <button
+                  type="button"
+                  disabled={idea.supported_by_me}
+                  onClick={handleSupport}
+                  className={`yak-button text-sm gap-1.5 border ${
+                    idea.supported_by_me
+                      ? "bg-emerald-600 text-white border-emerald-600"
+                      : "bg-[#0052CC] text-white border-[#0052CC]"
+                  }`}
+                >
+                  {idea.supported_by_me ? <CheckCircle2 size={16} /> : <ThumbsUp size={16} />}
+                  <span>
+                    {idea.supported_by_me ? t(lang, "supportedBtn") : t(lang, "supportBtn")}
+                  </span>
+                </button>
+              </div>
+
+              {/* Linked Survey Voting */}
+              {survey && (
+                <div className="p-4 rounded-xl bg-[#F5F9FF] border border-[#0052CC]/30 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-bold text-sm text-[#003D99] flex items-center gap-1.5">
+                      <Vote size={16} />
+                      <span>
+                        Опрос #{survey.id}: {pickLang(lang, survey.question, survey.question_sah)}
                       </span>
                     </div>
-                    <p className="text-[14px] leading-5 text-[#282828]">
-                      {comment.text}
-                    </p>
+                    <span className="text-xs text-[#4B5563]">
+                      Всего голосов: <strong>{survey.total_votes}</strong> · до{" "}
+                      {formatYakutskDate(survey.ends_at)} (ЯКТ)
+                    </span>
                   </div>
-                ))}
+
+                  {voteNotice && (
+                    <div
+                      role="alert"
+                      className={`p-3 rounded-lg text-xs font-semibold flex items-start gap-2 ${
+                        voteNotice.type === "ok"
+                          ? "bg-emerald-50 border border-emerald-300 text-emerald-900"
+                          : voteNotice.type === "conflict"
+                          ? "bg-red-50 border border-red-400 text-red-900"
+                          : "bg-amber-50 border border-amber-300 text-amber-900"
+                      }`}
+                    >
+                      {voteNotice.type === "conflict" && (
+                        <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+                      )}
+                      <span>{voteNotice.text}</span>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    {survey.options.map((opt) => {
+                      const chosen = survey.user_voted_option_id === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={voteBusy || survey.status !== "active"}
+                          onClick={() => handleVote(opt.id)}
+                          className={`w-full text-left p-3 rounded-lg border transition cursor-pointer ${
+                            chosen
+                              ? "border-[#0052CC] bg-[#EBF3FF]"
+                              : "border-[#D1D5DB] bg-white hover:border-[#0052CC]"
+                          }`}
+                        >
+                          <div className="flex justify-between gap-2 text-sm font-semibold">
+                            <span>
+                              {pickLang(lang, opt.text, opt.text_sah)} {chosen ? "✓" : ""}
+                            </span>
+                            <span>
+                              {opt.percent}% ({opt.votes_count})
+                            </span>
+                          </div>
+                          <div className="mt-1.5 h-2 rounded-full bg-[#E5E7EB] overflow-hidden">
+                            <div
+                              className="h-full bg-[#0052CC] rounded-full"
+                              style={{ width: `${Math.min(100, opt.percent)}%` }}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Comments section */}
+              <div className="pt-3 border-t border-[#E5E7EB] space-y-3">
+                <div className="flex items-center gap-2 font-bold text-base text-[#111827]">
+                  <MessageSquare size={18} className="text-[#0052CC]" />
+                  <span>
+                    {t(lang, "commentsTitle")} ({idea.comments.length})
+                  </span>
+                </div>
+
+                {commentStatus && (
+                  <div
+                    role="status"
+                    className={`p-3 rounded-lg text-xs font-medium ${
+                      commentStatus.type === "ok"
+                        ? "bg-emerald-50 border border-emerald-300 text-emerald-900"
+                        : commentStatus.type === "pending"
+                        ? "bg-amber-50 border border-amber-300 text-amber-950"
+                        : "bg-red-50 border border-red-300 text-red-900"
+                    }`}
+                  >
+                    {commentStatus.text}
+                  </div>
+                )}
+
+                {user ? (
+                  <form onSubmit={handleCommentSubmit} className="flex gap-2">
+                    <textarea
+                      rows={2}
+                      required
+                      minLength={2}
+                      value={commentBody}
+                      onChange={(e) => setCommentBody(e.target.value)}
+                      placeholder={t(lang, "commentPlaceholder")}
+                      className="yak-field flex-1 text-sm"
+                    />
+                    <button
+                      type="submit"
+                      disabled={commentBusy}
+                      className="yak-button bg-[#0052CC] text-white shrink-0 gap-1.5 text-sm"
+                    >
+                      <Send size={15} />
+                      <span>{t(lang, "sendComment")}</span>
+                    </button>
+                  </form>
+                ) : (
+                  <div className="text-xs text-[#4B5563]">
+                    <Link href="/login" className="text-[#0052CC] underline font-semibold">
+                      Войдите
+                    </Link>
+                    , чтобы оставить комментарий.
+                  </div>
+                )}
+
+                {idea.comments.length === 0 ? (
+                  <p className="text-sm text-[#6B7280]">Комментариев пока нет.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {idea.comments.map((c) => (
+                      <div
+                        key={c.id}
+                        className="p-3 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]"
+                      >
+                        <div className="flex justify-between gap-2 text-xs text-[#6B7280] mb-1">
+                          <strong className="text-[#111827]">{c.author_name}</strong>
+                          <span>{formatYakutskDate(c.created_at)}</span>
+                        </div>
+                        <p className="text-sm text-[#1F2937]">
+                          {pickLang(lang, c.body, c.body_sah)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        </div>
+            </div>
+          </>
+        ) : null}
       </DialogContent>
     </Dialog>
   );
