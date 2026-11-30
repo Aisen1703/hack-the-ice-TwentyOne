@@ -89,7 +89,15 @@ npm run dev
 
 В корневом `docker-compose.yml` настроены ровно **5 сервисов**: `postgres` (`postgres:16-alpine` + `pg_trgm`), `redis` (`redis:7-alpine`), `backend`, `frontend` и `nginx` (`nginx:1.27-alpine`).
 
-### Шаг 1. Подготовка `.env` и запуск контейнеров
+### Быстрый пошаговый деплой (интерактивный визард)
+
+```bash
+bash scripts/deploy-vps.sh
+```
+
+Визард проверит Ubuntu 24.04, при необходимости настроит `2 ГБ swap` и установит Docker, сгенерирует `.env` (секреты и `CORS_ORIGINS`), поднимет 5 контейнеров, скачает локальные ONNX-веса, выпустит HTTPS-сертификат Let's Encrypt и проверит все маршруты smoke-тестом.
+
+### Шаг 1. Подготовка `.env` и запуск контейнеров (вручную)
 
 ```bash
 cp .env.example .env
