@@ -15,6 +15,8 @@ import {
 } from "@/lib/api";
 import { useApp } from "@/providers/AppProvider";
 import { t } from "@/lib/i18n";
+import { PhoneInput } from "@/components/PhoneInput";
+import { RU_PHONE_PREFIX, isCompleteRuPhone, normalizeRuPhone } from "@/lib/phone";
 
 type LoginTab = "sms" | "esia" | "moderator";
 
@@ -30,7 +32,7 @@ function LoginContent() {
 
   // SMS state
   const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("+7914");
+  const [phone, setPhone] = useState(RU_PHONE_PREFIX);
   const [smsCode, setSmsCode] = useState("");
   const [demoCode, setDemoCode] = useState<string | null>(null);
   const [maskedPhone, setMaskedPhone] = useState<string | null>(null);
@@ -39,7 +41,7 @@ function LoginContent() {
   const [esiaProfiles, setEsiaProfiles] = useState<EsiaDemoProfileOut[]>([]);
   const [esiaLoading, setEsiaLoading] = useState(false);
   const [customOid, setCustomOid] = useState("");
-  const [customEsiaPhone, setCustomEsiaPhone] = useState("+7914");
+  const [customEsiaPhone, setCustomEsiaPhone] = useState(RU_PHONE_PREFIX);
   const [customEsiaName, setCustomEsiaName] = useState("");
 
   // Moderator state
@@ -68,9 +70,13 @@ function LoginContent() {
   async function handleSmsRequest(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!isCompleteRuPhone(phone)) {
+      setError("Введите номер телефона полностью: 10 цифр после +7");
+      return;
+    }
     setBusy(true);
     try {
-      const res = await smsRequest(phone);
+      const res = await smsRequest(normalizeRuPhone(phone));
       setDemoCode(res.demo_code);
       setMaskedPhone(res.masked_phone);
       setSmsCode(res.demo_code);
@@ -84,9 +90,13 @@ function LoginContent() {
   async function handleSmsVerify(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!isCompleteRuPhone(phone)) {
+      setError("Введите номер телефона полностью: 10 цифр после +7");
+      return;
+    }
     setBusy(true);
     try {
-      const res = await smsVerify(phone, smsCode, fullName);
+      const res = await smsVerify(normalizeRuPhone(phone), smsCode, fullName);
       setAuthSession(res.access_token, res.user);
       router.push(nextUrl);
     } catch (err) {
@@ -116,11 +126,15 @@ function LoginContent() {
   async function handleCustomEsia(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!isCompleteRuPhone(customEsiaPhone)) {
+      setError("Введите номер телефона полностью: 10 цифр после +7");
+      return;
+    }
     setBusy(true);
     try {
       const res = await esiaCallback({
         esia_oid: customOid.trim(),
-        phone: customEsiaPhone.trim(),
+        phone: normalizeRuPhone(customEsiaPhone),
         full_name: customEsiaName.trim() || undefined,
       });
       setAuthSession(res.access_token, res.user);
@@ -227,18 +241,14 @@ function LoginContent() {
 
             <label className="block space-y-1">
               <span className="text-sm font-semibold">Номер телефона</span>
-              <input
-                type="tel"
+              <PhoneInput
                 required
-                autoComplete="tel"
-                className="yak-field"
                 value={phone}
-                onChange={(e) => {
-                  setPhone(e.target.value);
+                onValueChange={(nextPhone) => {
+                  setPhone(nextPhone);
                   setDemoCode(null);
                   setSmsCode("");
                 }}
-                placeholder="+7 914 000 00 00"
               />
             </label>
 
@@ -334,13 +344,11 @@ function LoginContent() {
                   onChange={(e) => setCustomOid(e.target.value)}
                   placeholder="urn:esia:sbj_id:1000001001"
                 />
-                <input
-                  type="tel"
+                <PhoneInput
                   required
                   className="yak-field text-sm"
                   value={customEsiaPhone}
-                  onChange={(e) => setCustomEsiaPhone(e.target.value)}
-                  placeholder="+7 914 999 88 77"
+                  onValueChange={setCustomEsiaPhone}
                 />
                 <input
                   type="text"
