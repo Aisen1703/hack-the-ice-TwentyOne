@@ -1,5 +1,91 @@
-'use client';
-import {Eye,EyeOff} from 'lucide-react';
-import {useAccessibility} from '@/providers/AccessibilityProvider';
-export function AccessibilityButton(){const {enabled,toggle}=useAccessibility();return <button type="button" className="yak-button gap-2 bg-[#EBF3FF] text-[#0052CC]" aria-pressed={enabled} onClick={toggle}>{enabled?<EyeOff size={18} aria-hidden/>:<Eye size={18} aria-hidden/>}{enabled?'Обычная версия':'Для слабовидящих'}</button>}
-export function AccessibilityPanel(){const a=useAccessibility();if(!a.enabled)return null;return <section aria-label="Настройки доступности" className="yak-access-panel"><div className="yak-container flex flex-wrap items-center gap-4 py-3"><strong>Версия для слабовидящих</strong><div role="group" aria-label="Размер шрифта" className="flex flex-wrap items-center gap-2"><span>Размер шрифта:</span>{([100,125,150] as const).map(n=><button type="button" key={n} aria-pressed={a.fontSize===n} onClick={()=>a.setFontSize(n)}>{n}%</button>)}</div><div role="group" aria-label="Цветовая схема" className="flex flex-wrap items-center gap-2"><span>Цвет:</span>{([{id:'default',label:'Обычная'},{id:'mono',label:'Чёрно-белая'},{id:'yellow',label:'Жёлтая на чёрном'}] as const).map(c=><button type="button" key={c.id} aria-label={c.label} title={c.label} data-swatch={c.id} aria-pressed={a.colorScheme===c.id} onClick={()=>a.setColorScheme(c.id)}>Аа</button>)}</div><button type="button" onClick={a.reset}>Сбросить</button><button type="button" onClick={a.toggle}>Обычная версия</button></div></section>}
+"use client";
+
+import { Eye, EyeOff, ImageOff, Image as ImageIcon } from "lucide-react";
+import { useAccessibility } from "@/providers/AccessibilityProvider";
+import { useApp } from "@/providers/AppProvider";
+import { t } from "@/lib/i18n";
+
+export function AccessibilityButton() {
+  const { enabled, toggle } = useAccessibility();
+  const { lang } = useApp();
+  return (
+    <button
+      type="button"
+      className="yak-button gap-2 bg-[#EBF3FF] text-[#0052CC]"
+      aria-pressed={enabled}
+      onClick={toggle}
+    >
+      {enabled ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+      <span>{enabled ? t(lang, "a11yNormal") : t(lang, "a11yToggle")}</span>
+    </button>
+  );
+}
+
+export function AccessibilityPanel() {
+  const a = useAccessibility();
+  const { lang } = useApp();
+  if (!a.enabled) return null;
+
+  const schemes = [
+    { id: "default" as const, label: t(lang, "a11yColorDefault") },
+    { id: "mono" as const, label: t(lang, "a11yColorMono") },
+    { id: "yellow" as const, label: t(lang, "a11yColorYellow") },
+    { id: "blue" as const, label: t(lang, "a11yColorBlue") },
+  ];
+
+  return (
+    <section aria-label={t(lang, "a11yTitle")} className="yak-access-panel">
+      <div className="yak-container flex flex-wrap items-center gap-4 py-3 text-sm">
+        <strong>{t(lang, "a11yTitle")}</strong>
+
+        <div role="group" aria-label={t(lang, "a11yFontSize")} className="flex flex-wrap items-center gap-2">
+          <span>{t(lang, "a11yFontSize")}</span>
+          {([100, 125, 150] as const).map((n) => (
+            <button
+              type="button"
+              key={n}
+              aria-pressed={a.fontSize === n}
+              onClick={() => a.setFontSize(n)}
+            >
+              {n}%
+            </button>
+          ))}
+        </div>
+
+        <div role="group" aria-label={t(lang, "a11yColor")} className="flex flex-wrap items-center gap-2">
+          <span>{t(lang, "a11yColor")}</span>
+          {schemes.map((c) => (
+            <button
+              type="button"
+              key={c.id}
+              aria-label={c.label}
+              title={c.label}
+              data-swatch={c.id}
+              aria-pressed={a.colorScheme === c.id}
+              onClick={() => a.setColorScheme(c.id)}
+            >
+              Аа
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          aria-pressed={a.hideImages}
+          onClick={a.toggleHideImages}
+          className="inline-flex items-center gap-1.5"
+        >
+          {a.hideImages ? <ImageIcon size={16} aria-hidden /> : <ImageOff size={16} aria-hidden />}
+          <span>{a.hideImages ? t(lang, "a11yShowImages") : t(lang, "a11yHideImages")}</span>
+        </button>
+
+        <button type="button" onClick={a.reset}>
+          {t(lang, "a11yReset")}
+        </button>
+        <button type="button" onClick={a.toggle}>
+          {t(lang, "a11yNormal")}
+        </button>
+      </div>
+    </section>
+  );
+}

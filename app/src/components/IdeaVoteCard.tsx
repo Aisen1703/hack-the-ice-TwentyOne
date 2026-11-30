@@ -1,207 +1,148 @@
 "use client";
 
-import { formatYakutskDate, votingState, remainingDays } from "@/lib/voting-dates";
 import React from "react";
-import { IdeaItem, VoteChoice } from "@/lib/types";
-import {
-  ClockIcon,
-  ThumbDownIcon,
-  ThumbUpIcon,
-  VotesCountIcon,
-} from "@/components/icons/CrowdIcons";
-import { MessageSquare } from "lucide-react";
+import { CheckCircle2, MessageSquare, ShieldCheck, ThumbsUp, Vote } from "lucide-react";
+import type { IdeaOut } from "@/lib/api";
+import { mediaUrl } from "@/lib/api";
+import { useApp } from "@/providers/AppProvider";
+import { categoryLabel, pickLang, statusLabel, t } from "@/lib/i18n";
+import { formatYakutskDate } from "@/lib/voting-dates";
 
-function pluralizeVotes(n: number): string {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return `${n} голос`;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) {
-    return `${n} голоса`;
-  }
-  return `${n} голосов`;
-}
-
-function pluralizeDays(n: number): string {
-  if (n <= 0) return "Реализовано";
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return `${n} день`;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) {
-    return `${n} дня`;
-  }
-  return `${n} дней`;
-}
+const STATUS_STYLE: Record<string, string> = {
+  pending_moderation: "bg-amber-100 text-amber-900",
+  published: "bg-sky-100 text-sky-900",
+  voting: "bg-[#EBF3FF] text-[#0052CC]",
+  planned: "bg-indigo-100 text-indigo-900",
+  in_progress: "bg-teal-100 text-teal-900",
+  completed: "bg-emerald-100 text-emerald-900",
+  rejected: "bg-red-100 text-red-900",
+  merged: "bg-slate-200 text-slate-800",
+};
 
 export function IdeaVoteCard({
   idea,
-  onVote,
+  onSupport,
   onOpenDetail,
-  compact = false,
-  denseText = false,
+  supporting = false,
 }: {
-  idea: IdeaItem;
-  onVote: (id: string, choice: Exclude<VoteChoice, null>) => void;
-  onOpenDetail: (idea: IdeaItem) => void;
-  compact?: boolean;
-  denseText?: boolean;
+  idea: IdeaOut;
+  onSupport: (ideaId: number) => void;
+  onOpenDetail: (ideaId: number) => void;
+  supporting?: boolean;
 }) {
-  const state = votingState(idea);
-  const days = remainingDays(idea);
-  const totalVotes = idea.likes + idea.dislikes + (idea.abstentions ?? 0);
+  const { lang } = useApp();
+  const title = pickLang(lang, idea.title, idea.title_sah);
+  const desc = pickLang(lang, idea.description, idea.description_sah);
+  const district = pickLang(lang, idea.district_label, idea.district_label_sah);
+  const badgeClass = STATUS_STYLE[idea.status] || "bg-slate-100 text-slate-800";
 
   return (
-    <div
-      className={`border-b border-[#E5E7EB] py-6 first:pt-2 transition-colors ${
-        compact
-          ? "rounded-[16px] border border-[#E5E7EB] p-5 bg-white shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
-          : ""
-      }`}
-    >
-      <div className="flex flex-col min-[551px]:flex-row items-stretch min-[551px]:items-center justify-between gap-4">
-        {/* Left text block */}
-        <div className="flex-1 min-w-0">
-          <div className="text-[12px] leading-4 text-[#8a8a8a] mb-1.5">
-            Автор: <span className="font-semibold text-[#282828]">{idea.author}</span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onOpenDetail(idea)}
-            className="text-left group cursor-pointer"
-          >
-            <div className="text-[18px] leading-6 font-semibold text-[#282828] group-hover:text-[#0052CC] transition-colors mb-1.5">
-              {idea.title}
-            </div>
-          </button>
-
-          <p
-            onClick={() => onOpenDetail(idea)}
-            className={`${
-              denseText ? "text-[12px] leading-[18px]" : "text-[14px] leading-5"
-            } text-[#282828]/85 line-clamp-3 cursor-pointer m-0`}
-          >
-            {idea.description}
-          </p>
-
-          {idea.photos && idea.photos.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mt-3">
-              {idea.photos.map((photo, idx) => (
-                <button
-                  key={`${idea.id}-ph-${idx}`}
-                  type="button"
-                  onClick={() => onOpenDetail(idea)}
-                  className="w-11 h-11 rounded-[6px] overflow-hidden border border-[#E5E7EB] cursor-pointer"
-                >
-                  <img
-                    src={photo}
-                    alt={`${idea.title} — фото ${idx + 1}`}
-                    className="w-full h-full object-cover"
-                  />
-                </button>
-              ))}
-            </div>
+    <article className="yak-card flex flex-col justify-between gap-3 hover:border-[#0052CC]/60 transition-colors">
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className={`px-2.5 py-0.5 rounded-full font-semibold ${badgeClass}`}>
+            {statusLabel(lang, idea.status)}
+          </span>
+          <span className="px-2.5 py-0.5 rounded-full bg-[#F3F4F6] text-[#374151] font-medium">
+            {categoryLabel(lang, idea.category)}
+          </span>
+          <span className="px-2.5 py-0.5 rounded-full bg-[#F3F4F6] text-[#4B5563]">
+            {district}
+          </span>
+          {idea.linked_survey_id && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-[#0052CC] font-semibold">
+              <Vote size={12} />
+              <span>Опрос #{idea.linked_survey_id}</span>
+            </span>
           )}
-
-          {idea.userVote ? <p role="status" className="mt-2 text-sm">Вы уже проголосовали</p> : <button type="button" className="yak-button border mt-2" disabled={state !== "active"} onClick={() => onVote(idea.id, "abstain")}>Воздержался</button>}
-          {/* Mobile vote buttons row (<= 550px) */}
-          <div className="flex min-[551px]:hidden items-center justify-between mt-4 gap-3">
-            <div className="flex items-center gap-2 text-[12px] text-[#8a8a8a]">
-              <VotesCountIcon className="w-4 h-4 text-[#8a8a8a]" />
-              <span>{pluralizeVotes(totalVotes)}</span>
-            </div>
-          </div>
-
-          <div className="flex min-[551px]:hidden items-center gap-3 mt-3">
-            <button
-              type="button"
-              disabled={state !== "active" || !!idea.userVote}
-              onClick={() => onVote(idea.id, "like")}
-              aria-label="Поддержать идею"
-              className={`flex-1 h-12 rounded-[10px] border flex items-center justify-center transition-colors cursor-pointer ${
-                idea.userVote === "like"
-                  ? "bg-[#059669] border-[#059669] text-white"
-                  : "bg-white border-[#E5E7EB] text-[#059669] hover:bg-[#eefcf7]"
-              }`}
-            >
-              <ThumbUpIcon className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              disabled={state !== "active" || !!idea.userVote}
-              onClick={() => onVote(idea.id, "dislike")}
-              aria-label="Против идеи"
-              className={`flex-1 h-12 rounded-[10px] border flex items-center justify-center transition-colors cursor-pointer ${
-                idea.userVote === "dislike"
-                  ? "bg-[#DC2626] border-[#DC2626] text-white"
-                  : "bg-white border-[#E5E7EB] text-[#DC2626] hover:bg-[#fff2f4]"
-              }`}
-            >
-              <ThumbDownIcon className="w-5 h-5" />
-            </button>
-          </div>
-
-          <div className="mt-3 space-y-1 text-sm text-[#4B5563]">
-            <p>Опубликовано: {formatYakutskDate(idea.createdAt)}</p>
-            {idea.survey && <>
-              <p>Начало голосования: {formatYakutskDate(idea.survey.startsAt)}</p>
-              <p>Окончание: {formatYakutskDate(idea.survey.endsAt)} (ЯКТ)</p>
-            </>}
-          </div>
-          {/* Meta footer */}
-          <div className="flex flex-wrap items-center justify-between gap-4 mt-3.5 text-[12px] text-[#8a8a8a]">
-            <div className="hidden min-[551px]:flex items-center gap-4">
-              <span className="inline-flex items-center gap-1.5">
-                <VotesCountIcon className="w-4 h-4 text-[#8a8a8a]" />
-                <span>{pluralizeVotes(totalVotes)}</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => onOpenDetail(idea)}
-                className="inline-flex items-center gap-1 text-[#8a8a8a] hover:text-[#0052CC] cursor-pointer"
-              >
-                <MessageSquare className="w-3.5 h-3.5" />
-                <span>{idea.comments.length}</span>
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1.5 text-[#8a8a8a]">
-              <ClockIcon className="w-4 h-4 text-[#8a8a8a]" />
-              <span>{state === "upcoming" ? "Скоро начнётся" : state === "closed" ? (idea.status === "implemented" ? "Реализовано" : "Голосование закрыто") : pluralizeDays(days)}</span>
-            </div>
-          </div>
         </div>
 
-        {/* Desktop / Tablet right vote buttons */}
-        <div className="hidden min-[551px]:flex items-center gap-4 shrink-0">
-          <button
-            type="button"
-            disabled={state !== "active" || !!idea.userVote}
-              onClick={() => onVote(idea.id, "like")}
-            aria-label="Голосовать за идею"
-            className={`w-[56px] h-[56px] rounded-[12px] border flex items-center justify-center transition-all cursor-pointer ${
-              idea.userVote === "like"
-                ? "bg-[#059669] border-[#059669] text-white shadow-sm"
-                : "bg-white border-[#E5E7EB] text-[#059669] hover:bg-[#eefcf7] hover:border-[#059669]/40"
-            }`}
-          >
-            <ThumbUpIcon className="w-5 h-5" />
-          </button>
+        <button
+          type="button"
+          onClick={() => onOpenDetail(idea.id)}
+          className="text-left block w-full group cursor-pointer"
+        >
+          <h3 className="text-base font-bold text-[#111827] group-hover:text-[#0052CC] transition-colors">
+            #{idea.id} · {title}
+          </h3>
+        </button>
 
+        <p
+          onClick={() => onOpenDetail(idea.id)}
+          className="text-sm text-[#4B5563] line-clamp-3 cursor-pointer"
+        >
+          {desc}
+        </p>
+
+        {idea.photos.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {idea.photos.map((photo) => (
+              <button
+                key={photo.id}
+                type="button"
+                onClick={() => onOpenDetail(idea.id)}
+                className="w-14 h-14 rounded-lg overflow-hidden border border-[#E5E7EB] cursor-pointer"
+              >
+                <img
+                  src={mediaUrl(photo.url)}
+                  alt={title}
+                  className="w-full h-full object-cover"
+                />
+              </button>
+            ))}
+          </div>
+        )}
+
+        {idea.official_reply && (
+          <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 flex items-start gap-1.5">
+            <ShieldCheck size={14} className="shrink-0 mt-0.5 text-emerald-700" />
+            <span className="line-clamp-2">
+              <strong>{t(lang, "officialReply")}:</strong>{" "}
+              {pickLang(lang, idea.official_reply, idea.official_reply_sah)}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E5E7EB]">
+        <div className="flex items-center gap-3 text-xs text-[#6B7280]">
+          <span>{formatYakutskDate(idea.created_at)}</span>
           <button
             type="button"
-            disabled={state !== "active" || !!idea.userVote}
-              onClick={() => onVote(idea.id, "dislike")}
-            aria-label="Голосовать против идеи"
-            className={`w-[56px] h-[56px] rounded-[12px] border flex items-center justify-center transition-all cursor-pointer ${
-              idea.userVote === "dislike"
-                ? "bg-[#DC2626] border-[#DC2626] text-white shadow-sm"
-                : "bg-white border-[#E5E7EB] text-[#DC2626] hover:bg-[#fff2f4] hover:border-[#DC2626]/40"
+            onClick={() => onOpenDetail(idea.id)}
+            className="inline-flex items-center gap-1 hover:text-[#0052CC] cursor-pointer"
+          >
+            <MessageSquare size={14} />
+            <span>{idea.comments_count}</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={supporting || idea.supported_by_me}
+            onClick={() => onSupport(idea.id)}
+            className={`yak-button text-xs gap-1.5 border ${
+              idea.supported_by_me
+                ? "bg-emerald-600 text-white border-emerald-600"
+                : "bg-white text-[#0052CC] border-[#0052CC] hover:bg-[#EBF3FF]"
             }`}
           >
-            <ThumbDownIcon className="w-5 h-5" />
+            {idea.supported_by_me ? <CheckCircle2 size={15} /> : <ThumbsUp size={15} />}
+            <span>
+              {idea.supported_by_me ? t(lang, "supportedBtn") : t(lang, "supportBtn")} (
+              {idea.support_count})
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenDetail(idea.id)}
+            className="yak-button text-xs border border-[#D1D5DB] bg-white text-[#111827]"
+          >
+            {t(lang, "openDetails")}
           </button>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

@@ -1,380 +1,486 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { AlertTriangle, CheckCircle2, Lock, Search, ShieldAlert, Vote } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
-import { votingState } from "@/lib/voting-dates";
 import { IdeaVoteCard } from "@/components/IdeaVoteCard";
 import { IdeaDetailDialog } from "@/components/IdeaDetailDialog";
-import { DISTRICTS, INITIAL_IDEAS, SPHERES } from "@/lib/seed-data";
-import { addIdeaComment, getIdeas, voteIdea } from "@/lib/api";
-import { IdeaItem, VoteChoice } from "@/lib/types";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Button } from "@/components/ui/button";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-
-const VOTES_PRIORITY_ORDER = [
-  "idea-4",
-  "idea-5",
-  "idea-6",
-  "idea-7",
-  "idea-8",
-  "idea-9",
-  "idea-1",
-  "idea-2",
-  "idea-3",
-];
+  ApiError,
+  castVote,
+  fetchDistricts,
+  fetchIdeas,
+  fetchSurveys,
+  supportIdea,
+  type DistrictOut,
+  type IdeaOut,
+  type SurveyOut,
+} from "@/lib/api";
+import { useApp } from "@/providers/AppProvider";
+import { CATEGORIES, categoryLabel, pickLang, t } from "@/lib/i18n";
+import { formatUserError } from "@/lib/errors";
+import { formatYakutskDate, remainingDaysFromIso } from "@/lib/voting-dates";
 
 function VotesContent() {
   const searchParams = useSearchParams();
-  const [allIdeas, setAllIdeas] = useState<IdeaItem[]>(INITIAL_IDEAS);
+  const { lang, user, refreshUser } = useApp();
 
-  const [onlyVoting, setOnlyVoting] = useState(false);
-  const [unvotedOnly, setUnvotedOnly] = useState(false);
-  const [mineOnly, setMineOnly] = useState(false);
-  const [implementedOnly, setImplementedOnly] = useState(false);
+  const [districts, setDistricts] = useState<DistrictOut[]>([]);
+  const [surveys, setSurveys] = useState<SurveyOut[]>([]);
+  const [ideas, setIdeas] = useState<IdeaOut[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const [sphereSlug, setSphereSlug] = useState("all");
-  const [theme, setTheme] = useState("all");
-  const [district, setDistrict] = useState("all");
-  const [visibleCount, setVisibleCount] = useState(6);
+  const [districtId, setDistrictId] = useState<string>("all");
+  const [category, setCategory] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [mineOnly, setMineOnly] = useState<boolean>(false);
 
-  const [selectedIdea, setSelectedIdea] = useState<IdeaItem | null>(null);
-  const [rulesOpen, setRulesOpen] = useState(false);
+  const [selectedIdeaId, setSelectedIdeaId] = useState<number | null>(null);
+  const [supportingId, setSupportingId] = useState<number | null>(null);
+  const [votingSurveyId, setVotingSurveyId] = useState<number | null>(null);
 
+  const [voteFeedback, setVoteFeedback] = useState<
+    Record<number, { type: "ok" | "conflict" | "error"; text: string }>
+  >({});
+  const [supportError, setSupportError] = useState<string | null>(null);
+
+  // Load districts once and apply query params
   useEffect(() => {
-    const loaded = getIdeas();
-    setAllIdeas(loaded);
+    fetchDistricts()
+      .then((list) => {
+        setDistricts(list);
+        const qDist = searchParams.get("district");
+        if (qDist) {
+          const byId = list.find((d) => String(d.id) === qDist);
+          const bySlug = list.find((d) => d.slug === qDist);
+          const byLabel = list.find((d) => d.label === qDist);
+          const match = byId || bySlug || byLabel;
+          if (match) setDistrictId(String(match.id));
+        }
+      })
+      .catch(() => {});
 
-    const qDistrict = searchParams.get("district");
-    const qMine = searchParams.get("mine");
-    const qIdea = searchParams.get("idea");
-
-    if (qDistrict && DISTRICTS.includes(qDistrict)) {
-      setDistrict(qDistrict);
-    }
-    if (qMine === "true") {
+    if (searchParams.get("mine") === "true") {
       setMineOnly(true);
     }
-    if (qIdea) {
-      const target = loaded.find((i) => i.id === qIdea);
-      if (target) setSelectedIdea(target);
+    const qIdea = searchParams.get("idea");
+    if (qIdea && Number.isFinite(Number(qIdea))) {
+      setSelectedIdeaId(Number(qIdea));
     }
   }, [searchParams]);
 
-  const availableThemes = useMemo(() => {
-    if (sphereSlug === "all") {
-      return Array.from(new Set(SPHERES.flatMap((s) => s.themes)));
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const distNum = districtId !== "all" ? Number(districtId) : undefined;
+      const catVal = category !== "all" ? category : undefined;
+      const stVal = statusFilter !== "all" ? statusFilter : undefined;
+
+      const [surveyRows, ideaRows] = await Promise.all([
+        fetchSurveys({ district_id: distNum, category: catVal }),
+        fetchIdeas({
+          district_id: distNum,
+          category: catVal,
+          status: stVal,
+          q: searchQuery || undefined,
+          mine: mineOnly && Boolean(user),
+        }),
+      ]);
+      setSurveys(surveyRows);
+      setIdeas(ideaRows);
+    } catch {
+      // keep previous list if transient error
+    } finally {
+      setLoading(false);
     }
-    return SPHERES.find((s) => s.slug === sphereSlug)?.themes ?? [];
-  }, [sphereSlug]);
+  }, [districtId, category, statusFilter, searchQuery, mineOnly, user]);
 
-  const filteredIdeas = useMemo(() => {
-    const ordered = [...allIdeas].sort((a, b) => {
-      if (a.isMine && !b.isMine) return -1;
-      if (!a.isMine && b.isMine) return 1;
-      const ia = VOTES_PRIORITY_ORDER.indexOf(a.id);
-      const ib = VOTES_PRIORITY_ORDER.indexOf(b.id);
-      if (ia !== -1 && ib !== -1) return ia - ib;
-      if (ia !== -1) return -1;
-      if (ib !== -1) return 1;
-      return 0;
-    });
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadData();
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [loadData]);
 
-    return ordered.filter((item) => {
-      if (onlyVoting && votingState(item) !== "active") return false;
-      if (unvotedOnly && item.userVote !== null) return false;
-      if (mineOnly && !item.isMine) return false;
-      if (implementedOnly && item.status !== "implemented") return false;
-      if (sphereSlug !== "all" && item.sphereSlug !== sphereSlug) return false;
-      if (theme !== "all" && item.theme !== theme) return false;
-      if (district !== "all" && item.district !== district) return false;
-      return true;
-    });
-  }, [
-    allIdeas,
-    onlyVoting,
-    unvotedOnly,
-    mineOnly,
-    implementedOnly,
-    sphereSlug,
-    theme,
-    district,
-  ]);
-
-  function handleVote(id: string, choice: Exclude<VoteChoice, null>) {
-    let next: IdeaItem[];
-    try { next = voteIdea(id, choice); } catch (error) { window.alert(error instanceof Error ? error.message : "Ошибка голосования"); return; }
-    setAllIdeas(next);
-    if (selectedIdea && selectedIdea.id === id) {
-      setSelectedIdea(next.find((i) => i.id === id) ?? null);
+  async function handleSurveyVote(surveyId: number, optionId: number) {
+    if (!user) {
+      setVoteFeedback((prev) => ({
+        ...prev,
+        [surveyId]: {
+          type: "error",
+          text: "Для голосования войдите по телефону (SMS) или через ЕСИА.",
+        },
+      }));
+      return;
+    }
+    setVotingSurveyId(surveyId);
+    try {
+      const res = await castVote(surveyId, optionId);
+      setSurveys((prev) => prev.map((s) => (s.id === surveyId ? res.survey : s)));
+      setVoteFeedback((prev) => ({
+        ...prev,
+        [surveyId]: {
+          type: "ok",
+          text: `${res.message}${
+            res.points_awarded > 0 ? ` Начислено +${res.points_awarded} балла.` : ""
+          }`,
+        },
+      }));
+      await refreshUser();
+    } catch (err) {
+      const isConflict = err instanceof ApiError && err.status === 409;
+      setVoteFeedback((prev) => ({
+        ...prev,
+        [surveyId]: {
+          type: isConflict ? "conflict" : "error",
+          text: formatUserError(err, lang, "vote"),
+        },
+      }));
+    } finally {
+      setVotingSurveyId(null);
     }
   }
 
-  function handleAddComment(id: string, author: string, text: string) {
-    const updated = addIdeaComment(id, author, text);
-    const next = getIdeas();
-    setAllIdeas(next);
-    if (updated) setSelectedIdea(updated);
+  async function handleSupport(ideaId: number) {
+    if (!user) {
+      window.location.href = "/login?next=/votes";
+      return;
+    }
+    setSupportError(null);
+    setSupportingId(ideaId);
+    try {
+      const res = await supportIdea(ideaId);
+      setIdeas((prev) =>
+        prev.map((i) =>
+          i.id === ideaId
+            ? { ...i, support_count: res.support_count, supported_by_me: res.supported_by_me }
+            : i
+        )
+      );
+    } catch (err) {
+      setSupportError(formatUserError(err, lang, "support"));
+    } finally {
+      setSupportingId(null);
+    }
   }
 
-  function handleResetFilters() {
-    setOnlyVoting(false);
-    setUnvotedOnly(false);
+  function resetFilters() {
+    setDistrictId("all");
+    setCategory("all");
+    setStatusFilter("all");
+    setSearchQuery("");
     setMineOnly(false);
-    setImplementedOnly(false);
-    setSphereSlug("all");
-    setTheme("all");
-    setDistrict("all");
   }
 
   const hasFilters =
-    onlyVoting ||
-    unvotedOnly ||
-    mineOnly ||
-    implementedOnly ||
-    sphereSlug !== "all" ||
-    theme !== "all" ||
-    district !== "all";
+    districtId !== "all" ||
+    category !== "all" ||
+    statusFilter !== "all" ||
+    searchQuery.trim().length > 0 ||
+    mineOnly;
 
   return (
-    <div className="max-w-[1272px] mx-auto px-6 max-[550px]:px-5 pt-8 pb-16">
-      <div className="flex flex-wrap justify-between gap-3"><h1 className="text-xl font-bold">Инициативы</h1><a href="/propose" className="yak-button bg-[#0052CC] text-white">+ Предложить идею</a></div>
-      <section className="mt-8">
-        {/* Checkboxes filter row */}
-        <div className="hidden min-[551px]:grid grid-cols-4 w-fit ml-auto items-center gap-5 mb-4">
-          <label className="inline-flex items-center gap-2 cursor-pointer text-[14px] text-[#0052CC]">
-            <Checkbox
-              checked={onlyVoting}
-              onCheckedChange={(v) => setOnlyVoting(Boolean(v))}
+    <div className="yak-container py-8 space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl sm:text-3xl font-bold text-[#111827]">
+          {t(lang, "votesPageTitle")}
+        </h1>
+        <Link href="/propose" className="yak-button bg-[#0052CC] text-white hover:bg-[#0043A8]">
+          {t(lang, "navPropose")}
+        </Link>
+      </div>
+
+      {/* Filters bar */}
+      <section className="yak-card space-y-3" aria-label="Фильтры">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="relative">
+            <Search
+              size={16}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none"
             />
-            <span>Идет голосование</span>
-          </label>
-          <label className="inline-flex items-center gap-2 cursor-pointer text-[14px] text-[#0052CC]">
-            <Checkbox
-              checked={unvotedOnly}
-              onCheckedChange={(v) => setUnvotedOnly(Boolean(v))}
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t(lang, "searchPlaceholder")}
+              aria-label={t(lang, "searchPlaceholder")}
+              className="yak-field pl-10 text-sm"
             />
-            <span>Неоцененные</span>
-          </label>
-          <label className="inline-flex items-center gap-2 cursor-pointer text-[14px] text-[#0052CC]">
-            <Checkbox
+          </div>
+
+          <select
+            aria-label="Округ Якутска"
+            className="yak-field text-sm"
+            value={districtId}
+            onChange={(e) => setDistrictId(e.target.value)}
+          >
+            <option value="all">{t(lang, "allDistricts")}</option>
+            {districts.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.id}. {pickLang(lang, d.label, d.label_sah)}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Сфера"
+            className="yak-field text-sm"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            <option value="all">{t(lang, "allCategories")}</option>
+            {CATEGORIES.map((c) => (
+              <option key={c.code} value={c.code}>
+                {lang === "sah" ? c.sah : c.ru}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Статус"
+            className="yak-field text-sm"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="all">{t(lang, "allStatuses")}</option>
+            <option value="voting">Голосование</option>
+            <option value="published">Опубликовано</option>
+            <option value="planned">В плане работ</option>
+            <option value="in_progress">В работе</option>
+            <option value="completed">Реализовано</option>
+          </select>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <label className="inline-flex items-center gap-2 cursor-pointer text-[#0052CC] font-medium">
+            <input
+              type="checkbox"
               checked={mineOnly}
-              onCheckedChange={(v) => setMineOnly(Boolean(v))}
+              onChange={(e) => setMineOnly(e.target.checked)}
+              className="w-4 h-4 accent-[#0052CC]"
             />
-            <span>Мои идеи</span>
+            <span>{t(lang, "mineOnly")}</span>
           </label>
-          <label className="inline-flex items-center gap-2 cursor-pointer text-[14px] text-[#0052CC]">
-            <Checkbox
-              checked={implementedOnly}
-              onCheckedChange={(v) => setImplementedOnly(Boolean(v))}
-            />
-            <span>Реализовано</span>
-          </label>
-        </div>
 
-        {/* 3 Dropdown filters */}
-        <div className="grid grid-cols-1 min-[551px]:grid-cols-3 gap-4 mb-8">
-          <div>
-            <Select
-              name="Выберите сферу"
-              value={sphereSlug}
-              onValueChange={(val) => {
-                setSphereSlug(val ?? "all");
-                setTheme("all");
-              }}
-            >
-              <SelectTrigger
-                aria-label="Выберите сферу"
-                className="w-full h-[54px] rounded-[16px] border-[#dedede] text-[15px] px-4 bg-white"
-              >
-                <SelectValue placeholder="Выберите сферу">
-                  {sphereSlug === "all"
-                    ? "Выберите сферу"
-                    : SPHERES.find((s) => s.slug === sphereSlug)?.name}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Все сферы</SelectItem>
-                {SPHERES.map((s) => (
-                  <SelectItem key={s.slug} value={s.slug}>
-                    {s.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div>
-            <Select
-              name="Выберите тему"
-              value={theme}
-              onValueChange={(val) => setTheme(val ?? "all")}
-            >
-              <SelectTrigger
-                aria-label="Выберите тему"
-                className="w-full h-[54px] rounded-[16px] border-[#dedede] text-[15px] px-4 bg-white"
-              >
-                <SelectValue placeholder="Выберите тему">
-                  {theme === "all" ? "Выберите тему" : theme}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Все темы</SelectItem>
-                {availableThemes.map((t) => (
-                  <SelectItem key={t} value={t}>
-                    {t}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div>
-            <Select
-              name="Выберите округ"
-              value={district}
-              onValueChange={(val) => setDistrict(val ?? "all")}
-            >
-              <SelectTrigger
-                aria-label="Выберите округ"
-                className="w-full h-[54px] rounded-[16px] border-[#dedede] text-[15px] px-4 bg-white"
-              >
-                <SelectValue placeholder="Выберите округ">
-                  {district === "all" ? "Выберите округ" : district}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Все округа</SelectItem>
-                {DISTRICTS.map((d) => (
-                  <SelectItem key={d} value={d}>
-                    {d}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        {/* Mobile checkboxes */}
-        <div className="grid grid-cols-2 min-[551px]:hidden gap-2.5 mb-5">
-          {[
-            { label: "Идет голосование", val: onlyVoting, set: setOnlyVoting },
-            { label: "Неоцененные", val: unvotedOnly, set: setUnvotedOnly },
-            { label: "Мои идеи", val: mineOnly, set: setMineOnly },
-            { label: "Реализовано", val: implementedOnly, set: setImplementedOnly },
-          ].map((f) => (
-            <button
-              key={f.label}
-              type="button"
-              onClick={() => f.set(!f.val)}
-              className={`px-3 py-1.5 rounded-full text-[12px] border cursor-pointer ${
-                f.val
-                  ? "bg-[#0052CC] border-[#0052CC] text-white"
-                  : "bg-white border-[#dedede] text-[#575756]"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-
-        {hasFilters && (
-          <div className="flex items-center justify-between mb-4 text-[14px] text-[#8a8a8a]">
-            <span>Найдено идей: {filteredIdeas.length}</span>
+          {hasFilters && (
             <button
               type="button"
-              onClick={handleResetFilters}
-              className="text-[#0052CC] hover:underline cursor-pointer"
+              onClick={resetFilters}
+              className="text-xs text-[#0052CC] underline cursor-pointer"
             >
-              Сбросить фильтры
+              {t(lang, "resetFilters")}
             </button>
+          )}
+        </div>
+      </section>
+
+      {/* Active & Pinned Official Surveys */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-bold text-[#111827] flex items-center gap-2">
+            <Vote size={22} className="text-[#0052CC]" />
+            <span>
+              {t(lang, "surveysSectionTitle")} ({surveys.length})
+            </span>
+          </h2>
+        </div>
+
+        {surveys.length === 0 ? (
+          <div className="yak-card text-sm text-[#6B7280]">{t(lang, "emptyList")}</div>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {surveys.map((s) => {
+              const fb = voteFeedback[s.id];
+              const daysLeft = remainingDaysFromIso(s.ends_at);
+              return (
+                <article
+                  key={s.id}
+                  className={`yak-card space-y-3 ${
+                    s.is_protected ? "border-2 border-[#0052CC] bg-[#F5F9FF]" : ""
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    {s.is_protected && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#0052CC] text-white font-semibold">
+                        <Lock size={12} />
+                        {t(lang, "pinnedProtected")}
+                      </span>
+                    )}
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full font-semibold ${
+                        s.status === "active"
+                          ? "bg-emerald-100 text-emerald-900"
+                          : "bg-slate-200 text-slate-800"
+                      }`}
+                    >
+                      {s.status === "active"
+                        ? `${t(lang, "activeVoting")} (${daysLeft} дн.)`
+                        : t(lang, "closedVoting")}
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#F3F4F6] text-[#374151]">
+                      {categoryLabel(lang, s.category)}
+                    </span>
+                    {s.district_label && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#F3F4F6] text-[#4B5563]">
+                        {pickLang(lang, s.district_label, s.district_label_sah)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div>
+                    <h3 className="text-lg font-bold text-[#111827]">
+                      {pickLang(lang, s.question, s.question_sah)}
+                    </h3>
+                    {s.description && (
+                      <p className="text-sm text-[#4B5563] mt-1">
+                        {pickLang(lang, s.description, s.description_sah)}
+                      </p>
+                    )}
+                  </div>
+
+                  {fb && (
+                    <div
+                      role="alert"
+                      className={`p-3 rounded-xl text-xs font-semibold flex items-start gap-2 ${
+                        fb.type === "ok"
+                          ? "bg-emerald-50 border border-emerald-300 text-emerald-900"
+                          : fb.type === "conflict"
+                          ? "bg-red-50 border-2 border-red-400 text-red-900"
+                          : "bg-amber-50 border border-amber-300 text-amber-900"
+                      }`}
+                    >
+                      {fb.type === "conflict" ? (
+                        <ShieldAlert size={16} className="shrink-0 mt-0.5" />
+                      ) : fb.type === "ok" ? (
+                        <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+                      ) : (
+                        <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+                      )}
+                      <span>{fb.text}</span>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    {s.options.map((opt) => {
+                      const isChosen = s.user_voted_option_id === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={votingSurveyId === s.id || s.status !== "active"}
+                          onClick={() => handleSurveyVote(s.id, opt.id)}
+                          className={`w-full text-left p-3 rounded-xl border transition cursor-pointer ${
+                            isChosen
+                              ? "border-[#0052CC] bg-[#EBF3FF]"
+                              : "border-[#D1D5DB] bg-white hover:border-[#0052CC]"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-sm font-semibold">
+                            <span>
+                              {pickLang(lang, opt.text, opt.text_sah)}{" "}
+                              {isChosen ? "✓" : ""}
+                            </span>
+                            <span className="text-[#0052CC]">
+                              {opt.percent}% ({opt.votes_count})
+                            </span>
+                          </div>
+                          <div className="mt-1.5 h-2 rounded-full bg-[#E5E7EB] overflow-hidden">
+                            <div
+                              className="h-full bg-[#0052CC] rounded-full transition-all"
+                              style={{ width: `${Math.min(100, opt.percent)}%` }}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E5E7EB] text-xs text-[#6B7280]">
+                    <span>
+                      Голосов: <strong>{s.total_votes}</strong> · до{" "}
+                      {formatYakutskDate(s.ends_at)} (ЯКТ)
+                    </span>
+                    <div className="flex items-center gap-3">
+                      {s.already_voted && (
+                        <span className="text-emerald-700 font-semibold">
+                          ✓ {t(lang, "alreadyVoted")} (+2 балла)
+                        </span>
+                      )}
+                      {s.idea_id && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedIdeaId(s.idea_id)}
+                          className="text-[#0052CC] font-semibold underline cursor-pointer"
+                        >
+                          Обсуждение идеи #{s.idea_id}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Citizen Initiatives Feed */}
+      <section className="space-y-4">
+        <h2 className="text-xl font-bold text-[#111827]">
+          {t(lang, "ideasSectionTitle")} ({ideas.length})
+        </h2>
+
+        {supportError && (
+          <div
+            role="alert"
+            className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold flex items-center gap-2"
+          >
+            <AlertTriangle size={16} className="shrink-0" />
+            <span>{supportError}</span>
           </div>
         )}
 
-        {/* Ideas list */}
-        {filteredIdeas.length === 0 ? (
-          <div className="py-14 text-center rounded-[24px] bg-[#f7f7f7] border border-[#E5E7EB]">
-            <div className="text-[18px] font-medium text-[#282828] mb-2">
-              По выбранным фильтрам идей не найдено
-            </div>
-            <div className="text-[14px] text-[#8a8a8a] mb-4">
-              Попробуйте изменить параметры поиска или сбросить фильтры
-            </div>
-            <Button
-              type="button"
-              onClick={handleResetFilters}
-              className="rounded-[10px] bg-[#0052CC] hover:bg-[#0043A8] text-white cursor-pointer"
-            >
-              Показать все идеи
-            </Button>
+        {loading ? (
+          <div className="yak-card text-sm text-[#6B7280]">{t(lang, "loading")}</div>
+        ) : ideas.length === 0 ? (
+          <div className="yak-card p-8 text-center space-y-3">
+            <p className="text-sm text-[#4B5563]">{t(lang, "emptyList")}</p>
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="yak-button bg-[#0052CC] text-white text-sm"
+              >
+                {t(lang, "resetFilters")}
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {filteredIdeas.slice(0, visibleCount).map((idea) => (
+            {ideas.map((idea) => (
               <IdeaVoteCard
                 key={idea.id}
                 idea={idea}
-                onVote={handleVote}
-                onOpenDetail={setSelectedIdea}
-                compact
-                denseText
+                supporting={supportingId === idea.id}
+                onSupport={handleSupport}
+                onOpenDetail={(id) => setSelectedIdeaId(id)}
               />
             ))}
-          </div>
-        )}
-
-        {filteredIdeas.length > visibleCount && (
-          <div className="flex justify-center mt-8">
-            <Button
-              type="button"
-              onClick={() => setVisibleCount((prev) => prev + 6)}
-              className="h-11 px-8 max-[550px]:w-full rounded-[8px] bg-[#0052CC] hover:bg-[#0043A8] text-white text-[14px] font-medium uppercase tracking-wide cursor-pointer"
-            >
-              ЗАГРУЗИТЬ ЕЩЁ
-            </Button>
           </div>
         )}
       </section>
 
       <IdeaDetailDialog
-        idea={selectedIdea}
-        open={Boolean(selectedIdea)}
-        onOpenChange={(open) => !open && setSelectedIdea(null)}
-        onVote={handleVote}
-        onAddComment={handleAddComment}
+        ideaId={selectedIdeaId}
+        open={selectedIdeaId !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setSelectedIdeaId(null);
+        }}
+        onIdeaUpdated={loadData}
       />
-
-      <Dialog open={rulesOpen} onOpenChange={setRulesOpen}>
-        <DialogContent className="sm:max-w-[500px] rounded-[24px] p-6 bg-white">
-          <DialogHeader>
-            <DialogTitle className="text-[20px] font-semibold text-[#282828]">
-              Правила начисления баллов
-            </DialogTitle>
-            <DialogDescription className="text-[14px] text-[#8a8a8a]">
-              Как начисляются городские баллы на платформе «Город идей»
-            </DialogDescription>
-          </DialogHeader>
-          <ul className="flex flex-col gap-2.5 text-[14px] leading-6 text-[#282828] list-disc pl-5">
-            <li>За оценку идей в разделе «Оценить идею» участник получает баллы активности.</li>
-            <li>За подтверждение реализованной идеи фотографией начисляется до 1000 баллов в месяц.</li>
-            <li>Накопленные баллы можно использовать в сервисе «Миллион призов».</li>
-          </ul>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
@@ -382,7 +488,7 @@ function VotesContent() {
 export default function VotesPage() {
   return (
     <PageShell>
-      <Suspense fallback={<div className="max-w-[1272px] mx-auto px-6 py-12">Загрузка...</div>}>
+      <Suspense fallback={<div className="yak-container py-10">Загрузка...</div>}>
         <VotesContent />
       </Suspense>
     </PageShell>

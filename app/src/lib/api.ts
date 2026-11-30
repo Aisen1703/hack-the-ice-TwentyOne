@@ -1,393 +1,634 @@
-import { votingState } from "./voting-dates";
-import {
-  ARCHIVE_PROJECTS,
-  DISTRICTS,
-  INITIAL_GALLERY,
-  INITIAL_IDEAS,
-  INITIAL_NEWS,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_STATS,
-  INITIAL_VIDEOS,
-  MAP_CLUSTERS,
-  SPECIAL_PROJECTS,
-  SPHERES,
-} from "./seed-data";
-import {
-  ArchiveProjectItem,
-  ConfirmRealizationInput,
-  GalleryFilterParams,
-  GalleryItem,
-  IdeaComment,
-  IdeaItem,
-  IdeasFilterParams,
-  MapClusterItem,
-  NewsItem,
-  NotificationItem,
-  PlatformStats,
-  ProposeIdeaInput,
-  SpecialProjectItem,
-  SphereItem,
-  UserProfile,
-  VideoItem,
-  VoteChoice,
-} from "./types";
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "");
 
-const STORAGE_KEYS = {
-  IDEAS: "yakutsk_ideas_v1",
-  GALLERY: "yakutsk_gallery_v1",
-  USER: "yakutsk_user_v1",
-  NOTIFICATIONS: "yakutsk_notifications_v1",
-  COOKIE_ACCEPTED: "yakutsk_cookie_accepted_v1",
+export const TOKEN_STORAGE_KEY = "yakutsk_jwt_token_v1";
+export const USER_STORAGE_KEY = "yakutsk_auth_user_v1";
+
+export class ApiError extends Error {
+  status: number;
+  detail: string;
+
+  constructor(status: number, detail: string) {
+    super(detail);
+    this.name = "ApiError";
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+export interface DistrictOut {
+  id: number;
+  slug: string;
+  label: string;
+  label_sah: string;
+}
+
+export interface UserOut {
+  id: number;
+  full_name: string;
+  masked_phone: string;
+  masked_esia_oid: string | null;
+  is_esia_verified: boolean;
+  auth_method: string;
+  points: number;
+  is_moderator: boolean;
+}
+
+export interface AuthTokenOut {
+  access_token: string;
+  token_type: string;
+  user: UserOut;
+}
+
+export interface SmsRequestOut {
+  masked_phone: string;
+  demo_code: string;
+  expires_in_seconds: number;
+}
+
+export interface EsiaDemoProfileOut {
+  esia_oid: string;
+  masked_esia_oid: string | null;
+  full_name: string;
+  phone: string;
+  masked_phone: string;
+  description: string;
+  code: string;
+  state: string;
+  callback_url: string;
+}
+
+export interface EsiaAuthorizeOut {
+  provider: string;
+  state: string;
+  redirect_uri: string;
+  expires_in_seconds: number;
+  profiles: EsiaDemoProfileOut[];
+}
+
+export interface IdeaPhotoOut {
+  id: number;
+  url: string;
+  content_type: string;
+  size_bytes: number;
+  nsfw_score: number;
+  nsfw_flagged: boolean;
+}
+
+export interface CommentOut {
+  id: number;
+  idea_id: number;
+  author_name: string;
+  body: string;
+  body_sah: string;
+  status: string;
+  toxicity_score: number;
+  moderation_reason: string | null;
+  created_at: string;
+}
+
+export interface DuplicateCandidate {
+  idea_id: number;
+  title: string;
+  similarity: number;
+  distance_m: number | null;
+  match_reasons?: string[];
+}
+
+export interface ModerationReport {
+  layer1?: {
+    passed?: boolean;
+    flags?: string[];
+    elapsed_ms?: number;
+    is_possible_duplicate?: boolean;
+    geo_radius_m?: number;
+    duplicates?: DuplicateCandidate[];
+  };
+  layer2?: {
+    engine?: string;
+    toxicity_score?: number;
+    is_toxic?: boolean;
+    reason?: string | null;
+    elapsed_ms?: number;
+    nsfw_engine?: string;
+    nsfw_score?: number;
+    is_nsfw_flagged?: boolean;
+    photos_checked?: number;
+  };
+  layer3?: {
+    engine?: string;
+    ai_draft_unavailable?: boolean;
+    suggested_category?: string;
+    summary?: string;
+    verdict?: "approve" | "review" | "reject" | string;
+    reason?: string;
+    survey_draft?: {
+      question?: string;
+      question_sah?: string;
+      options?: string[];
+      options_sah?: string[];
+    };
+  };
+}
+
+export interface IdeaOut {
+  id: number;
+  district_id: number;
+  district_label: string;
+  district_label_sah: string;
+  category: string;
+  title: string;
+  title_sah: string;
+  description: string;
+  description_sah: string;
+  latitude: number | null;
+  longitude: number | null;
+  status: string;
+  duplicate_of_id: number | null;
+  rejection_reason: string | null;
+  official_reply: string | null;
+  official_reply_sah: string | null;
+  official_reply_at: string | null;
+  before_photo_url: string | null;
+  after_photo_url: string | null;
+  support_count: number;
+  supported_by_me: boolean;
+  linked_survey_id: number | null;
+  photos: IdeaPhotoOut[];
+  comments_count: number;
+  moderation_report: ModerationReport | null;
+  created_at: string;
+}
+
+export interface IdeaDetailOut extends IdeaOut {
+  comments: CommentOut[];
+}
+
+export interface IdeaMapPinOut {
+  id: number;
+  district_id: number;
+  district_label: string;
+  district_label_sah: string;
+  category: string;
+  title: string;
+  title_sah: string;
+  status: string;
+  latitude: number | null;
+  longitude: number | null;
+  support_count: number;
+  linked_survey_id: number | null;
+}
+
+export interface SurveyOptionOut {
+  id: number;
+  text: string;
+  text_sah: string;
+  votes_count: number;
+  percent: number;
+}
+
+export interface SurveyOut {
+  id: number;
+  idea_id: number | null;
+  district_id: number | null;
+  district_label: string | null;
+  district_label_sah: string | null;
+  category: string;
+  question: string;
+  question_sah: string;
+  description: string;
+  description_sah: string;
+  status: string;
+  is_protected: boolean;
+  implementation_status: string | null;
+  decision_text: string | null;
+  decision_text_sah: string | null;
+  before_photo_url: string | null;
+  after_photo_url: string | null;
+  starts_at: string;
+  ends_at: string;
+  total_votes: number;
+  already_voted: boolean;
+  user_voted_option_id: number | null;
+  options: SurveyOptionOut[];
+}
+
+export interface VoteOut {
+  survey_id: number;
+  option_id: number;
+  points_awarded: number;
+  message: string;
+  survey: SurveyOut;
+}
+
+export interface PointEventOut {
+  id: number;
+  event_type: string;
+  points: number;
+  entity_id: number;
+  created_at: string;
+}
+
+export interface LeaderboardRowOut {
+  rank: number;
+  user_id: number;
+  full_name: string;
+  masked_phone: string;
+  is_esia_verified: boolean;
+  points: number;
+  ideas_count: number;
+  votes_count: number;
+}
+
+export interface CabinetVoteItem {
+  survey_id: number;
+  question: string;
+  question_sah: string;
+  status: string;
+  implementation_status: string | null;
+  chosen_option: string;
+  chosen_option_sah: string;
+  voted_at: string;
+}
+
+export interface CabinetOut {
+  user: UserOut;
+  my_ideas: IdeaOut[];
+  my_votes: CabinetVoteItem[];
+  point_events: PointEventOut[];
+}
+
+export interface ModeratorMergeOut {
+  merged_idea_id: number;
+  target_idea_id: number;
+  transferred_supports: number;
+  target_support_count: number;
+  status: string;
+}
+
+export interface AuditVoteRow {
+  id: number;
+  masked_phone: string;
+  masked_esia_oid: string | null;
+  option_text: string;
+  created_at: string;
+}
+
+export interface AuditAttemptRow {
+  id: number;
+  masked_phone: string;
+  masked_esia_oid: string | null;
+  reason: string;
+  created_at: string;
+}
+
+export interface SurveyAuditOut {
+  survey_id: number;
+  survey_question: string;
+  total_votes: number;
+  unique_in_db: number;
+  blocked_attempts: number;
+  votes: AuditVoteRow[];
+  attempts: AuditAttemptRow[];
+}
+
+export const DISTRICT_COORDS: Record<number, { lat: number; lon: number }> = {
+  1: { lat: 62.0118, lon: 129.7082 },
+  2: { lat: 62.0835, lon: 129.7568 },
+  3: { lat: 62.0442, lon: 129.7441 },
+  4: { lat: 62.0229, lon: 129.7145 },
+  5: { lat: 62.0619, lon: 129.7495 },
+  6: { lat: 62.0124, lon: 129.6915 },
+  7: { lat: 62.0498, lon: 129.7136 },
+  8: { lat: 62.0339, lon: 129.7331 },
+  9: { lat: 62.3532, lon: 129.9614 },
+  10: { lat: 62.1045, lon: 129.7402 },
+  11: { lat: 62.1062, lon: 129.5469 },
+  12: { lat: 61.9648, lon: 129.6964 },
+  13: { lat: 61.8256, lon: 129.5992 },
+  14: { lat: 62.2121, lon: 129.8304 },
+  15: { lat: 61.9082, lon: 129.6231 },
 };
 
-function isBrowser(): boolean {
-  return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
-}
-
-function readJson<T>(key: string, fallback: T): T {
-  if (!isBrowser()) return fallback;
+export function getStoredToken(): string | null {
+  if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
+    return localStorage.getItem(TOKEN_STORAGE_KEY);
   } catch {
-    return fallback;
+    return null;
   }
 }
 
-function writeJson<T>(key: string, value: T): void {
-  if (!isBrowser()) return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors gracefully
+export function mediaUrl(url?: string | null): string {
+  if (!url) return "";
+  if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("/images/")) {
+    return url;
   }
+  return API_BASE ? `${API_BASE}${url}` : url;
 }
 
-function normalizeWords(text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/[^a-zа-яё0-9\s]/gi, " ")
-    .split(/\s+/)
-    .filter((w) => w.length >= 3);
-}
+export async function apiFetch<T>(
+  path: string,
+  options: RequestInit & { token?: string | null } = {}
+): Promise<T> {
+  const { token, headers: customHeaders, body, ...rest } = options;
+  const authToken = token !== undefined ? token : getStoredToken();
+  const headers = new Headers(customHeaders);
 
-// --- Platform & Catalog Reads ---
+  if (authToken) {
+    headers.set("Authorization", `Bearer ${authToken}`);
+  }
+  if (body && !(body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
 
-export function getPlatformStats(): PlatformStats {
-  const ideas = getStoredIdeas();
-  const gallery = getStoredGallery();
-  const extraIdeas = Math.max(0, ideas.length - INITIAL_IDEAS.length);
-  const extraGallery = Math.max(0, gallery.length - INITIAL_GALLERY.length);
-  return {
-    ...INITIAL_STATS,
-    participants: INITIAL_STATS.participants + extraIdeas,
-    galleryPhotos: INITIAL_STATS.galleryPhotos + extraGallery,
-  };
-}
-
-export function getSpheres(): SphereItem[] {
-  return SPHERES;
-}
-
-export function getHomeSpheres(): SphereItem[] {
-  return SPHERES.filter((s) => s.showOnHome).sort(
-    (a, b) => (a.homeOrder ?? 99) - (b.homeOrder ?? 99)
-  );
-}
-
-export function getDistricts(): string[] {
-  return DISTRICTS;
-}
-
-export function getMapClusters(): MapClusterItem[] {
-  return MAP_CLUSTERS;
-}
-
-export function getNews(search?: string): NewsItem[] {
-  if (!search || !search.trim()) return INITIAL_NEWS;
-  const q = search.trim().toLowerCase();
-  return INITIAL_NEWS.filter(
-    (n) =>
-      n.title.toLowerCase().includes(q) ||
-      n.tag.toLowerCase().includes(q) ||
-      n.summary.toLowerCase().includes(q)
-  );
-}
-
-export function getVideos(search?: string): VideoItem[] {
-  if (!search || !search.trim()) return INITIAL_VIDEOS;
-  const q = search.trim().toLowerCase();
-  return INITIAL_VIDEOS.filter(
-    (v) =>
-      v.title.toLowerCase().includes(q) ||
-      v.tag.toLowerCase().includes(q) ||
-      v.description.toLowerCase().includes(q)
-  );
-}
-
-export function getSpecialProjects(): SpecialProjectItem[] {
-  return SPECIAL_PROJECTS;
-}
-
-export function getArchiveProjects(): ArchiveProjectItem[] {
-  return ARCHIVE_PROJECTS;
-}
-
-// --- Ideas & Voting ---
-
-function getStoredIdeas(): IdeaItem[] {
-  const stored = readJson<IdeaItem[]>(STORAGE_KEYS.IDEAS, INITIAL_IDEAS);
-  return stored.map(idea => {
-    const seed = INITIAL_IDEAS.find(item => item.id === idea.id && item.survey);
-    const user = getUserProfile();
-    const votes = user.phone ? readJson<Record<string, VoteChoice>>(`yakutsk_demo_votes_${user.phone}`, {}) : {};
-    return {...idea, ...(seed ? {survey:seed.survey, createdAt:seed.createdAt} : {}), userVote:votes[idea.id] ?? null};
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...rest,
+    headers,
+    body,
+    cache: "no-store",
   });
-}
 
-function saveIdeas(ideas: IdeaItem[]): void {
-  writeJson(STORAGE_KEYS.IDEAS, ideas);
-}
-
-export function getIdeas(filters?: IdeasFilterParams): IdeaItem[] {
-  let list = getStoredIdeas();
-  if (!filters) return list;
-
-  if (filters.onlyVoting) {
-    list = list.filter((i) => votingState(i) === "active");
+  if (res.status === 204) {
+    return undefined as T;
   }
-  if (filters.unvotedOnly) {
-    list = list.filter((i) => i.userVote === null);
+
+  const contentType = res.headers.get("content-type") || "";
+  let parsed: unknown = null;
+  if (contentType.includes("application/json")) {
+    parsed = await res.json().catch(() => null);
+  } else {
+    parsed = await res.text().catch(() => "");
   }
-  if (filters.mineOnly) {
-    list = list.filter((i) => Boolean(i.isMine));
-  }
-  if (filters.implementedOnly) {
-    list = list.filter((i) => i.status === "implemented");
-  }
-  if (filters.sphereSlug && filters.sphereSlug !== "all") {
-    list = list.filter((i) => i.sphereSlug === filters.sphereSlug);
-  }
-  if (filters.theme && filters.theme !== "all") {
-    list = list.filter((i) => i.theme === filters.theme);
-  }
-  if (filters.district && filters.district !== "all") {
-    list = list.filter((i) => i.district === filters.district);
-  }
-  return list;
-}
 
-export function getIdeaById(id: string): IdeaItem | undefined {
-  return getStoredIdeas().find((i) => i.id === id);
-}
-
-export function voteIdea(id: string, choice: Exclude<VoteChoice, null>): IdeaItem[] {
-  const user = getUserProfile();
-  if (!user.isAuthenticated || !user.phone) throw new Error("Войдите по номеру телефона, чтобы голосовать.");
-  const idea = getIdeaById(id);
-  if (!idea || votingState(idea) !== "active") throw new Error("Голосование недоступно.");
-  const key = `yakutsk_demo_votes_${user.phone}`;
-  const votes = readJson<Record<string, VoteChoice>>(key, {});
-  if (votes[id]) throw new Error("Вы уже приняли участие в данном голосовании.");
-  const ideas = getStoredIdeas().map(i => i.id !== id ? i : {...i, likes:i.likes+Number(choice === "like"), dislikes:i.dislikes+Number(choice === "dislike"), abstentions:(i.abstentions ?? 0)+Number(choice === "abstain"), userVote:null});
-  saveIdeas(ideas);
-  writeJson(key, {...votes, [id]:choice});
-  writeJson(STORAGE_KEYS.USER, {...user, points:user.points+2});
-  return getStoredIdeas();
-}
-
-export function addIdeaComment(id: string, author: string, text: string): IdeaItem | undefined {
-  const trimmed = text.trim();
-  if (!trimmed) return getIdeaById(id);
-
-  const newComment: IdeaComment = {
-    id: `c-${Date.now()}`,
-    author: author.trim() || "Житель Якутска",
-    text: trimmed,
-    createdAt: "только что",
-  };
-
-  let updated: IdeaItem | undefined;
-  const ideas = getStoredIdeas().map((idea) => {
-    if (idea.id !== id) return idea;
-    updated = { ...idea, comments: [newComment, ...idea.comments] };
-    return updated;
-  });
-  saveIdeas(ideas);
-  return updated;
-}
-
-export function findSimilarIdeas(queryText: string, sphereSlug?: string): IdeaItem[] {
-  const words = normalizeWords(queryText);
-  const ideas = getStoredIdeas();
-  if (words.length === 0) return [];
-
-  const scored = ideas
-    .map((idea) => {
-      const targetWords = normalizeWords(`${idea.title} ${idea.description} ${idea.theme}`);
-      let matches = 0;
-      for (const w of words) {
-        const stem = w.slice(0, Math.min(5, w.length));
-        if (targetWords.some((tw) => tw.includes(stem) || stem.includes(tw.slice(0, 4)))) {
-          matches += 1;
-        }
+  if (!res.ok) {
+    let detail = "Ошибка сервера";
+    if (parsed && typeof parsed === "object" && "detail" in parsed) {
+      const rawDetail = (parsed as { detail: unknown }).detail;
+      if (typeof rawDetail === "string") {
+        detail = rawDetail;
+      } else if (Array.isArray(rawDetail) && rawDetail.length > 0) {
+        detail = rawDetail
+          .map((item) =>
+            typeof item === "object" && item && "msg" in item
+              ? String((item as { msg: unknown }).msg)
+              : String(item)
+          )
+          .join("; ");
       }
-      if (sphereSlug && idea.sphereSlug === sphereSlug && matches > 0) {
-        matches += 1;
-      }
-      return { idea, matches };
-    })
-    .filter((entry) => entry.matches >= 1)
-    .sort((a, b) => b.matches - a.matches)
-    .slice(0, 3)
-    .map((entry) => entry.idea);
-
-  return scored;
-}
-
-export function createIdea(input: ProposeIdeaInput): IdeaItem {
-  const sphere = SPHERES.find((s) => s.slug === input.sphereSlug) ?? SPHERES[0];
-  const user = getUserProfile();
-  const newIdea: IdeaItem = {
-    id: `idea-user-${Date.now()}`,
-    title: input.title.trim(),
-    description: input.description.trim(),
-    author: input.author?.trim() || (user.isAuthenticated ? user.name : "Вы (житель Якутска)"),
-    sphereSlug: sphere.slug,
-    sphereName: sphere.name,
-    theme: input.theme || sphere.themes[0],
-    district: input.district || DISTRICTS[0],
-    address: input.address?.trim() || undefined,
-    status: "under_review",
-    likes: 0,
-    dislikes: 0,
-    userVote: null,
-    daysLeft: 30,
-    createdAt: new Date().toISOString().slice(0, 10),
-    isMine: true,
-    photos: input.photos && input.photos.length > 0 ? input.photos : undefined,
-    comments: [],
-  };
-  const next = [newIdea, ...getStoredIdeas()];
-  saveIdeas(next);
-  return newIdea;
-}
-
-// --- Gallery of Implemented Ideas ---
-
-function getStoredGallery(): GalleryItem[] {
-  return readJson<GalleryItem[]>(STORAGE_KEYS.GALLERY, INITIAL_GALLERY);
-}
-
-function saveGallery(items: GalleryItem[]): void {
-  writeJson(STORAGE_KEYS.GALLERY, items);
-}
-
-export function getGalleryTags(): string[] {
-  const tags = new Set<string>();
-  for (const item of getStoredGallery()) {
-    tags.add(item.tag);
+    } else if (typeof parsed === "string" && parsed.trim()) {
+      detail = parsed.trim();
+    }
+    throw new ApiError(res.status, detail);
   }
-  return Array.from(tags);
+
+  return parsed as T;
 }
 
-export function getGalleryItems(filters?: GalleryFilterParams): GalleryItem[] {
-  let list = [...getStoredGallery()];
-  if (!filters) return list;
-
-  if (filters.search && filters.search.trim()) {
-    const q = filters.search.trim().toLowerCase();
-    list = list.filter(
-      (item) =>
-        item.title.toLowerCase().includes(q) ||
-        item.address.toLowerCase().includes(q) ||
-        item.author.toLowerCase().includes(q) ||
-        item.tag.toLowerCase().includes(q)
-    );
-  }
-  if (filters.tag && filters.tag !== "all") {
-    list = list.filter((item) => item.tag === filters.tag);
-  }
-  if (filters.type && filters.type !== "all") {
-    list = list.filter((item) => item.type === filters.type);
-  }
-  if (filters.sort === "popular") {
-    list.sort((a, b) => b.likes - a.likes);
-  }
-  return list;
-}
-
-export function toggleGalleryLike(id: string): GalleryItem[] {
-  const items = getStoredGallery().map((item) => {
-    if (item.id !== id) return item;
-    const likedByMe = !item.likedByMe;
-    const likes = likedByMe ? item.likes + 1 : Math.max(0, item.likes - 1);
-    return { ...item, likedByMe, likes };
+// --- Auth ---
+export function smsRequest(phone: string) {
+  return apiFetch<SmsRequestOut>("/api/auth/sms/request", {
+    method: "POST",
+    body: JSON.stringify({ phone }),
   });
-  saveGallery(items);
-  return items;
 }
 
-export function submitRealizationConfirmation(input: ConfirmRealizationInput): GalleryItem {
-  const user = getUserProfile();
-  const created: GalleryItem = {
-    id: `gal-user-${Date.now()}`,
-    title: input.ideaTitle.trim(),
-    author: input.author?.trim() || (user.isAuthenticated ? user.name : "Участник проекта"),
-    tag: input.tag || "БЛАГОУСТРОЙСТВО",
-    type: "photo",
-    likes: 1,
-    likedByMe: true,
-    image: input.image || "/images/hero-bus-stop.jpg",
-    address: input.address.trim() || "г. Якутск",
-    district: input.district || DISTRICTS[0],
-    date: new Date().toLocaleDateString("ru-RU"),
-    comment: input.comment.trim() || undefined,
-  };
-  const next = [created, ...getStoredGallery()];
-  saveGallery(next);
-  return created;
+export function smsVerify(phone: string, code: string, fullName?: string) {
+  return apiFetch<AuthTokenOut>("/api/auth/sms/verify", {
+    method: "POST",
+    body: JSON.stringify({
+      phone,
+      code,
+      full_name: fullName?.trim() || undefined,
+    }),
+  });
 }
 
-// --- Session, Notifications & Cookie Preferences ---
-
-const DEFAULT_USER: UserProfile = {
-  isAuthenticated: false,
-  name: "Алексей Соколов",
-  points: 1250,
-};
-
-export function getUserProfile(): UserProfile {
-  return readJson<UserProfile>(STORAGE_KEYS.USER, DEFAULT_USER);
+export function esiaAuthorize() {
+  return apiFetch<EsiaAuthorizeOut>("/api/auth/esia/authorize");
 }
 
-export function loginDemoUser(name = "Алексей Соколов", phone?: string): UserProfile {
-  const next: UserProfile = { isAuthenticated: true, name, phone, points: 0 };
-  writeJson(STORAGE_KEYS.USER, next);
-  return next;
+export function esiaCallback(payload: {
+  code?: string;
+  state?: string;
+  esia_oid?: string;
+  phone?: string;
+  full_name?: string;
+}) {
+  return apiFetch<AuthTokenOut>("/api/auth/esia/callback", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }
 
-export function logoutDemoUser(): UserProfile {
-  const next: UserProfile = { ...DEFAULT_USER, isAuthenticated: false };
-  writeJson(STORAGE_KEYS.USER, next);
-  return next;
+export function moderatorLogin(username: string, password: string) {
+  return apiFetch<AuthTokenOut>("/api/auth/moderator/login", {
+    method: "POST",
+    body: JSON.stringify({ username, password }),
+  });
 }
 
-export function getNotifications(): NotificationItem[] {
-  return readJson<NotificationItem[]>(STORAGE_KEYS.NOTIFICATIONS, INITIAL_NOTIFICATIONS);
+export function fetchMe(token?: string | null) {
+  return apiFetch<UserOut>("/api/auth/me", { token });
 }
 
-export function markNotificationsRead(): NotificationItem[] {
-  const next = getNotifications().map((n) => ({ ...n, read: true }));
-  writeJson(STORAGE_KEYS.NOTIFICATIONS, next);
-  return next;
+// --- Public / Citizen ---
+export function fetchDistricts() {
+  return apiFetch<DistrictOut[]>("/api/districts");
 }
 
-export function getCookieAccepted(): boolean {
-  return readJson<boolean>(STORAGE_KEYS.COOKIE_ACCEPTED, false);
+export function fetchIdeas(params?: {
+  district_id?: number;
+  category?: string;
+  status?: string;
+  q?: string;
+  mine?: boolean;
+}) {
+  const qs = new URLSearchParams();
+  if (params?.district_id) qs.set("district_id", String(params.district_id));
+  if (params?.category) qs.set("category", params.category);
+  if (params?.status) qs.set("status", params.status);
+  if (params?.q && params.q.trim()) qs.set("q", params.q.trim());
+  if (params?.mine) qs.set("mine", "true");
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiFetch<IdeaOut[]>(`/api/ideas${suffix}`);
 }
 
-export function acceptCookies(): void {
-  writeJson(STORAGE_KEYS.COOKIE_ACCEPTED, true);
+export function fetchIdeasMap(params?: {
+  district_id?: number;
+  category?: string;
+  status?: string;
+}) {
+  const qs = new URLSearchParams();
+  if (params?.district_id) qs.set("district_id", String(params.district_id));
+  if (params?.category) qs.set("category", params.category);
+  if (params?.status) qs.set("status", params.status);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiFetch<IdeaMapPinOut[]>(`/api/ideas/map${suffix}`);
+}
+
+export function createIdea(formData: FormData) {
+  return apiFetch<IdeaOut>("/api/ideas", {
+    method: "POST",
+    body: formData,
+  });
+}
+
+export function fetchIdeaDetail(ideaId: number) {
+  return apiFetch<IdeaDetailOut>(`/api/ideas/${ideaId}`);
+}
+
+export function supportIdea(ideaId: number) {
+  return apiFetch<{ idea_id: number; support_count: number; supported_by_me: boolean }>(
+    `/api/ideas/${ideaId}/support`,
+    { method: "POST" }
+  );
+}
+
+export function createComment(ideaId: number, body: string) {
+  return apiFetch<CommentOut>(`/api/ideas/${ideaId}/comments`, {
+    method: "POST",
+    body: JSON.stringify({ body }),
+  });
+}
+
+export function fetchSurveys(params?: {
+  district_id?: number;
+  category?: string;
+  status?: string;
+}) {
+  const qs = new URLSearchParams();
+  if (params?.district_id) qs.set("district_id", String(params.district_id));
+  if (params?.category) qs.set("category", params.category);
+  if (params?.status) qs.set("status", params.status);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiFetch<SurveyOut[]>(`/api/surveys${suffix}`);
+}
+
+export function fetchSurvey(surveyId: number) {
+  return apiFetch<SurveyOut>(`/api/surveys/${surveyId}`);
+}
+
+export function castVote(surveyId: number, optionId: number) {
+  return apiFetch<VoteOut>(`/api/surveys/${surveyId}/vote`, {
+    method: "POST",
+    body: JSON.stringify({ option_id: optionId }),
+  });
+}
+
+export function fetchResults(districtId?: number) {
+  const suffix = districtId ? `?district_id=${districtId}` : "";
+  return apiFetch<SurveyOut[]>(`/api/results${suffix}`);
+}
+
+export function fetchLeaderboard(districtId?: number, limit = 50) {
+  const qs = new URLSearchParams({ limit: String(limit) });
+  if (districtId) qs.set("district_id", String(districtId));
+  return apiFetch<LeaderboardRowOut[]>(`/api/leaderboard?${qs.toString()}`);
+}
+
+export function fetchCabinet() {
+  return apiFetch<CabinetOut>("/api/cabinet");
+}
+
+// --- Moderator ---
+export function fetchPendingIdeas() {
+  return apiFetch<IdeaOut[]>("/api/moderator/ideas/pending");
+}
+
+export function publishIdea(
+  ideaId: number,
+  payload: {
+    category?: string;
+    create_survey?: boolean;
+    survey_question?: string;
+    survey_question_sah?: string;
+    survey_description?: string;
+    survey_options?: string[];
+    survey_options_sah?: string[];
+  }
+) {
+  return apiFetch<IdeaOut>(`/api/moderator/ideas/${ideaId}/publish`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function mergeIdea(ideaId: number, targetIdeaId: number) {
+  return apiFetch<ModeratorMergeOut>(`/api/moderator/ideas/${ideaId}/merge`, {
+    method: "POST",
+    body: JSON.stringify({ duplicate_of_id: targetIdeaId }),
+  });
+}
+
+export function rejectIdea(ideaId: number, reason: string) {
+  return apiFetch<IdeaOut>(`/api/moderator/ideas/${ideaId}/reject`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export function postOfficialReply(ideaId: number, reply: string, replySah?: string) {
+  return apiFetch<IdeaOut>(`/api/moderator/ideas/${ideaId}/official-reply`, {
+    method: "POST",
+    body: JSON.stringify({
+      reply,
+      reply_sah: replySah?.trim() || undefined,
+    }),
+  });
+}
+
+export function fetchPendingComments() {
+  return apiFetch<CommentOut[]>("/api/moderator/comments/pending");
+}
+
+export function moderateComment(commentId: number, action: "publish" | "hide") {
+  return apiFetch<CommentOut>(`/api/moderator/comments/${commentId}/action`, {
+    method: "POST",
+    body: JSON.stringify({ action }),
+  });
+}
+
+export function createSurvey(payload: {
+  idea_id?: number;
+  district_id?: number;
+  category: string;
+  question: string;
+  question_sah?: string;
+  description?: string;
+  description_sah?: string;
+  options: string[];
+  options_sah?: string[];
+  days_open?: number;
+}) {
+  return apiFetch<SurveyOut>("/api/moderator/surveys", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateSurvey(
+  surveyId: number,
+  payload: {
+    status?: "active" | "closed";
+    implementation_status?: "planned" | "in_progress" | "completed";
+    decision_text?: string;
+    decision_text_sah?: string;
+    before_photo_url?: string;
+    after_photo_url?: string;
+  }
+) {
+  return apiFetch<SurveyOut>(`/api/moderator/surveys/${surveyId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteSurvey(surveyId: number) {
+  return apiFetch<void>(`/api/moderator/surveys/${surveyId}`, {
+    method: "DELETE",
+  });
+}
+
+export function fetchSurveyAudit(surveyId: number) {
+  return apiFetch<SurveyAuditOut>(`/api/moderator/audit/${surveyId}`);
 }

@@ -2,5 +2,20 @@ node_modules/
 .next/
 out/
 *.tsbuildinfo
+.env
 .env*.local
 .vercel/
+
+# Python / Backend
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.db
+*.sqlite3
+backend/onnx_models/
+*.onnx
+backend/uploads/*
+!backend/uploads/.gitkeep
+
