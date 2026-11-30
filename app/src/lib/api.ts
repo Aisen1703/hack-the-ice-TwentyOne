@@ -361,7 +361,7 @@ export async function apiFetch<T>(
   }
 
   if (!res.ok) {
-    let detail = `Ошибка сервера (${res.status})`;
+    let detail = "Ошибка сервера";
     if (parsed && typeof parsed === "object" && "detail" in parsed) {
       const rawDetail = (parsed as { detail: unknown }).detail;
       if (typeof rawDetail === "string") {

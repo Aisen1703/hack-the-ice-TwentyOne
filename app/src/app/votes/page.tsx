@@ -20,6 +20,7 @@ import {
 } from "@/lib/api";
 import { useApp } from "@/providers/AppProvider";
 import { CATEGORIES, categoryLabel, pickLang, t } from "@/lib/i18n";
+import { formatUserError } from "@/lib/errors";
 import { formatYakutskDate, remainingDaysFromIso } from "@/lib/voting-dates";
 
 function VotesContent() {
@@ -44,6 +45,7 @@ function VotesContent() {
   const [voteFeedback, setVoteFeedback] = useState<
     Record<number, { type: "ok" | "conflict" | "error"; text: string }>
   >({});
+  const [supportError, setSupportError] = useState<string | null>(null);
 
   // Load districts once and apply query params
   useEffect(() => {
@@ -129,23 +131,14 @@ function VotesContent() {
       }));
       await refreshUser();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        setVoteFeedback((prev) => ({
-          ...prev,
-          [surveyId]: {
-            type: "conflict",
-            text: `409 Conflict: ${err.detail} Попытка зафиксирована в Аудите БД.`,
-          },
-        }));
-      } else {
-        setVoteFeedback((prev) => ({
-          ...prev,
-          [surveyId]: {
-            type: "error",
-            text: err instanceof ApiError ? err.detail : "Ошибка голосования.",
-          },
-        }));
-      }
+      const isConflict = err instanceof ApiError && err.status === 409;
+      setVoteFeedback((prev) => ({
+        ...prev,
+        [surveyId]: {
+          type: isConflict ? "conflict" : "error",
+          text: formatUserError(err, lang, "vote"),
+        },
+      }));
     } finally {
       setVotingSurveyId(null);
     }
@@ -156,6 +149,7 @@ function VotesContent() {
       window.location.href = "/login?next=/votes";
       return;
     }
+    setSupportError(null);
     setSupportingId(ideaId);
     try {
       const res = await supportIdea(ideaId);
@@ -166,6 +160,8 @@ function VotesContent() {
             : i
         )
       );
+    } catch (err) {
+      setSupportError(formatUserError(err, lang, "support"));
     } finally {
       setSupportingId(null);
     }
@@ -436,6 +432,16 @@ function VotesContent() {
         <h2 className="text-xl font-bold text-[#111827]">
           {t(lang, "ideasSectionTitle")} ({ideas.length})
         </h2>
+
+        {supportError && (
+          <div
+            role="alert"
+            className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold flex items-center gap-2"
+          >
+            <AlertTriangle size={16} className="shrink-0" />
+            <span>{supportError}</span>
+          </div>
+        )}
 
         {loading ? (
           <div className="yak-card text-sm text-[#6B7280]">{t(lang, "loading")}</div>

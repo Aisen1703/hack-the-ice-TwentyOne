@@ -11,6 +11,7 @@ import {
 } from "@/lib/api";
 import { useApp } from "@/providers/AppProvider";
 import { pickLang, t } from "@/lib/i18n";
+import { formatUserError } from "@/lib/errors";
 
 export default function RatingPage() {
   const { lang } = useApp();
@@ -18,6 +19,7 @@ export default function RatingPage() {
   const [districtId, setDistrictId] = useState<string>("all");
   const [rows, setRows] = useState<LeaderboardRowOut[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchDistricts()
@@ -27,11 +29,15 @@ export default function RatingPage() {
 
   useEffect(() => {
     setLoading(true);
+    setError(null);
     fetchLeaderboard(districtId === "all" ? undefined : Number(districtId))
       .then(setRows)
-      .catch(() => setRows([]))
+      .catch((err) => {
+        setRows([]);
+        setError(formatUserError(err, lang));
+      })
       .finally(() => setLoading(false));
-  }, [districtId]);
+  }, [districtId, lang]);
 
   return (
     <PageShell>
@@ -82,6 +88,12 @@ export default function RatingPage() {
             </div>
           </div>
         </section>
+
+        {error && (
+          <div role="alert" className="p-4 rounded-xl bg-red-50 border border-red-300 text-red-900 text-sm">
+            {error}
+          </div>
+        )}
 
         {/* Leaderboard table */}
         <section className="yak-card overflow-x-auto">

@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import { ApiError } from "./api";
+import { formatUserError } from "./errors";
+import type { Lang } from "./i18n";
+
+const FORBIDDEN_IN_USER_TEXT = [
+  /\b(400|401|403|404|409|413|422|429|500|502|503|504)\b/,
+  /\b(Conflict|Forbidden|Unauthorized|Internal Server Error)\b/i,
+  /\b(Аудит\s+БД|БД|API|JWT|HTTP|fetch|Failed to fetch|NetworkError|esia_oid|rate-limit|UNIQUE|EXIF|ONNX|ruBERT|DeepSeek|CORS)\b/i,
+];
+
+function assertCleanUserMessage(msg: string, label: string) {
+  assert.ok(msg.trim().length > 5, `${label}: message is empty`);
+  for (const rx of FORBIDDEN_IN_USER_TEXT) {
+    assert.equal(rx.test(msg), false, `${label}: leaked technical token matching ${rx} in "${msg}"`);
+  }
+}
+
+const langs: Lang[] = ["ru", "sah"];
+const statuses = [400, 401, 403, 404, 409, 413, 422, 429, 500];
+
+for (const lang of langs) {
+  for (const status of statuses) {
+    const msg = formatUserError(new ApiError(status, `${status} Error: raw detail`), lang);
+    assertCleanUserMessage(msg, `status=${status} lang=${lang}`);
+  }
+
+  // Network TypeError("Failed to fetch")
+  const netMsg = formatUserError(new TypeError("Failed to fetch"), lang);
+  assertCleanUserMessage(netMsg, `TypeError lang=${lang}`);
+
+  // Raw contaminated 409 string (as Error and as ApiError)
+  const raw409Text =
+    "409 Conflict: Вы уже проголосовали в этом опросе (повтор по номеру телефона запрещён). Попытка зафиксирована в Аудите БД.";
+  const fromApi409 = formatUserError(new ApiError(409, raw409Text), lang, "vote");
+  assertCleanUserMessage(fromApi409, `ApiError409-vote lang=${lang}`);
+
+  const fromRawError409 = formatUserError(new Error(raw409Text), lang);
+  assertCleanUserMessage(fromRawError409, `RawError409 lang=${lang}`);
+
+  // Moderator protected survey 403
+  const mod403 = formatUserError(
+    new ApiError(403, "403 Forbidden: Обязательный опрос #1 защищён от закрытия."),
+    lang,
+    "moderator"
+  );
+  assertCleanUserMessage(mod403, `Mod403 lang=${lang}`);
+}
+
+// Exact key messages on RU & SAH
+assert.equal(
+  formatUserError(new ApiError(409, "duplicate"), "ru", "vote"),
+  "Вы уже проголосовали в этом опросе. Каждый житель может отдать голос только один раз."
+);
+assert.equal(
+  formatUserError(new ApiError(409, "duplicate"), "sah", "vote"),
+  "Эн бу куоластааһыҥҥа номнуо куоластаабытыҥ. Хас биирдии олохтоох биирдэ эрэ куоластыыр бырааптаах."
+);
+assert.equal(
+  formatUserError(new ApiError(409, "already supported"), "ru", "support"),
+  "Вы уже поддержали эту идею."
+);
+assert.equal(
+  formatUserError(new ApiError(403, "403 Forbidden: protected"), "ru", "moderator"),
+  "Этот опрос защищён от закрытия и удаления."
+);
+assert.equal(
+  formatUserError(new ApiError(422, "value is not a valid integer"), "ru"),
+  "Проверьте, пожалуйста, правильно ли заполнены все поля."
+);
+assert.equal(
+  formatUserError(new ApiError(400, "400 Bad Request: Неверный или просроченный SMS-код."), "ru"),
+  "Неверный или просроченный SMS-код."
+);
+assert.equal(
+  formatUserError(new ApiError(400, "Передайте esia_oid + phone в /api/auth"), "ru"),
+  "Проверьте, пожалуйста, правильно ли заполнены все поля."
+);
+
+console.log("errors self-check passed (all RU/SAH assertions ok)");

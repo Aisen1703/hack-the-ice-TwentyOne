@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import {
-  ApiError,
   createIdea,
   DISTRICT_COORDS,
   fetchDistricts,
@@ -22,6 +21,7 @@ import {
   type DistrictOut,
   type IdeaOut,
 } from "@/lib/api";
+import { formatUserError } from "@/lib/errors";
 import { useApp } from "@/providers/AppProvider";
 import { CATEGORIES, categoryLabel, pickLang, t } from "@/lib/i18n";
 
@@ -245,9 +245,7 @@ function ProposeContent() {
       setCreatedIdea(created);
       clearDraft();
     } catch (err) {
-      setSubmitError(
-        err instanceof ApiError ? err.detail : "Ошибка отправки инициативы. Проверьте соединение."
-      );
+      setSubmitError(formatUserError(err, lang));
     } finally {
       setSubmitting(false);
     }
@@ -334,7 +332,7 @@ function ProposeContent() {
           </h2>
           <p className="text-sm text-[#4B5563] max-w-xl mx-auto">
             Заявка получила статус <strong>«На модерации»</strong> и прошла автоматическую
-            проверку 3 слоёв ИИ (дубли, ruBERT/NSFW, черновик опроса). Вы можете отслеживать её
+            проверку на повторы, корректность текста и фотографий. Вы можете отслеживать её
             в личном кабинете.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
@@ -551,7 +549,7 @@ function ProposeContent() {
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-semibold">
-                Фотографии (до {MAX_PHOTOS} шт., JPEG/PNG/WebP, до 5 МБ; EXIF удаляется на сервере)
+                Фотографии (до {MAX_PHOTOS} шт., JPEG/PNG/WebP, до 5 МБ; метаданные фото очищаются автоматически)
               </span>
               <span className="text-xs text-[#4B5563]">
                 {photos.length} / {MAX_PHOTOS}

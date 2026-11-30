@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dialog";
 import { useApp } from "@/providers/AppProvider";
 import { categoryLabel, pickLang, statusLabel, t } from "@/lib/i18n";
+import { formatUserError } from "@/lib/errors";
 import { formatYakutskDate } from "@/lib/voting-dates";
 
 const LIFECYCLE_STEPS = [
@@ -101,7 +102,7 @@ export function IdeaDetailDialog({
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof ApiError ? err.detail : "Не удалось загрузить инициативу.");
+        setError(formatUserError(err, lang));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -109,12 +110,18 @@ export function IdeaDetailDialog({
     return () => {
       active = false;
     };
-  }, [open, ideaId]);
+  }, [open, ideaId, lang]);
 
   async function handleSupport() {
     if (!idea) return;
     if (!user) {
-      setVoteNotice({ type: "error", text: "Войдите, чтобы поддержать инициативу." });
+      setVoteNotice({
+        type: "error",
+        text:
+          lang === "sah"
+            ? "Көҕүлээһини өйүүргэ бастаан аккаунккар киир."
+            : "Войдите, чтобы поддержать инициативу.",
+      });
       return;
     }
     try {
@@ -124,7 +131,7 @@ export function IdeaDetailDialog({
     } catch (err) {
       setVoteNotice({
         type: "error",
-        text: err instanceof ApiError ? err.detail : "Ошибка поддержки",
+        text: formatUserError(err, lang, "support"),
       });
     }
   }
@@ -132,7 +139,13 @@ export function IdeaDetailDialog({
   async function handleVote(optionId: number) {
     if (!survey) return;
     if (!user) {
-      setVoteNotice({ type: "error", text: "Войдите по SMS или через ЕСИА для голосования." });
+      setVoteNotice({
+        type: "error",
+        text:
+          lang === "sah"
+            ? "Куоластыыргар төлөпүөнүнэн (SMS) эбэтэр ЕСИА нөҥүө киир."
+            : "Войдите по SMS или через ЕСИА для голосования.",
+      });
       return;
     }
     setVoteBusy(true);
@@ -147,17 +160,11 @@ export function IdeaDetailDialog({
       await refreshUser();
       onIdeaUpdated?.();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        setVoteNotice({
-          type: "conflict",
-          text: `409 Conflict: ${err.detail} Попытка зафиксирована в Аудите БД.`,
-        });
-      } else {
-        setVoteNotice({
-          type: "error",
-          text: err instanceof ApiError ? err.detail : "Ошибка голосования",
-        });
-      }
+      const isConflict = err instanceof ApiError && err.status === 409;
+      setVoteNotice({
+        type: isConflict ? "conflict" : "error",
+        text: formatUserError(err, lang, "vote"),
+      });
     } finally {
       setVoteBusy(false);
     }
@@ -167,7 +174,13 @@ export function IdeaDetailDialog({
     e.preventDefault();
     if (!idea || !commentBody.trim()) return;
     if (!user) {
-      setCommentStatus({ type: "error", text: "Войдите, чтобы оставить комментарий." });
+      setCommentStatus({
+        type: "error",
+        text:
+          lang === "sah"
+            ? "Санаа хаалларарга аккаунккар киир."
+            : "Войдите, чтобы оставить комментарий.",
+      });
       return;
     }
     setCommentBusy(true);
@@ -181,20 +194,24 @@ export function IdeaDetailDialog({
           comments: [...idea.comments, created],
           comments_count: idea.comments_count + 1,
         });
-        setCommentStatus({ type: "ok", text: "Комментарий опубликован!" });
+        setCommentStatus({
+          type: "ok",
+          text: lang === "sah" ? "Санааҥ бэчээттэннэ!" : "Комментарий опубликован!",
+        });
         onIdeaUpdated?.();
       } else {
         setCommentStatus({
           type: "pending",
-          text: `Комментарий скрыт авто-модерацией ruBERT (${Math.round(
-            created.toxicity_score * 100
-          )}%): ${created.moderation_reason || "направлен на проверку модератору"}.`,
+          text:
+            lang === "sah"
+              ? "Санааҥ эбии бэрэбиэркэҕэ модераторга ыытылынна."
+              : "Комментарий направлен на дополнительную проверку модератору.",
         });
       }
     } catch (err) {
       setCommentStatus({
         type: "error",
-        text: err instanceof ApiError ? err.detail : "Не удалось отправить комментарий.",
+        text: formatUserError(err, lang),
       });
     } finally {
       setCommentBusy(false);

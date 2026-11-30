@@ -13,6 +13,7 @@ import {
 } from "@/lib/api";
 import { useApp } from "@/providers/AppProvider";
 import { categoryLabel, implLabel, pickLang, t } from "@/lib/i18n";
+import { formatUserError } from "@/lib/errors";
 import { formatYakutskDate } from "@/lib/voting-dates";
 
 export default function ResultsPage() {
@@ -21,6 +22,7 @@ export default function ResultsPage() {
   const [districtId, setDistrictId] = useState<string>("all");
   const [results, setResults] = useState<SurveyOut[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchDistricts().then(setDistricts).catch(() => {});
@@ -28,11 +30,15 @@ export default function ResultsPage() {
 
   useEffect(() => {
     setLoading(true);
+    setError(null);
     fetchResults(districtId === "all" ? undefined : Number(districtId))
       .then(setResults)
-      .catch(() => setResults([]))
+      .catch((err) => {
+        setResults([]);
+        setError(formatUserError(err, lang));
+      })
       .finally(() => setLoading(false));
-  }, [districtId]);
+  }, [districtId, lang]);
 
   return (
     <PageShell>
@@ -62,6 +68,12 @@ export default function ResultsPage() {
             ))}
           </select>
         </div>
+
+        {error && (
+          <div role="alert" className="p-4 rounded-xl bg-red-50 border border-red-300 text-red-900 text-sm">
+            {error}
+          </div>
+        )}
 
         {loading ? (
           <div className="yak-card text-sm text-[#4B5563]">{t(lang, "loading")}</div>

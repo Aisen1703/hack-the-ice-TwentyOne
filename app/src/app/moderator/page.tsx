@@ -16,7 +16,6 @@ import {
 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import {
-  ApiError,
   createSurvey,
   deleteSurvey,
   fetchDistricts,
@@ -41,6 +40,7 @@ import {
 } from "@/lib/api";
 import { useApp } from "@/providers/AppProvider";
 import { CATEGORIES, implLabel, pickLang, t } from "@/lib/i18n";
+import { formatUserError } from "@/lib/errors";
 import { formatYakutskDate } from "@/lib/voting-dates";
 
 type ModTab = "queue" | "surveys" | "comments" | "audit";
@@ -167,9 +167,9 @@ export default function ModeratorPage() {
       }
       setSurveyEdits(nextSurveyEdits);
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : "Ошибка загрузки данных модератора");
+      setError(formatUserError(err, lang, "moderator"));
     }
-  }, [isMod]);
+  }, [isMod, lang]);
 
   const loadAudit = useCallback(
     async (sid: number) => {
@@ -178,10 +178,10 @@ export default function ModeratorPage() {
         const data = await fetchSurveyAudit(sid);
         setAudit(data);
       } catch (err) {
-        setError(err instanceof ApiError ? err.detail : "Ошибка загрузки аудита БД");
+        setError(formatUserError(err, lang, "moderator"));
       }
     },
-    [isMod]
+    [isMod, lang]
   );
 
   useEffect(() => {
@@ -198,7 +198,7 @@ export default function ModeratorPage() {
       const res = await moderatorLogin(u, p);
       setAuthSession(res.access_token, res.user);
     } catch (err) {
-      setLoginError(err instanceof ApiError ? err.detail : "Неверный логин или пароль");
+      setLoginError(formatUserError(err, lang, "auth"));
     } finally {
       setLoginBusy(false);
     }
@@ -234,7 +234,7 @@ export default function ModeratorPage() {
       );
       await loadAll();
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : "Ошибка публикации");
+      setError(formatUserError(err, lang, "moderator"));
     }
   }
 
@@ -253,7 +253,7 @@ export default function ModeratorPage() {
       );
       await loadAll();
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : "Ошибка объединения с дублем");
+      setError(formatUserError(err, lang, "moderator"));
     }
   }
 
@@ -270,7 +270,7 @@ export default function ModeratorPage() {
       setNotice(`Инициатива #${ideaId} отклонена с указанием причины.`);
       await loadAll();
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : "Ошибка отклонения");
+      setError(formatUserError(err, lang, "moderator"));
     }
   }
 
@@ -282,7 +282,7 @@ export default function ModeratorPage() {
       setNotice(action === "publish" ? "Комментарий одобрен и опубликован." : "Комментарий скрыт.");
       await loadAll();
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : "Ошибка модерации комментария");
+      setError(formatUserError(err, lang, "moderator"));
     }
   }
 
@@ -298,7 +298,7 @@ export default function ModeratorPage() {
       setNotice(`Официальный ответ ОА г. Якутска опубликован к инициативе #${replyIdeaId}!`);
       await loadAll();
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : "Ошибка публикации ответа");
+      setError(formatUserError(err, lang, "moderator"));
     }
   }
 
@@ -325,7 +325,7 @@ export default function ModeratorPage() {
       setNotice("Новый опрос создан и опубликован!");
       await loadAll();
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : "Ошибка создания опроса");
+      setError(formatUserError(err, lang, "moderator"));
     }
   }
 
@@ -345,11 +345,7 @@ export default function ModeratorPage() {
       setNotice(`Опрос #${surveyId} обновлён.`);
       await loadAll();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
-        setError(`403 Forbidden: ${err.detail}`);
-      } else {
-        setError(err instanceof ApiError ? err.detail : "Ошибка обновления опроса");
-      }
+      setError(formatUserError(err, lang, "moderator"));
     }
   }
 
@@ -361,11 +357,7 @@ export default function ModeratorPage() {
       setNotice(`Опрос #${surveyId} удалён.`);
       await loadAll();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
-        setError(`403 Forbidden: ${err.detail}`);
-      } else {
-        setError(err instanceof ApiError ? err.detail : "Ошибка удаления опроса");
-      }
+      setError(formatUserError(err, lang, "moderator"));
     }
   }
 

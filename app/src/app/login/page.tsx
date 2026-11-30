@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Phone, ShieldCheck, Sparkles, UserCheck } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import {
-  ApiError,
   esiaAuthorize,
   esiaCallback,
   moderatorLogin,
@@ -13,6 +12,7 @@ import {
   smsVerify,
   type EsiaDemoProfileOut,
 } from "@/lib/api";
+import { formatUserError } from "@/lib/errors";
 import { useApp } from "@/providers/AppProvider";
 import { t } from "@/lib/i18n";
 import { PhoneInput } from "@/components/PhoneInput";
@@ -60,12 +60,10 @@ function LoginContent() {
       setEsiaLoading(true);
       esiaAuthorize()
         .then((res) => setEsiaProfiles(res.profiles))
-        .catch((err) =>
-          setError(err instanceof Error ? err.message : "Не удалось загрузить профили ЕСИА")
-        )
+        .catch((err) => setError(formatUserError(err, lang, "auth")))
         .finally(() => setEsiaLoading(false));
     }
-  }, [tab, esiaProfiles.length, esiaLoading]);
+  }, [tab, esiaProfiles.length, esiaLoading, lang]);
 
   async function handleSmsRequest(e: React.FormEvent) {
     e.preventDefault();
@@ -81,7 +79,7 @@ function LoginContent() {
       setMaskedPhone(res.masked_phone);
       setSmsCode(res.demo_code);
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : "Ошибка отправки SMS-кода");
+      setError(formatUserError(err, lang, "auth"));
     } finally {
       setBusy(false);
     }
@@ -100,7 +98,7 @@ function LoginContent() {
       setAuthSession(res.access_token, res.user);
       router.push(nextUrl);
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : "Неверный код подтверждения");
+      setError(formatUserError(err, lang, "auth"));
     } finally {
       setBusy(false);
     }
@@ -117,7 +115,7 @@ function LoginContent() {
       setAuthSession(res.access_token, res.user);
       router.push(nextUrl);
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : "Ошибка входа через ЕСИА");
+      setError(formatUserError(err, lang, "auth"));
     } finally {
       setBusy(false);
     }
@@ -140,7 +138,7 @@ function LoginContent() {
       setAuthSession(res.access_token, res.user);
       router.push(nextUrl);
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : "Ошибка входа через ЕСИА");
+      setError(formatUserError(err, lang, "auth"));
     } finally {
       setBusy(false);
     }
@@ -154,7 +152,7 @@ function LoginContent() {
       setAuthSession(res.access_token, res.user);
       router.push("/moderator");
     } catch (err) {
-      setError(err instanceof ApiError ? err.detail : "Неверный логин или пароль модератора");
+      setError(formatUserError(err, lang, "auth"));
     } finally {
       setBusy(false);
     }

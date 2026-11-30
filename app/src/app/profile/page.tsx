@@ -4,7 +4,8 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Award, CheckCircle2, LogOut, ShieldCheck, Vote } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
-import { ApiError, fetchCabinet, type CabinetOut } from "@/lib/api";
+import { fetchCabinet, type CabinetOut } from "@/lib/api";
+import { formatUserError } from "@/lib/errors";
 import { useApp } from "@/providers/AppProvider";
 import { categoryLabel, implLabel, pickLang, statusLabel, t } from "@/lib/i18n";
 import { formatYakutskDate } from "@/lib/voting-dates";
@@ -29,11 +30,9 @@ export default function ProfilePage() {
     setError(null);
     fetchCabinet()
       .then((res) => setCabinet(res))
-      .catch((err) =>
-        setError(err instanceof ApiError ? err.detail : "Ошибка загрузки личного кабинета")
-      )
+      .catch((err) => setError(formatUserError(err, lang)))
       .finally(() => setLoading(false));
-  }, [authReady, user]);
+  }, [authReady, user, lang]);
 
   return (
     <PageShell>

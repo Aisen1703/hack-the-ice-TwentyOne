@@ -1,50 +1,24 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+# «Голос горожанина» («Якутск Решает») Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Human-Readable User Errors (Портал жителя — без техтерминов и HTTP-кодов) — NON-NEGOTIABLE
+- **Пользовательские ошибки (портал жителя):** все сообщения об ошибках, предупреждения и подсказки для обычных жителей отображаются **только на простом, вежливом, понятном человеку языке** с поддержкой двух языков (`RU` и `Саха тыла`).
+- **Строгий запрет на утечку технических деталей в UI жителя:** запрещено показывать HTTP-коды (`400`, `401`, `403`, `404`, `409`, `413`, `422`, `429`, `500`, `502`, `503`, `504`, `Conflict`, `Forbidden`, `Unauthorized`, `Internal Server Error`) и технические термины (`БД`, `Аудит БД`, `API`, `JWT`, `HTTP`, `fetch`, `Failed to fetch`, `NetworkError`, `esia_oid`, `rate-limit`, `UNIQUE`, `EXIF`, `ONNX`, `ruBERT`, `DeepSeek`, `CORS`, сырые валидационные/JSON-сообщения и англоязычные трейсбеки).
+- **Единая точка форматирования:** все клиентские обработчики ошибок обязаны использовать централизованный хелпер `formatUserError(err, lang, context)` с обязательной санитизацией ответа сервера.
+- **Разделение слоёв (API vs UI):** технические HTTP-статусы (`409`, `403`, `429`, `400`, `401`) и причины аудита (`duplicate_phone`, `duplicate_esia_oid`) остаются строго на уровне HTTP-ответов API, серверных логов и служебной таблицы аудита внутри панели `/moderator`. В интерфейсе модератора ошибки действий (например, защита опроса №1) также показываются понятным языком без префиксов `403 Forbidden:`.
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+### II. One Citizen — One Vote & 152-FZ Privacy
+- Вход для жителей осуществляется только по номеру телефона (SMS) или через имитацию ЕСИА с обезличенным идентификатором; запрос и хранение СНИЛС запрещены (152-ФЗ).
+- Уникальность голоса в опросе гарантируется на уровне ограничений базы данных по нормализованному номеру телефона и обезличенному идентификатору ЕСИА.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+### III. Bilingual & Accessible by Default (ГОСТ / WCAG & RU / Саха тыла)
+- Все ключевые пользовательские сценарии, статусы и сообщения об ошибках поддерживают переключение `RU / Саха тыла` и режим для слабовидящих (`100% / 125% / 150%`, 3 контрастные схемы).
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
-
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
-
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
-
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
-
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
-
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+### IV. Simplicity & Verification (Ponytail)
+- Предпочитать минимальное полное решение без лишних абстракций. Любая нетривиальная логика сопровождается проверкой/тестом, а изменения проверяются typecheck и сборкой перед коммитом.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
+- Конституция имеет приоритет над локальными договорённостями в коде. Любые правки UI-обработки ошибок проверяются на отсутствие HTTP-кодов и технических терминов на стороне жителя.
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
-
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
