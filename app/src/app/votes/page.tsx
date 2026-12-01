@@ -3,7 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, Search, Vote } from "lucide-react";
+import { AlertTriangle, MapPin, Search, Vote } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { IdeaVoteCard } from "@/components/IdeaVoteCard";
 import { IdeaDetailDialog } from "@/components/IdeaDetailDialog";
@@ -19,14 +19,14 @@ import {
   type SurveyOut,
 } from "@/lib/api";
 import { useApp } from "@/providers/AppProvider";
-import { CATEGORIES, pickLang, statusLabel, t } from "@/lib/i18n";
+import { CATEGORIES, pickLang, statusLabel, t, tf } from "@/lib/i18n";
 import { formatUserError } from "@/lib/errors";
 
 const FILTER_STATUSES = ["voting", "published", "planned", "in_progress", "completed"];
 
 function VotesContent() {
   const searchParams = useSearchParams();
-  const { lang, user } = useApp();
+  const { lang, user, myDistrictId } = useApp();
 
   const [districts, setDistricts] = useState<DistrictOut[]>([]);
   const [surveys, setSurveys] = useState<SurveyOut[]>([]);
@@ -135,6 +135,7 @@ function VotesContent() {
     setMineOnly(false);
   }
 
+  const myDistrict = districts.find((d) => d.id === myDistrictId) || null;
   const hasFilters =
     districtId !== "all" || category !== "all" || statusFilter !== "all" || searchQuery.trim().length > 0 || mineOnly;
 
@@ -223,15 +224,33 @@ function VotesContent() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="inline-flex min-h-12 cursor-pointer items-center gap-2 text-base font-medium text-yak-primary">
-            <input
-              type="checkbox"
-              checked={mineOnly}
-              onChange={(e) => setMineOnly(e.target.checked)}
-              className="h-5 w-5 accent-[var(--yak-primary)]"
-            />
-            <span>{t(lang, "mineOnly")}</span>
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="inline-flex min-h-12 cursor-pointer items-center gap-2 text-base font-medium text-yak-primary">
+              <input
+                type="checkbox"
+                checked={mineOnly}
+                onChange={(e) => setMineOnly(e.target.checked)}
+                className="h-5 w-5 accent-[var(--yak-primary)]"
+              />
+              <span>{t(lang, "mineOnly")}</span>
+            </label>
+
+            {myDistrict && (
+              <button
+                type="button"
+                aria-pressed={districtId === String(myDistrict.id)}
+                onClick={() =>
+                  setDistrictId((prev) => (prev === String(myDistrict.id) ? "all" : String(myDistrict.id)))
+                }
+                className={`yak-button text-sm ${
+                  districtId === String(myDistrict.id) ? "yak-button--primary" : "yak-button--secondary"
+                }`}
+              >
+                <MapPin size={16} aria-hidden />
+                <span>{tf(lang, "myDistrictFilterBtn", { name: pickLang(lang, myDistrict.label, myDistrict.label_sah) })}</span>
+              </button>
+            )}
+          </div>
 
           {hasFilters && (
             <button

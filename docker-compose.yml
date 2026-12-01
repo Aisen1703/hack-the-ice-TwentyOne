@@ -49,7 +49,7 @@ services:
       DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-${LLM_MODEL:-deepseek-chat}}
       DEEPSEEK_TIMEOUT: ${DEEPSEEK_TIMEOUT:-${LLM_TIMEOUT_SECONDS:-5.0}}
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://localhost:3000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://localhost:3000,https://87-239-110-171.sslip.io}
     volumes:
       - uploads_data:/app/uploads
       - onnx_models:/app/onnx_models

@@ -2,11 +2,11 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Award, CheckCircle2, LogOut, Phone, Vote } from "lucide-react";
+import { Award, CheckCircle2, LogOut, MapPin, Phone, Vote } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { StateNotice } from "@/components/StateNotice";
 import { StatusBadge } from "@/components/StatusBadge";
-import { fetchCabinet, type CabinetOut } from "@/lib/api";
+import { fetchCabinet, fetchDistricts, type CabinetOut, type DistrictOut } from "@/lib/api";
 import { formatUserError } from "@/lib/errors";
 import { useApp } from "@/providers/AppProvider";
 import { categoryLabel, pickLang, t, tf, type DictKey } from "@/lib/i18n";
@@ -23,11 +23,17 @@ const EVENT_LABELS: Record<string, DictKey> = {
 type Tab = "ideas" | "votes" | "points";
 
 export default function ProfilePage() {
-  const { lang, user, authReady, logout } = useApp();
+  const { lang, user, authReady, myDistrictId, setMyDistrictId, logout } = useApp();
   const [cabinet, setCabinet] = useState<CabinetOut | null>(null);
+  const [districts, setDistricts] = useState<DistrictOut[]>([]);
+  const [districtSaved, setDistrictSaved] = useState(false);
   const [tab, setTab] = useState<Tab>("ideas");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
+
+  useEffect(() => {
+    fetchDistricts().then(setDistricts).catch(() => {});
+  }, []);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -102,6 +108,45 @@ export default function ProfilePage() {
                   <LogOut size={18} aria-hidden />
                   <span>{t(lang, "navLogout")}</span>
                 </button>
+              </div>
+            </section>
+
+            {/* Primary Yakutsk district preference */}
+            <section className="yak-card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0 space-y-1">
+                <label
+                  htmlFor="profile-my-district"
+                  className="inline-flex items-center gap-2 text-base font-bold text-yak-text"
+                >
+                  <MapPin size={18} aria-hidden className="shrink-0 text-yak-primary" />
+                  <span>{t(lang, "myDistrictLabel")}</span>
+                </label>
+                <p className="text-sm text-yak-text-2 break-words">{t(lang, "myDistrictHint")}</p>
+              </div>
+              <div className="flex w-full flex-col gap-2 sm:w-80 sm:shrink-0">
+                <select
+                  id="profile-my-district"
+                  className="yak-field text-base"
+                  value={myDistrictId === null ? "all" : String(myDistrictId)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setMyDistrictId(val === "all" ? null : Number(val));
+                    setDistrictSaved(true);
+                  }}
+                >
+                  <option value="all">{t(lang, "myDistrictAllOption")}</option>
+                  {districts.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {pickLang(lang, d.label, d.label_sah)}
+                    </option>
+                  ))}
+                </select>
+                {districtSaved && (
+                  <p role="status" aria-live="polite" className="inline-flex items-center gap-1.5 text-sm font-semibold text-yak-success">
+                    <CheckCircle2 size={15} aria-hidden />
+                    <span>{t(lang, "myDistrictSaved")}</span>
+                  </p>
+                )}
               </div>
             </section>
 

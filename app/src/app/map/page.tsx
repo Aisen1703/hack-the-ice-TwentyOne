@@ -27,7 +27,7 @@ const YANDEX_PRESET: Record<string, string> = {
 };
 
 export default function MapPage() {
-  const { lang } = useApp();
+  const { lang, myDistrictId } = useApp();
   const a11y = useAccessibility();
   const [districts, setDistricts] = useState<DistrictOut[]>([]);
   const [pins, setPins] = useState<IdeaMapPinOut[]>([]);
@@ -154,6 +154,7 @@ export default function MapPage() {
     }
   }, [showMapContainer, ymapsApi, centerZoom]);
 
+  const myDistrict = districts.find((d) => d.id === myDistrictId) || null;
   const hasFilters = districtId !== "all" || category !== "all" || statusFilter !== "all";
 
   return (
@@ -175,48 +176,85 @@ export default function MapPage() {
         </div>
 
         {/* Filters */}
-        <section aria-label={t(lang, "filtersLabel")} className="yak-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-3 sm:p-5">
-          <select
-            aria-label={t(lang, "proposeDistrict")}
-            className="yak-field text-base"
-            value={districtId}
-            onChange={(e) => setDistrictId(e.target.value)}
-          >
-            <option value="all">{t(lang, "allDistricts")}</option>
-            {districts.map((d) => (
-              <option key={d.id} value={d.id}>
-                {pickLang(lang, d.label, d.label_sah)}
-              </option>
-            ))}
-          </select>
+        <section aria-label={t(lang, "filtersLabel")} className="yak-card space-y-3 p-4 sm:p-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <select
+              aria-label={t(lang, "proposeDistrict")}
+              className="yak-field text-base"
+              value={districtId}
+              onChange={(e) => setDistrictId(e.target.value)}
+            >
+              <option value="all">{t(lang, "allDistricts")}</option>
+              {districts.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {pickLang(lang, d.label, d.label_sah)}
+                </option>
+              ))}
+            </select>
 
-          <select
-            aria-label={t(lang, "proposeCategory")}
-            className="yak-field text-base"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-          >
-            <option value="all">{t(lang, "allCategories")}</option>
-            {CATEGORIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {lang === "sah" ? c.sah : c.ru}
-              </option>
-            ))}
-          </select>
+            <select
+              aria-label={t(lang, "proposeCategory")}
+              className="yak-field text-base"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+            >
+              <option value="all">{t(lang, "allCategories")}</option>
+              {CATEGORIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {lang === "sah" ? c.sah : c.ru}
+                </option>
+              ))}
+            </select>
 
-          <select
-            aria-label={t(lang, "filterStatus")}
-            className="yak-field text-base"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="all">{t(lang, "allStatuses")}</option>
-            {FILTER_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {statusLabel(lang, s)}
-              </option>
-            ))}
-          </select>
+            <select
+              aria-label={t(lang, "filterStatus")}
+              className="yak-field text-base"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="all">{t(lang, "allStatuses")}</option>
+              {FILTER_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {statusLabel(lang, s)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {(myDistrict || hasFilters) && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {myDistrict ? (
+                <button
+                  type="button"
+                  aria-pressed={districtId === String(myDistrict.id)}
+                  onClick={() =>
+                    setDistrictId((prev) => (prev === String(myDistrict.id) ? "all" : String(myDistrict.id)))
+                  }
+                  className={`yak-button text-sm ${
+                    districtId === String(myDistrict.id) ? "yak-button--primary" : "yak-button--secondary"
+                  }`}
+                >
+                  <MapPin size={16} aria-hidden />
+                  <span>{tf(lang, "myDistrictFilterBtn", { name: pickLang(lang, myDistrict.label, myDistrict.label_sah) })}</span>
+                </button>
+              ) : (
+                <span />
+              )}
+              {hasFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDistrictId("all");
+                    setCategory("all");
+                    setStatusFilter("all");
+                  }}
+                  className="inline-flex min-h-12 items-center text-base font-semibold text-yak-primary underline"
+                >
+                  {t(lang, "resetFilters")}
+                </button>
+              )}
+            </div>
+          )}
         </section>
 
         {loadError ? (

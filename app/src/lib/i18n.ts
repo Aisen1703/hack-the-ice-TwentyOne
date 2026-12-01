@@ -351,6 +351,11 @@ export const DICT = {
     profileReason: "Причина отклонения",
     profileSurvey: "Опрос №{n}",
     profilePointsEvent: "Начисление баллов",
+    myDistrictLabel: "Мой округ Якутска",
+    myDistrictHint: "Подставляется по умолчанию при подаче идеи и в быстрый фильтр на карте и в голосованиях.",
+    myDistrictAllOption: "Все 15 округов",
+    myDistrictSaved: "Округ сохранён",
+    myDistrictFilterBtn: "Мой округ: {name}",
     modLoginText:
       "Войдите под учётной записью модератора ОА г. Якутска, чтобы работать с идеями, опросами и журналом голосований.",
     modRefresh: "Обновить",
@@ -660,6 +665,11 @@ export const DICT = {
     profileReason: "Аккаастааһын төрүөтэ",
     profileSurvey: "№{n} опрос",
     profilePointsEvent: "Баал эбиллиитэ",
+    myDistrictLabel: "Мин уокуругум (Дьокуускай)",
+    myDistrictHint: "Идея киллэрэргэ, каартаҕа уонна куоластааһыҥҥа тута туттуллар.",
+    myDistrictAllOption: "Бары 15 уокурук",
+    myDistrictSaved: "Уокурук харалынна",
+    myDistrictFilterBtn: "Мин уокуругум: {name}",
     modLoginText:
       "Идеялары, опростары уонна куоластааһын сурунаалын кытта үлэлииргэ Дьокуускай Дьаһалтатын модераторын аатынан киириҥ.",
     modRefresh: "Саҥарт",

@@ -24,6 +24,7 @@ ALLOWED_IMAGE_TYPES = {
     "image/png": ("PNG", ".png"),
     "image/webp": ("WEBP", ".webp"),
 }
+ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_PHOTO_SIZE = 5 * 1024 * 1024  # 5 MB
 MAX_PHOTOS_PER_IDEA = 3
 
@@ -132,6 +133,19 @@ async def save_sanitized_photo(
     upload_dir: Path | None = None,
 ) -> tuple[str, str, str, int, bytes]:
     """Validate JPEG/PNG/WebP <=5MB, strip EXIF/metadata via Pillow, save to disk."""
+    orig_name = file.filename or ""
+    if orig_name:
+        if ".." in orig_name or "/" in orig_name or "\\" in orig_name or "\x00" in orig_name:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Недопустимое имя файла изображения.",
+            )
+        if Path(orig_name).suffix.lower() not in ALLOWED_IMAGE_EXTENSIONS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Допустимы только изображения JPEG, PNG или WebP.",
+            )
+
     content_type = (file.content_type or "").lower()
     if content_type not in ALLOWED_IMAGE_TYPES:
         raise HTTPException(
@@ -139,7 +153,7 @@ async def save_sanitized_photo(
             detail="Допустимы только изображения JPEG, PNG или WebP.",
         )
 
-    raw_bytes = await file.read()
+    raw_bytes = await file.read(MAX_PHOTO_SIZE + 1)
     if not raw_bytes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Файл изображения пуст.")
     if len(raw_bytes) > MAX_PHOTO_SIZE:
@@ -151,6 +165,8 @@ async def save_sanitized_photo(
     pil_format, ext = ALLOWED_IMAGE_TYPES[content_type]
     try:
         with Image.open(io.BytesIO(raw_bytes)) as img:
+            if img.format not in {"JPEG", "PNG", "WEBP"}:
+                raise ValueError("Unsupported image format")
             img = ImageOps.exif_transpose(img)
             # Rebuild pixel buffer from scratch so no EXIF, GPS, or ancillary metadata survives
             target_mode = "RGB" if pil_format == "JPEG" else ("RGBA" if img.mode in ("RGBA", "LA", "P") else "RGB")

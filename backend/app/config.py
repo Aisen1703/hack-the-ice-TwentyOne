@@ -6,6 +6,19 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BASE_DIR.parent
+DEFAULT_CORS_ORIGINS = (
+    "http://localhost:3000,http://127.0.0.1:3000,http://localhost,https://87-239-110-171.sslip.io"
+)
+
+
+def resolve_cors_settings(raw: str) -> tuple[list[str], bool]:
+    origins = [o.strip() for o in (raw or "").split(",") if o.strip()]
+    if not origins:
+        origins = [o.strip() for o in DEFAULT_CORS_ORIGINS.split(",")]
+    # Never pair wildcard "*" with allow_credentials=True (browsers reject & insecure reflection)
+    if "*" in origins:
+        return ["*"], False
+    return origins, True
 
 
 class Settings(BaseSettings):
@@ -65,7 +78,15 @@ class Settings(BaseSettings):
     seed_demo_data: bool = True
     upload_dir: str = str(BASE_DIR / "uploads")
     seed_data_dir: str = str(BASE_DIR / "seed_data")
-    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    cors_origins: str = Field(
+        default=DEFAULT_CORS_ORIGINS,
+        validation_alias=AliasChoices("CORS_ORIGINS", "ALLOWED_ORIGINS"),
+    )
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _empty_cors_default(cls, v: Any) -> str:
+        return v.strip() if isinstance(v, str) and v.strip() else DEFAULT_CORS_ORIGINS
 
 
 settings = Settings()
