@@ -5,9 +5,12 @@
 Единая цифровая платформа обратной связи между жителями Якутска и Окружной администрацией: подача инициатив с геометкой за 30 секунд, 3-слойная ИИ-модерация без автоцензуры (финальное решение за человеком), честные опросы «1 житель = 1 голос» и прозрачный контроль реализации («Было / Стало»).
 
 > **Навигация для жюри и разработчиков:**
+> - **Живой HTTPS-стенд:** [https://87-239-110-171.sslip.io](https://87-239-110-171.sslip.io) · страница обзора и проверки [`/understand/`](https://87-239-110-171.sslip.io/understand/)
 > - [Путеводитель по архитектуре и коду](docs/ARCHITECTURE_TOUR.md) (9 слоёв, карта ключевых файлов и hotspots)
 > - [Трассировка одного голоса](docs/VOTE_TRACE.md) (от клика в UI до `UNIQUE` в PostgreSQL, `point_events` и `vote_audit_attempts`)
 > - [Сводная матрица тестов](docs/TEST_MATRIX.md) (`29` автотестов: `21` Pytest + `8` Frontend `tsx` + `6` живых E2E на HTTPS-стенде)
+> - [Единая мастер-доска проекта в Excalidraw](docs/diagrams/backend-roadmap.excalidraw) (архитектура VPS, 11 таблиц БД, трассировка голоса, 3-слойный ИИ, ИБ/DDoS, 33 API и 29 тестов)
+> - [ER-схема 11 таблиц БД в Excalidraw](docs/diagrams/db-schema.excalidraw) *(файлы `.excalidraw` открываются в `excalidraw.com` или расширении Excalidraw)*
 
 ---
 
@@ -32,6 +35,8 @@ flowchart LR
 ### Схема базы данных (11 таблиц, 152-ФЗ и антинакрутка)
 
 Модели описаны в [`backend/app/models.py`](backend/app/models.py), миграция — в [`backend/alembic/versions/0001_initial.py`](backend/alembic/versions/0001_initial.py). В `users` и `votes` хранится только обезличенный `esia_oid` (`urn:esia:sbj_id:...`) **без СНИЛС**.
+
+Для интерактивного просмотра в `excalidraw.com` или расширении Excalidraw доступны [ER-схема 11 таблиц БД](docs/diagrams/db-schema.excalidraw) и [единая мастер-доска проекта](docs/diagrams/backend-roadmap.excalidraw).
 
 ```mermaid
 erDiagram
@@ -255,6 +260,8 @@ docker compose exec backend python scripts/download_models.py
 
 ## 3. Демо-доступы и 5-минутный сценарий проверки для жюри
 
+Живой HTTPS-стенд: [https://87-239-110-171.sslip.io](https://87-239-110-171.sslip.io) · обзор архитектуры и сценариев: [https://87-239-110-171.sslip.io/understand/](https://87-239-110-171.sslip.io/understand/).
+
 ### Демо-аккаунты
 
 | Роль | Способ входа (`/login`) | Данные |
@@ -291,7 +298,7 @@ docker compose exec backend python scripts/download_models.py
 │   ├── scripts/             # download_models.py — загрузка ONNX-весов ruBERT и NSFW
 │   ├── tests/               # 21 тест pytest (антинакрутка, RBAC/CORS/Nginx ИБ, Haversine, EXIF, рейтинг, ONNX, LLM)
 │   └── Dockerfile           # Python 3.12 Slim + Alembic + Uvicorn
-├── docs/                    # ARCHITECTURE_TOUR.md, VOTE_TRACE.md, TEST_MATRIX.md
+├── docs/                    # ARCHITECTURE_TOUR.md, VOTE_TRACE.md, TEST_MATRIX.md, diagrams/*.excalidraw
 ├── nginx/                   # nginx.conf + https.conf.example (Certbot / Let's Encrypt)
 ├── specs/                   # Спецификация, архитектура, модель данных и API-контракт
 ├── docker-compose.yml       # 5 сервисов: postgres, redis, backend, frontend, nginx
