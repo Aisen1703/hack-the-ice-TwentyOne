@@ -4,7 +4,10 @@
 
 Единая цифровая платформа обратной связи между жителями Якутска и Окружной администрацией: подача инициатив с геометкой за 30 секунд, 3-слойная ИИ-модерация без автоцензуры (финальное решение за человеком), честные опросы «1 житель = 1 голос» и прозрачный контроль реализации («Было / Стало»).
 
-> **Навигация для жюри и разработчиков:** [Путеводитель по коду и 10-шаговая экскурсия по архитектуре](docs/ARCHITECTURE_TOUR.md) (9 слоёв, карта ключевых файлов и hotspots).
+> **Навигация для жюри и разработчиков:**
+> - [Путеводитель по архитектуре и коду](docs/ARCHITECTURE_TOUR.md) (9 слоёв, карта ключевых файлов и hotspots)
+> - [Трассировка одного голоса](docs/VOTE_TRACE.md) (от клика в UI до `UNIQUE` в PostgreSQL, `point_events` и `vote_audit_attempts`)
+> - [Сводная матрица тестов](docs/TEST_MATRIX.md) (`17` Pytest + `8` Frontend `tsx` + `6` живых E2E на HTTPS-стенде)
 
 ---
 
@@ -22,9 +25,130 @@ flowchart LR
     API --> RL["Redis 7 (rate-limit + fallback)"]
     API --> L1["Слой 1 (правила + pg_trgm + 300 м)"]
     L1 --> L2["Слой 2 (ruBERT + NSFW ONNX + EXIF)"]
-    L2 --> L3["Слой 3 (DeepSeek LLMAdapter, fallback 5с)"]
+    L2 --> L3["Слой 3 (LLMAdapter, fallback 5с)"]
     API --> DB["PostgreSQL 16 + pg_trgm (11 таблиц)"]
 ```
+
+### Схема базы данных (11 таблиц, 152-ФЗ и антинакрутка)
+
+Модели описаны в [`backend/app/models.py`](backend/app/models.py), миграция — в [`backend/alembic/versions/0001_initial.py`](backend/alembic/versions/0001_initial.py). В `users` и `votes` хранится только обезличенный `esia_oid` (`urn:esia:sbj_id:...`) **без СНИЛС**.
+
+```mermaid
+erDiagram
+    districts ||--o{ ideas : "district_id"
+    districts ||--o{ surveys : "district_id"
+    users ||--o{ ideas : "author_user_id"
+    users ||--o{ comments : "author_user_id"
+    users ||--o{ votes : "user_id"
+    users ||--o{ point_events : "user_id"
+    ideas |o--o{ ideas : "duplicate_of_id"
+    ideas ||--o{ idea_photos : "idea_id"
+    ideas ||--o{ idea_supports : "idea_id"
+    ideas ||--o{ comments : "idea_id"
+    ideas |o--o{ surveys : "idea_id"
+    surveys ||--o{ survey_options : "survey_id"
+    surveys ||--o{ votes : "survey_id"
+    survey_options ||--o{ votes : "option_id"
+    surveys ||--o{ vote_audit_attempts : "survey_id"
+
+    districts {
+        int id PK
+        string slug UK
+        string label
+        string label_sah
+    }
+    users {
+        int id PK
+        string phone_normalized UK
+        string masked_phone
+        string esia_oid UK "uq_users_esia_oid NOT NULL"
+        bool is_esia_verified
+        string auth_method
+        int points
+        bool is_moderator
+    }
+    ideas {
+        int id PK
+        int author_user_id FK
+        int district_id FK
+        int duplicate_of_id FK
+        string category
+        string title
+        string status
+        float latitude
+        float longitude
+        int support_count
+    }
+    idea_photos {
+        int id PK
+        int idea_id FK
+        string url
+        float nsfw_score
+        bool nsfw_flagged
+    }
+    idea_supports {
+        int id PK
+        int idea_id FK "uq_idea_supports_idea_phone"
+        string phone_normalized UK
+    }
+    comments {
+        int id PK
+        int idea_id FK
+        int author_user_id FK
+        string status
+        float toxicity_score
+    }
+    surveys {
+        int id PK
+        int idea_id FK
+        int district_id FK
+        string question
+        bool is_protected
+        string status
+        string implementation_status
+    }
+    survey_options {
+        int id PK
+        int survey_id FK
+        string text
+    }
+    votes {
+        int id PK
+        int survey_id FK "uq_votes_survey_phone"
+        int option_id FK
+        int user_id FK
+        string phone_normalized UK
+        string esia_oid UK "uq_votes_survey_esia_oid NOT NULL"
+    }
+    vote_audit_attempts {
+        int id PK
+        int survey_id FK
+        string masked_phone
+        string masked_esia_oid
+        string reason
+    }
+    point_events {
+        int id PK
+        int user_id FK "uq_point_events_user_type_entity"
+        string event_type UK
+        int points
+        int entity_id
+    }
+```
+
+### Локальный ИИ и требования мэрии
+
+Платформа спроектирована для работы в закрытом контуре Окружной администрации без передачи персональных данных во внешние облака:
+
+- **Слой 1 — детерминированные правила и гео-дубли (100% локально):** проверка длины, стоп-слов и спама, текстовое сходство (`pg_trgm` в PostgreSQL / триграммы в SQLite) и гео-дубли в радиусе **300 м** по формуле `Haversine` (без PostGIS) в [`backend/app/moderation.py`](backend/app/moderation.py).
+- **Слой 2 — локальные ONNX-модели на сервере (100% без внешних API):**
+  - оценка токсичности текста на `ruBERT-tiny2-toxic` ONNX (`~3.77 мс` warm на CPU);
+  - детекция недопустимого контента на фото на `NSFW` ONNX (`Falconsai/nsfw_image_detection`, `0.009` на штатном фото) + обязательная очистка EXIF/GPS в Pillow ([`save_sanitized_photo`](backend/app/security.py));
+  - веса скачиваются на VPS один раз через [`backend/scripts/download_models.py`](backend/scripts/download_models.py), при их отсутствии работает локальный fallback.
+- **Слой 3 — черновик опроса через `LLMAdapter` (переключение по `.env`):**
+  - вынесен за [`LLMAdapter`](backend/app/llm_adapter.py) с OpenAI-совместимым контрактом `/chat/completions`, таймаутом `5.0 с` и мгновенным локальным fallback (`local-fallback`);
+  - в демо-стенде подключён внешний API-шлюз как временная заглушка для генерации RU/Саха черновиков;
+  - в контуре мэрии переключается **одной правкой `.env`** на локальный **Ollama** или **vLLM** (`DEEPSEEK_BASE_URL=http://ollama:11434/v1`, `DEEPSEEK_MODEL=...`) либо отключается пустым `DEEPSEEK_API_KEY` без изменения кода.
 
 ---
 
@@ -165,20 +289,23 @@ docker compose exec backend python scripts/download_models.py
 ├── backend/                 # FastAPI + SQLAlchemy 2.0 async + Alembic + 3-слойный ИИ
 │   ├── alembic/             # Явные миграции (11 таблиц, pg_trgm, UNIQUE антинакрутка)
 │   ├── scripts/             # download_models.py — загрузка ONNX-весов ruBERT и NSFW
-│   ├── tests/               # pytest + pytest-asyncio (антинакрутка, Haversine, EXIF, рейтинг)
+│   ├── tests/               # 17 тестов pytest (антинакрутка, Haversine, EXIF, рейтинг, ONNX, LLM)
 │   └── Dockerfile           # Python 3.12 Slim + Alembic + Uvicorn
+├── docs/                    # ARCHITECTURE_TOUR.md, VOTE_TRACE.md, TEST_MATRIX.md
 ├── nginx/                   # nginx.conf + https.conf.example (Certbot / Let's Encrypt)
 ├── specs/                   # Спецификация, архитектура, модель данных и API-контракт
 ├── docker-compose.yml       # 5 сервисов: postgres, redis, backend, frontend, nginx
 └── .env.example             # Шаблон переменных окружения с комментариями
 ```
 
-Запуск автотестов и проверки сборки:
+Запуск автотестов и проверки сборки (подробная таблица — в [docs/TEST_MATRIX.md](docs/TEST_MATRIX.md)):
 
 ```powershell
-# Бэкенд (11 критических тестов)
+# Бэкенд (17 тестов Pytest)
 cd backend; .\.venv\Scripts\pytest.exe -v
 
-# Фронтенд (TypeScript + production build)
-cd ..\app; npx tsc --noEmit; npm run build
+# Фронтенд (8 тестов tsx + TypeScript + production build)
+cd ..\app
+npx tsx src/lib/phone.test.ts; npx tsx src/lib/errors.test.ts; npx tsx src/lib/storefront.test.ts; npx tsx src/lib/ymaps.test.ts
+npx tsc --noEmit; npm run build
 ```
