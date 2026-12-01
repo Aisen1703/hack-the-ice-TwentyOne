@@ -1,5 +1,7 @@
 from pathlib import Path
-from pydantic import AliasChoices, Field
+from typing import Any
+
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -28,13 +30,37 @@ class Settings(BaseSettings):
     enable_local_nsfw: bool = True
     nsfw_onnx_path: str = str(BASE_DIR / "onnx_models" / "nsfw" / "model.onnx")
 
-    llm_base_url: str = "https://api.deepseek.com/v1"
+    llm_base_url: str = Field(
+        default="https://api.deepseek.com/v1",
+        validation_alias=AliasChoices("DEEPSEEK_BASE_URL", "LLM_BASE_URL"),
+    )
     llm_api_key: str = Field(
         default="",
         validation_alias=AliasChoices("DEEPSEEK_API_KEY", "LLM_API_KEY"),
     )
-    llm_model: str = "deepseek-chat"
-    llm_timeout_seconds: float = 5.0
+    llm_model: str = Field(
+        default="deepseek-chat",
+        validation_alias=AliasChoices("DEEPSEEK_MODEL", "LLM_MODEL"),
+    )
+    llm_timeout_seconds: float = Field(
+        default=5.0,
+        validation_alias=AliasChoices("DEEPSEEK_TIMEOUT", "LLM_TIMEOUT_SECONDS"),
+    )
+
+    @field_validator("llm_base_url", mode="before")
+    @classmethod
+    def _empty_base_url_default(cls, v: Any) -> str:
+        return v.strip() if isinstance(v, str) and v.strip() else "https://api.deepseek.com/v1"
+
+    @field_validator("llm_model", mode="before")
+    @classmethod
+    def _empty_model_default(cls, v: Any) -> str:
+        return v.strip() if isinstance(v, str) and v.strip() else "deepseek-chat"
+
+    @field_validator("llm_timeout_seconds", mode="before")
+    @classmethod
+    def _empty_timeout_default(cls, v: Any) -> Any:
+        return 5.0 if v is None or (isinstance(v, str) and not v.strip()) else v
 
     seed_demo_data: bool = True
     upload_dir: str = str(BASE_DIR / "uploads")
