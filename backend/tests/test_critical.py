@@ -621,3 +621,33 @@ def test_nsfw_onnx_symbolic_and_nhwc_shape_transpose():
     score_nhwc = adapter_nhwc._infer_onnx(image_bytes)
     assert score_nhwc is not None
     assert sess_nhwc.seen_shapes == [(1, 224, 224, 3)]
+
+
+def test_nginx_and_dockerfile_proxy_headers_prevent_redirect_loop():
+    repo_root = Path(__file__).resolve().parents[2]
+    for name in ("nginx.conf", "https.conf.example"):
+        text = (repo_root / "nginx" / name).read_text(encoding="utf-8")
+        assert "location /api/surveys/" not in text, f"{name} must not have trailing-slash /api/surveys/ trap"
+        assert "location ~ ^/api/surveys/[^/]+/vote$" in text
+        assert "limit_req zone=votes_limit" in text
+        assert "proxy_set_header X-Forwarded-Proto $scheme;" in text
+        assert "proxy_set_header Host $host;" in text
+
+    dockerfile = (repo_root / "backend" / "Dockerfile").read_text(encoding="utf-8")
+    assert "--proxy-headers" in dockerfile
+    assert "--forwarded-allow-ips" in dockerfile
+
+
+@pytest.mark.asyncio
+async def test_surveys_no_redirect_and_trailing_slash_preserves_https_scheme(client):
+    r = await client.get("/api/surveys", follow_redirects=False)
+    assert r.status_code == 200
+    assert len(r.json()) >= 1
+
+    r_slash = await client.get(
+        "/api/surveys/",
+        headers={"X-Forwarded-Proto": "https", "Host": "87-239-110-171.sslip.io"},
+        follow_redirects=False,
+    )
+    assert r_slash.status_code == 307
+    assert r_slash.headers["location"] == "https://87-239-110-171.sslip.io/api/surveys"

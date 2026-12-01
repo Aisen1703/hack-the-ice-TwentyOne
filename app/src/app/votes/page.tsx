@@ -207,7 +207,7 @@ function VotesContent() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t(lang, "searchPlaceholder")}
               aria-label={t(lang, "searchPlaceholder")}
-              className="yak-field pl-10 text-sm"
+              className="yak-field pl-11 text-sm"
             />
           </div>
 
