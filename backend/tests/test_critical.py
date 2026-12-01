@@ -722,3 +722,115 @@ async def test_seed_syncs_postgresql_sequences():
     for table in ("districts", "users", "ideas", "surveys"):
         assert f"pg_get_serial_sequence('{table}', 'id')" in joined
 
+
+@pytest.mark.asyncio
+async def test_llm_adapter_reads_deepseek_env_and_parses_markdown_json(monkeypatch):
+    import httpx
+    from app.config import Settings
+    from app.llm_adapter import LLMAdapter
+
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "test-key-not-real")
+    monkeypatch.setenv("DEEPSEEK_BASE_URL", "https://polza.ai/api/v1/")
+    monkeypatch.setenv("DEEPSEEK_MODEL", "deepseek/deepseek-v4.1-flash-1017")
+    monkeypatch.setenv("DEEPSEEK_TIMEOUT", "12.5")
+
+    env_settings = Settings(_env_file=None)
+    assert env_settings.llm_api_key == "test-key-not-real"
+    assert env_settings.llm_base_url == "https://polza.ai/api/v1/"
+    assert env_settings.llm_model == "deepseek/deepseek-v4.1-flash-1017"
+    assert env_settings.llm_timeout_seconds == 12.5
+
+    captured: dict = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "content": (
+                                "```json\n"
+                                '{"suggested_category":"roads",'
+                                '"summary":"Просят заасфальтировать яму на улице Кальвица. Заявка оформлена корректно.",'
+                                '"verdict":"approve",'
+                                '"reason":"Конкретное обращение по дорожному ремонту.",'
+                                '"survey_draft":{"question":"Нужен ли ремонт участка на Кальвица?",'
+                                '"question_sah":"Кальвица уулуссатын өрөмүөнүгэр сөбүлэһэҕит дуо?",'
+                                '"options":["Поддерживаю","Не поддерживаю","Воздержался"],'
+                                '"options_sah":["Өйүүбүн","Өйөөбөппүн","Туттуннум"]}}\n'
+                                "```"
+                            )
+                        }
+                    }
+                ]
+            }
+
+    class FakeAsyncClient:
+        def __init__(self, timeout):
+            captured["timeout"] = timeout
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, headers=None, json=None):
+            captured["url"] = url
+            captured["headers"] = headers
+            captured["json"] = json
+            return FakeResponse()
+
+    monkeypatch.setattr(settings, "llm_api_key", env_settings.llm_api_key)
+    monkeypatch.setattr(settings, "llm_base_url", env_settings.llm_base_url)
+    monkeypatch.setattr(settings, "llm_model", env_settings.llm_model)
+    monkeypatch.setattr(settings, "llm_timeout_seconds", env_settings.llm_timeout_seconds)
+    monkeypatch.setattr(httpx, "AsyncClient", FakeAsyncClient)
+
+    adapter = LLMAdapter()
+    res = await adapter.analyze(
+        title="Яма на Кальвица",
+        description="Большая яма на проезжей части возле дома 12.",
+        selected_category="improvement",
+        l1={"passed": True, "flags": []},
+        l2={"toxicity_score": 0.01, "is_nsfw_flagged": False},
+        duplicates=[],
+    )
+    assert captured["url"] == "https://polza.ai/api/v1/chat/completions"
+    assert captured["timeout"] == 12.5
+    assert captured["json"]["model"] == "deepseek/deepseek-v4.1-flash-1017"
+    assert res["engine"] == "deepseek/deepseek-v4.1-flash-1017"
+    assert res["ai_draft_unavailable"] is False
+    assert res["suggested_category"] == "roads"
+    assert res["verdict"] == "approve"
+    assert res["survey_draft"]["question_sah"].startswith("Кальвица")
+
+    # Also verify /chat/completions suffix is not duplicated and invalid JSON falls back safely
+    monkeypatch.setattr(settings, "llm_base_url", "https://polza.ai/api/v1/chat/completions")
+
+    class BadJsonResponse(FakeResponse):
+        def json(self):
+            return {"choices": [{"message": {"content": "not valid json"}}]}
+
+    class BadAsyncClient(FakeAsyncClient):
+        async def post(self, url, headers=None, json=None):
+            captured["url2"] = url
+            return BadJsonResponse()
+
+    monkeypatch.setattr(httpx, "AsyncClient", BadAsyncClient)
+    fb = await adapter.analyze(
+        title="Яма на Кальвица",
+        description="Большая яма на проезжей части возле дома 12.",
+        selected_category="roads",
+        l1={"passed": True, "flags": []},
+        l2={"toxicity_score": 0.01, "is_nsfw_flagged": False},
+        duplicates=[],
+    )
+    assert captured["url2"] == "https://polza.ai/api/v1/chat/completions"
+    assert fb["engine"] == "local-fallback"
+    assert fb["ai_draft_unavailable"] is True
+
+

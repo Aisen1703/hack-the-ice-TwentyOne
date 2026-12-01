@@ -1,4 +1,6 @@
 import json
+import re
+import time
 from typing import Any
 
 import httpx
@@ -80,6 +82,32 @@ def _make_local_summary(title: str, description: str) -> str:
     if len(first_sentence) > 160:
         first_sentence = first_sentence[:157].rstrip() + "..."
     return f"Предлагается инициатива «{clean_title}». {first_sentence}."
+
+
+def _build_chat_completions_url(base_url: str) -> str:
+    clean = (base_url or "https://api.deepseek.com/v1").strip().rstrip("/")
+    if not clean:
+        clean = "https://api.deepseek.com/v1"
+    if clean.endswith("/chat/completions"):
+        return clean
+    return f"{clean}/chat/completions"
+
+
+def _parse_llm_json(raw: str) -> dict[str, Any]:
+    text = (raw or "").strip()
+    fence = re.match(r"^```(?:json)?\s*(.*?)\s*```$", text, flags=re.IGNORECASE | re.DOTALL)
+    if fence:
+        text = fence.group(1).strip()
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        start, end = text.find("{"), text.rfind("}")
+        if start == -1 or end <= start:
+            raise
+        parsed = json.loads(text[start : end + 1])
+    if not isinstance(parsed, dict):
+        raise ValueError("LLM response JSON must be an object")
+    return parsed
 
 
 class LLMAdapter:
@@ -167,7 +195,8 @@ class LLMAdapter:
             "is_nsfw_flagged": l2.get("is_nsfw_flagged", False),
             "duplicates": duplicates,
         }
-        url = settings.llm_base_url.rstrip("/") + "/chat/completions"
+        url = _build_chat_completions_url(settings.llm_base_url)
+        t0 = time.perf_counter()
         try:
             async with httpx.AsyncClient(timeout=settings.llm_timeout_seconds) as client:
                 resp = await client.post(
@@ -185,7 +214,7 @@ class LLMAdapter:
                 )
                 resp.raise_for_status()
                 content = resp.json()["choices"][0]["message"]["content"]
-                parsed = json.loads(content)
+                parsed = _parse_llm_json(content)
 
                 suggested = normalize_category(parsed.get("suggested_category")) or selected_category
                 verdict = parsed.get("verdict", "review")
@@ -203,6 +232,7 @@ class LLMAdapter:
                 return {
                     "engine": settings.llm_model,
                     "ai_draft_unavailable": False,
+                    "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
                     "suggested_category": suggested,
                     "summary": str(parsed.get("summary") or _make_local_summary(title, description))[:400],
                     "verdict": verdict,
