@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Design tokens: Figma «Foundations / UI Kit» ОА г. Якутска. Utilities: bg-yak-primary, text-yak-text-2, shadow-yak-1 … */
 @theme inline {
   --font-sans: var(--font-manrope), Arial, sans-serif;
   --font-heading: var(--font-manrope), Arial, sans-serif;
@@ -26,25 +27,25 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --color-mos-blue: #65aae0;
-  --color-mos-blue-hover: #3c8de2;
-  --color-mos-blue-dark: #1473e6;
-  --color-mos-bright-blue: #00aeef;
-  --color-mos-text: #282828;
-  --color-mos-secondary: #8a8a8a;
-  --color-mos-gray: #efefef;
-  --color-mos-gray2: #dedede;
-  --color-mos-light-gray: #f2f4f7;
-  --color-mos-light-gray2: #f7f7f7;
-  --color-mos-footer: #fafafa;
-  --color-mos-pink: #ff5f76;
-  --color-mos-green: #12cf90;
-  --color-mos-green-light: #0dcd9c;
-  --color-mos-purple: #a69cef;
-  --color-mos-yellow: #ffb867;
-  --color-mos-red: #c22222;
-  --color-mos-red-ui: #ff6677;
-  --color-mos-light-blue: #eefbff;
+  --color-yak-primary: var(--yak-primary);
+  --color-yak-primary-hover: var(--yak-primary-hover);
+  --color-yak-primary-dark: var(--yak-primary-dark);
+  --color-yak-primary-50: var(--yak-primary-50);
+  --color-yak-navy: var(--yak-navy);
+  --color-yak-bg: var(--yak-bg);
+  --color-yak-surface: var(--yak-surface);
+  --color-yak-border: var(--yak-border);
+  --color-yak-text: var(--yak-text);
+  --color-yak-text-2: var(--yak-text-2);
+  --color-yak-success: var(--yak-success);
+  --color-yak-success-bg: var(--yak-success-bg);
+  --color-yak-warning: var(--yak-warning);
+  --color-yak-warning-bg: var(--yak-warning-bg);
+  --color-yak-danger: var(--yak-danger);
+  --color-yak-danger-bg: var(--yak-danger-bg);
+
+  --shadow-yak-1: var(--yak-shadow-1);
+  --shadow-yak-2: var(--yak-shadow-2);
 
   --radius-sm: 4px;
   --radius-md: 8px;
@@ -60,48 +61,43 @@
 }
 
 :root {
-  --base-blue: #65aae0;
-  --base-bright-blue: #00aeef;
-  --base-dark-blue: #1473e6;
-  --base-dark-gray: #575756;
-  --base-dark-gray2: #757679;
-  --base-graphite: #404040;
-  --base-gray: #efefef;
-  --base-gray2: #dedede;
-  --base-green: #12cf90;
-  --base-light: #ffffff;
-  --base-light-gray: #f2f4f7;
-  --base-light-gray2: #f7f7f7;
-  --base-ligth-blue: #eefbff;
-  --base-link: var(--base-blue);
-  --base-link-hover: #22bbf4;
-  --base-pink: #ff5f76;
-  --base-purple: #a69cef;
-  --base-red: #c22222;
-  --base-red-ui: #ff6677;
-  --base-text: #282828;
-  --base-text-secondary: #8a8a8a;
-  --base-yellow: #ffb867;
-  --color-primary: #65aae0;
+  --yak-primary: #0052cc;
+  --yak-primary-hover: #0043a8;
+  --yak-primary-dark: #003d99;
+  --yak-primary-50: #ebf3ff;
+  --yak-navy: #073b6b;
+  --yak-bg: #f6f8fa;
+  --yak-surface: #ffffff;
+  --yak-border: #e5e7eb;
+  --yak-text: #111827;
+  --yak-text-2: #4b5563;
+  --yak-success: #177a3d;
+  --yak-success-bg: #eaf7ef;
+  --yak-warning: #b45309;
+  --yak-warning-bg: #fff8e7;
+  --yak-danger: #c22a1f;
+  --yak-danger-bg: #fdedeb;
+  --yak-shadow-1: 0 1px 2px rgb(16 24 40 / 0.06);
+  --yak-shadow-2: 0 8px 24px rgb(16 24 40 / 0.08);
 
-  --background: #ffffff;
-  --foreground: #282828;
-  --card: #ffffff;
-  --card-foreground: #282828;
-  --popover: #ffffff;
-  --popover-foreground: #282828;
-  --primary: #65aae0;
+  --background: var(--yak-bg);
+  --foreground: var(--yak-text);
+  --card: var(--yak-surface);
+  --card-foreground: var(--yak-text);
+  --popover: var(--yak-surface);
+  --popover-foreground: var(--yak-text);
+  --primary: var(--yak-primary);
   --primary-foreground: #ffffff;
-  --secondary: #f2f4f7;
-  --secondary-foreground: #282828;
-  --muted: #f7f7f7;
-  --muted-foreground: #8a8a8a;
-  --accent: #eefbff;
-  --accent-foreground: #282828;
-  --destructive: #ff6677;
-  --border: #dedede;
-  --input: #dedede;
-  --ring: #65aae0;
+  --secondary: var(--yak-primary-50);
+  --secondary-foreground: var(--yak-primary-dark);
+  --muted: var(--yak-bg);
+  --muted-foreground: var(--yak-text-2);
+  --accent: var(--yak-primary-50);
+  --accent-foreground: var(--yak-text);
+  --destructive: var(--yak-danger);
+  --border: var(--yak-border);
+  --input: var(--yak-border);
+  --ring: var(--yak-primary);
   --radius: 0.75rem;
 }
 
@@ -111,195 +107,364 @@
   }
   html {
     font-family: var(--font-manrope), Arial, sans-serif;
-    color: var(--base-text);
-    background-color: #ffffff;
+    background-color: var(--yak-bg);
     overflow-x: hidden;
   }
   body {
-    @apply bg-background text-foreground;
     font-family: var(--font-manrope), Arial, sans-serif;
-    font-size: 16px;
-    color: var(--base-text);
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+    color: var(--yak-text);
+    background-color: var(--yak-bg);
     margin: 0;
-    padding: 0;
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
   }
-}
-
-/* Top Moscow ecosystem bar with #19172f base color */
-.mos-topbar-bg {
-  background-color: #19172f;
-  background-image: linear-gradient(
-      90deg,
-      rgba(15, 18, 49, 0) 18.3%,
-      #0f1231 24.84% 78.29%,
-      rgba(0, 0, 0, 0) 99.49%
-    ),
-    linear-gradient(185deg, #00173e 18.83%, #0d0847 64.64%, #2e0e8d 80.74%);
-}
-
-/* 3D angled sphere cards matching original crowd.mos.ru */
-.sphere-pill-card {
-  border-radius: 8px;
-  cursor: pointer;
-  background: linear-gradient(#f9f4f9 0%, #d4e0e6 100%);
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  height: 80px;
-  padding: 0 8px 0 16px;
-  text-decoration: none;
-}
-
-@media (max-width: 834px) {
-  .sphere-pill-card {
-    height: 62px;
-    padding: 0 4px 0 12px;
+  :focus-visible {
+    outline: 3px solid var(--yak-primary);
+    outline-offset: 2px;
+  }
+  button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+  }
+  @media (pointer: coarse) {
+    button,
+    [role="button"],
+    input,
+    select {
+      min-height: 48px;
+    }
   }
 }
 
-.sphere-pill-fill-wrapper {
-  border-radius: 8px;
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  transform: translateZ(0);
-}
-
-.sphere-pill-fill {
-  --translate-x: -49.8%;
-  pointer-events: none;
-  width: 500%;
-  height: 120%;
-  transform: translate(var(--translate-x), -50%) rotateY(-75deg) rotateX(30deg);
-  transition: transform 0.2s ease;
-  position: absolute;
-  top: 50%;
-  left: 0;
-}
-
-.sphere-pill-fill::before,
-.sphere-pill-fill::after {
-  content: "";
-  background-color: inherit;
-  border-radius: 24px;
-  position: absolute;
-  inset: 0;
-}
-
-.sphere-pill-fill::before {
-  filter: brightness(70%);
-}
-
-.sphere-pill-fill::after {
-  bottom: 4px;
-}
-
-.sphere-pill-card:hover .sphere-pill-fill {
-  --translate-x: -40%;
-}
-
-/* Mobile vertical sphere card */
-.sphere-mobile-card {
-  border-radius: 24px;
-  cursor: pointer;
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  align-items: center;
-  text-align: center;
-  gap: 12px;
-  width: 112px;
-  min-width: 112px;
-  height: 152px;
-  padding: 18px 6px 14px;
-  text-decoration: none;
-}
-
-.sphere-mobile-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-color: inherit;
-  filter: brightness(78%);
-  z-index: 0;
-}
-
-.sphere-mobile-card::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 4px 0;
-  background-color: inherit;
-  border-radius: 24px;
-  z-index: 0;
-}
-
-/* Hide scrollbars nicely in horizontal sliders */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-/* Archive staggered grid */
-@media (min-width: 701px) {
-  .archive-staggered-item:nth-child(2n) {
-    margin-top: 32px;
-  }
-}
-@media (min-width: 701px) and (max-width: 1200px) {
-  .archive-staggered-item:nth-child(2n) {
-    margin-top: 0;
-  }
-  .archive-staggered-item:nth-child(3n + 2) {
-    margin-top: 32px;
-  }
-}
-
-:root { --primary:#0052CC; --background:#F5F7FA; --foreground:#111827; }
-body {background:#F5F7FA;color:#111827;}
-.yak-container {max-width:1272px;margin-inline:auto;padding-inline:24px;width:100%;}
-.yak-card {background:white;border:1px solid #E5E7EB;border-radius:12px;padding:16px;}
-.yak-button {display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:6px 16px;border-radius:8px;font-weight:600;cursor:pointer;}
-@media(max-width:600px){.yak-container{padding-inline:16px}.yak-button{min-height:48px}}
-
+/* All custom classes live here: utilities (pl-11, p-6, text-sm …) are a later layer and always win. */
 @layer components {
-  .yak-field{width:100%;min-height:48px;border:1.5px solid #9CA3AF;border-radius:8px;padding:10px 16px;background:white;}
-}
-/* Accessibility settings: global, including dialogs and navigation. */
-.yak-access-panel {background:#fff;border-bottom:1px solid #9CA3AF;}
-.yak-access-panel button {border:1px solid currentColor;border-radius:8px;padding:6px 12px;min-height:48px;}
-.yak-access-panel button[aria-pressed=true] {outline:3px solid currentColor;outline-offset:2px;font-weight:700;}
-html[data-accessibility=true] body {font-size:1rem;line-height:1.7;}
-html[data-accessibility=true] :is(button,input,select,textarea,[role=button]) {min-height:48px;max-width:100%;}
-html[data-accessibility=true] a {text-decoration:underline;text-underline-offset:3px;}
-html[data-accessibility=true] :focus-visible {outline:3px solid currentColor!important;outline-offset:4px;}
-html[data-accessibility=true] :is(h1,h2,h3,p,a,button,label) {overflow-wrap:anywhere;}
-html[data-color-scheme=mono] {--a11y-bg:#fff;--a11y-fg:#000;color-scheme:light;}
-html[data-color-scheme=yellow] {--a11y-bg:#000;--a11y-fg:#FFD600;color-scheme:dark;}
-html[data-color-scheme=blue] {--a11y-bg:#9DD1FF;--a11y-fg:#063462;color-scheme:light;}
-html:is([data-color-scheme=mono],[data-color-scheme=yellow],[data-color-scheme=blue]) {--background:var(--a11y-bg);--foreground:var(--a11y-fg);--card:var(--a11y-bg);--card-foreground:var(--a11y-fg);--primary:var(--a11y-fg);--primary-foreground:var(--a11y-bg);--border:var(--a11y-fg);--ring:var(--a11y-fg);background:var(--a11y-bg);color:var(--a11y-fg);}
-html:is([data-color-scheme=mono],[data-color-scheme=yellow],[data-color-scheme=blue]) body,html:is([data-color-scheme=mono],[data-color-scheme=yellow],[data-color-scheme=blue]) body :where(div,section,article,header,footer,main,nav,aside,p,span,h1,h2,h3,h4,a,button,input,select,textarea,label,li,ul,table,td,th,option) {background-color:var(--a11y-bg)!important;background-image:none!important;color:var(--a11y-fg)!important;border-color:var(--a11y-fg)!important;}
-html:is([data-color-scheme=mono],[data-color-scheme=yellow],[data-color-scheme=blue]) ::placeholder {color:var(--a11y-fg);opacity:1;}
-html:is([data-color-scheme=mono],[data-color-scheme=yellow],[data-color-scheme=blue]) :is(button,input,select,textarea) {border:1px solid var(--a11y-fg);}
-html[data-hide-images=true] img:not([data-keep-visible=true]),
-html[data-hide-images=true] [data-decorative-media=true] {display:none!important;}
-.yak-access-panel button[data-swatch=default] {background:#EBF3FF!important;color:#0052CC!important;}
-.yak-access-panel button[data-swatch=mono] {background:#fff!important;color:#000!important;}
-.yak-access-panel button[data-swatch=yellow] {background:#000!important;color:#FFD600!important;}
-.yak-access-panel button[data-swatch=blue] {background:#9DD1FF!important;color:#063462!important;}
-html[data-accessibility=true] .yak-access-panel button[data-swatch=default] {background:#EBF3FF!important;color:#0052CC!important;}
-html[data-accessibility=true] .yak-access-panel button[data-swatch=mono] {background:#fff!important;color:#000!important;}
-html[data-accessibility=true] .yak-access-panel button[data-swatch=yellow] {background:#000!important;color:#FFD600!important;}
-html[data-accessibility=true] .yak-access-panel button[data-swatch=blue] {background:#9DD1FF!important;color:#063462!important;}
+  .yak-container {
+    width: 100%;
+    max-width: 1272px;
+    margin-inline: auto;
+    padding-inline: 16px;
+  }
+  @media (min-width: 640px) {
+    .yak-container {
+      padding-inline: 24px;
+    }
+  }
 
-@media (pointer: coarse) { button, [role="button"], input, select { min-height:48px; } }
-button:disabled { opacity:.65; cursor:not-allowed; }
+  .yak-card {
+    background: var(--yak-surface);
+    color: var(--yak-text);
+    border: 1px solid var(--yak-border);
+    border-radius: 12px;
+    box-shadow: var(--yak-shadow-1);
+    padding: 16px;
+    min-width: 0;
+  }
+  .yak-card--interactive {
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+  .yak-card--interactive:hover {
+    box-shadow: var(--yak-shadow-2);
+    border-color: color-mix(in srgb, var(--yak-primary) 45%, var(--yak-border));
+  }
+
+  .yak-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 48px;
+    padding: 0.5rem 1.25rem;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .yak-button--primary {
+    background: var(--yak-primary);
+    color: #ffffff;
+  }
+  .yak-button--primary:hover {
+    background: var(--yak-primary-hover);
+  }
+  .yak-button--secondary {
+    background: var(--yak-surface);
+    color: var(--yak-primary);
+    border-color: var(--yak-primary);
+  }
+  .yak-button--secondary:hover {
+    background: var(--yak-primary-50);
+  }
+  .yak-button--ghost {
+    background: var(--yak-surface);
+    color: var(--yak-text);
+    border-color: #d1d5db;
+  }
+  .yak-button--ghost:hover {
+    background: var(--yak-bg);
+  }
+  .yak-button--white {
+    background: #ffffff;
+    color: var(--yak-primary);
+  }
+  .yak-button--white:hover {
+    background: var(--yak-primary-50);
+  }
+  .yak-button--on-dark {
+    background: transparent;
+    color: #ffffff;
+    border-color: rgb(255 255 255 / 0.7);
+  }
+  .yak-button--on-dark:hover {
+    background: rgb(255 255 255 / 0.12);
+  }
+
+  .yak-field {
+    width: 100%;
+    min-height: 48px;
+    border: 1.5px solid #9ca3af;
+    border-radius: 8px;
+    padding: 10px 16px;
+    background: var(--yak-surface);
+    color: var(--yak-text);
+  }
+  .yak-field:focus {
+    border-color: var(--yak-primary);
+  }
+  .yak-field[aria-invalid="true"] {
+    border-color: var(--yak-danger);
+  }
+
+  .yak-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 2px 10px;
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    line-height: 1.375rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .yak-chip {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    padding: 2px 10px;
+    border-radius: 9999px;
+    border: 1px solid var(--yak-border);
+    background: var(--yak-bg);
+    color: var(--yak-text-2);
+    font-size: 0.875rem;
+    line-height: 1.375rem;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  .yak-section-title {
+    color: var(--yak-text);
+    font-size: 1.5rem;
+    line-height: 2rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 768px) {
+    .yak-section-title {
+      font-size: 1.75rem;
+      line-height: 2.25rem;
+    }
+  }
+
+  .yak-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 16px;
+    color: #ffffff;
+    background: linear-gradient(120deg, var(--yak-primary) 0%, var(--yak-primary-dark) 100%);
+  }
+  @media (min-width: 1024px) {
+    .yak-hero {
+      border-radius: 24px;
+    }
+  }
+
+  /* Yakut geometric ornament: one SVG tile used as a mask, tinted by background-color. */
+  .yak-ornament {
+    pointer-events: none;
+    background-color: #ffffff;
+    opacity: 0.12;
+    -webkit-mask: url("/images/ornament-yakut.svg") repeat 0 0 / 96px 48px;
+    mask: url("/images/ornament-yakut.svg") repeat 0 0 / 96px 48px;
+  }
+  .yak-ornament-band {
+    height: 14px;
+    background-color: var(--yak-primary);
+    opacity: 0.85;
+    -webkit-mask: url("/images/ornament-yakut.svg") repeat-x center / 28px 14px;
+    mask: url("/images/ornament-yakut.svg") repeat-x center / 28px 14px;
+  }
+
+  .yak-skeleton {
+    border-radius: 12px;
+    background: linear-gradient(90deg, #eef2f6 0%, #f8fafc 50%, #eef2f6 100%);
+    background-size: 200% 100%;
+    animation: yak-shimmer 1.4s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .yak-skeleton {
+      animation: none;
+    }
+  }
+
+  .yak-demo {
+    border: 1px dashed var(--yak-warning);
+    border-radius: 8px;
+    background: var(--yak-warning-bg);
+    color: #7a3a06;
+  }
+
+  /* Survey / results scale; !important in a layer beats the unlayered a11y colour reset. */
+  .yak-bar {
+    height: 8px;
+    border-radius: 9999px;
+    background: var(--yak-border);
+    overflow: hidden;
+  }
+  .yak-bar-fill {
+    height: 100%;
+    border-radius: 9999px;
+    background-color: var(--yak-primary) !important;
+    transition: width 0.4s ease;
+  }
+
+  .yak-access-panel {
+    background: var(--yak-surface);
+    border-bottom: 1px solid #9ca3af;
+  }
+  .yak-access-panel button {
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    padding: 6px 12px;
+    min-height: 48px;
+  }
+  .yak-access-panel button[aria-pressed="true"] {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+    font-weight: 700;
+  }
+  .yak-access-panel button[data-swatch="default"] {
+    background: #ebf3ff !important;
+    color: #0052cc !important;
+  }
+  .yak-access-panel button[data-swatch="mono"] {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .yak-access-panel button[data-swatch="yellow"] {
+    background: #000000 !important;
+    color: #ffd600 !important;
+  }
+  .yak-access-panel button[data-swatch="blue"] {
+    background: #9dd1ff !important;
+    color: #063462 !important;
+  }
+}
+
+@keyframes yak-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+/* ГОСТ Р 52872-2019 overrides: unlayered on purpose (attributes set by AccessibilityProvider on <html>). */
+html[data-accessibility="true"] body {
+  line-height: 1.7;
+}
+html[data-accessibility="true"] :is(.text-xs, .text-sm) {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+}
+html[data-accessibility="true"] :is(button, input, select, textarea, [role="button"]) {
+  min-height: 48px;
+  max-width: 100%;
+}
+html[data-accessibility="true"] a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+html[data-accessibility="true"] :focus-visible {
+  outline: 3px solid currentColor !important;
+  outline-offset: 4px;
+}
+html[data-accessibility="true"] :is(h1, h2, h3, p, a, button, label) {
+  overflow-wrap: break-word;
+}
+
+html[data-color-scheme="mono"] {
+  --a11y-bg: #ffffff;
+  --a11y-fg: #000000;
+  color-scheme: light;
+}
+html[data-color-scheme="yellow"] {
+  --a11y-bg: #000000;
+  --a11y-fg: #ffd600;
+  color-scheme: dark;
+}
+html[data-color-scheme="blue"] {
+  --a11y-bg: #9dd1ff;
+  --a11y-fg: #063462;
+  color-scheme: light;
+}
+html:is([data-color-scheme="mono"], [data-color-scheme="yellow"], [data-color-scheme="blue"]) {
+  --yak-primary: var(--a11y-fg);
+  --yak-primary-hover: var(--a11y-fg);
+  --yak-primary-dark: var(--a11y-fg);
+  --yak-primary-50: var(--a11y-bg);
+  --yak-navy: var(--a11y-bg);
+  --yak-bg: var(--a11y-bg);
+  --yak-surface: var(--a11y-bg);
+  --yak-border: var(--a11y-fg);
+  --yak-text: var(--a11y-fg);
+  --yak-text-2: var(--a11y-fg);
+  --yak-success: var(--a11y-fg);
+  --yak-success-bg: var(--a11y-bg);
+  --yak-warning: var(--a11y-fg);
+  --yak-warning-bg: var(--a11y-bg);
+  --yak-danger: var(--a11y-fg);
+  --yak-danger-bg: var(--a11y-bg);
+  --yak-shadow-1: none;
+  --yak-shadow-2: none;
+  --primary-foreground: var(--a11y-bg);
+  background: var(--a11y-bg);
+  color: var(--a11y-fg);
+}
+html:is([data-color-scheme="mono"], [data-color-scheme="yellow"], [data-color-scheme="blue"]) body,
+html:is([data-color-scheme="mono"], [data-color-scheme="yellow"], [data-color-scheme="blue"])
+  body
+  :where(div, section, article, header, footer, main, nav, aside, p, span, h1, h2, h3, h4, a, button, input, select, textarea, label, li, ul, table, td, th, option, strong, fieldset, legend, details, summary) {
+  background-color: var(--a11y-bg) !important;
+  background-image: none !important;
+  color: var(--a11y-fg) !important;
+  border-color: var(--a11y-fg) !important;
+}
+html:is([data-color-scheme="mono"], [data-color-scheme="yellow"], [data-color-scheme="blue"]) ::placeholder {
+  color: var(--a11y-fg);
+  opacity: 1;
+}
+html:is([data-color-scheme="mono"], [data-color-scheme="yellow"], [data-color-scheme="blue"]) :is(button, input, select, textarea) {
+  border: 1px solid var(--a11y-fg);
+}
+html:is([data-color-scheme="mono"], [data-color-scheme="yellow"], [data-color-scheme="blue"]) :is(.yak-ornament, .yak-ornament-band),
+html[data-hide-images="true"] img:not([data-keep-visible="true"]),
+html[data-hide-images="true"] :is([data-decorative-media="true"], .yak-ornament, .yak-ornament-band) {
+  display: none !important;
+}

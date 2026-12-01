@@ -1,137 +1,119 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Award, CheckCircle2, LogOut, ShieldCheck, Vote } from "lucide-react";
+import { Award, CheckCircle2, LogOut, Phone, Vote } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
+import { StateNotice } from "@/components/StateNotice";
+import { StatusBadge } from "@/components/StatusBadge";
 import { fetchCabinet, type CabinetOut } from "@/lib/api";
 import { formatUserError } from "@/lib/errors";
 import { useApp } from "@/providers/AppProvider";
-import { categoryLabel, implLabel, pickLang, statusLabel, t } from "@/lib/i18n";
+import { categoryLabel, pickLang, t, tf, type DictKey } from "@/lib/i18n";
 import { formatYakutskDate } from "@/lib/voting-dates";
 
-const EVENT_LABELS: Record<string, string> = {
-  idea_approved: "Одобрена инициатива",
-  vote_cast: "Участие в голосовании",
-  idea_planned: "Инициатива включена в план работ",
-  idea_completed: "Инициатива реализована",
+// Same wording as the /rating legend: +10 / +2 / +25 / +50.
+const EVENT_LABELS: Record<string, DictKey> = {
+  idea_approved: "ratingPts10",
+  vote_cast: "ratingPts2",
+  idea_planned: "ratingPts25",
+  idea_completed: "ratingPts50",
 };
+
+type Tab = "ideas" | "votes" | "points";
 
 export default function ProfilePage() {
   const { lang, user, authReady, logout } = useApp();
   const [cabinet, setCabinet] = useState<CabinetOut | null>(null);
-  const [tab, setTab] = useState<"ideas" | "votes" | "points">("ideas");
+  const [tab, setTab] = useState<Tab>("ideas");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
-  useEffect(() => {
-    if (!authReady || !user) return;
+  const load = useCallback(() => {
     setLoading(true);
     setError(null);
     fetchCabinet()
-      .then((res) => setCabinet(res))
-      .catch((err) => setError(formatUserError(err, lang)))
+      .then(setCabinet)
+      .catch(setError)
       .finally(() => setLoading(false));
-  }, [authReady, user, lang]);
+  }, []);
+
+  useEffect(() => {
+    if (authReady && user) load();
+  }, [authReady, user, load]);
+
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "ideas", label: tf(lang, "profileTabIdeas", { n: cabinet?.my_ideas.length ?? 0 }) },
+    { id: "votes", label: tf(lang, "profileTabVotes", { n: cabinet?.my_votes.length ?? 0 }) },
+    { id: "points", label: tf(lang, "profileTabPoints", { n: cabinet?.point_events.length ?? 0 }) },
+  ];
+  const esia = cabinet?.user.is_esia_verified ?? user?.is_esia_verified;
 
   return (
     <PageShell>
-      <div className="yak-container py-8 space-y-6">
+      <div className="yak-container space-y-6 py-8">
         {!authReady ? (
-          <div className="yak-card">{t(lang, "loading")}</div>
+          <div className="yak-skeleton h-[160px]" />
         ) : !user ? (
-          <div className="yak-card max-w-xl mx-auto p-8 text-center space-y-4">
-            <h1 className="text-2xl font-bold text-[#111827]">{t(lang, "profileTitle")}</h1>
-            <p className="text-sm text-[#4B5563]">
-              Войдите по номеру телефона (SMS) или через Госуслуги (ЕСИА), чтобы отслеживать свои
-              инициативы, голоса и баллы активности.
-            </p>
-            <Link href="/login?next=/profile" className="yak-button bg-[#0052CC] text-white">
+          <div className="yak-card mx-auto max-w-xl space-y-4 p-8 text-center">
+            <h1 className="text-2xl font-bold text-yak-text">{t(lang, "profileTitle")}</h1>
+            <p className="text-base text-yak-text-2">{t(lang, "profileLoginText")}</p>
+            <Link href="/login?next=/profile" className="yak-button yak-button--primary">
               {t(lang, "navLogin")}
             </Link>
           </div>
         ) : (
           <>
-            {/* Profile summary card */}
-            <section className="yak-card p-6 flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-1.5">
+            {/* Profile summary */}
+            <section className="yak-card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+              <div className="min-w-0 space-y-2">
+                <p className="text-sm font-semibold text-yak-text-2">{t(lang, "profileTitle")}</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-bold text-[#111827]">
+                  <h1 className="min-w-0 text-2xl font-bold text-yak-text break-words">
                     {cabinet?.user.full_name || user.full_name}
                   </h1>
-                  {(cabinet?.user.is_esia_verified ?? user.is_esia_verified) ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-bold">
-                      <CheckCircle2 size={14} />
-                      Подтверждён ЕСИА
+                  {esia ? (
+                    <span className="yak-badge bg-yak-success-bg text-yak-success">
+                      <CheckCircle2 size={14} aria-hidden />
+                      {t(lang, "esiaVerified")}
                     </span>
                   ) : (
-                    <span className="px-2.5 py-1 rounded-full bg-[#F3F4F6] text-[#374151] text-xs font-semibold">
-                      Вход по SMS
+                    <span className="yak-chip gap-1">
+                      <Phone size={14} aria-hidden />
+                      {t(lang, "profilePhoneLogin")}
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-[#4B5563] flex flex-wrap gap-3">
-                  <span>Телефон: {cabinet?.user.masked_phone || user.masked_phone}</span>
-                  {(cabinet?.user.masked_esia_oid || user.masked_esia_oid) && (
-                    <span>
-                      ЕСИА OID:{" "}
-                      <code className="font-mono">
-                        {cabinet?.user.masked_esia_oid || user.masked_esia_oid}
-                      </code>
-                    </span>
-                  )}
-                </div>
+                <p className="text-base text-yak-text-2">
+                  {tf(lang, "profilePhone", { phone: cabinet?.user.masked_phone || user.masked_phone })}
+                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                <div className="px-4 py-2 rounded-xl bg-[#EBF3FF] border border-[#0052CC]/30 text-center">
-                  <div className="text-2xl font-extrabold text-[#0052CC]">
-                    {cabinet?.user.points ?? user.points}
-                  </div>
-                  <div className="text-[11px] font-semibold text-[#003D99]">
-                    {t(lang, "pointsUnit")}
-                  </div>
+                <div className="rounded-xl border border-yak-primary/30 bg-yak-primary-50 px-4 py-2 text-center">
+                  <div className="text-2xl font-extrabold text-yak-primary">{cabinet?.user.points ?? user.points}</div>
+                  <div className="text-sm font-semibold text-yak-primary-dark">{t(lang, "pointsUnit")}</div>
                 </div>
-                <Link
-                  href="/rating"
-                  className="yak-button border border-[#0052CC] text-[#0052CC] text-sm gap-1.5"
-                >
-                  <Award size={16} />
+                <Link href="/rating" className="yak-button yak-button--secondary">
+                  <Award size={18} aria-hidden />
                   <span>{t(lang, "navRating")}</span>
                 </Link>
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="yak-button border border-[#D1D5DB] bg-white text-sm gap-1.5"
-                >
-                  <LogOut size={16} />
+                <button type="button" onClick={logout} className="yak-button yak-button--ghost">
+                  <LogOut size={18} aria-hidden />
                   <span>{t(lang, "navLogout")}</span>
                 </button>
               </div>
             </section>
 
-            {error && (
-              <div role="alert" className="p-4 rounded-xl bg-red-50 border border-red-300 text-red-900 text-sm">
-                {error}
-              </div>
-            )}
-
             {/* Tabs */}
-            <div className="flex flex-wrap gap-2">
-              {[
-                { id: "ideas" as const, label: `Мои инициативы (${cabinet?.my_ideas.length ?? 0})` },
-                { id: "votes" as const, label: `Мои голоса (${cabinet?.my_votes.length ?? 0})` },
-                { id: "points" as const, label: `Начисления баллов (${cabinet?.point_events.length ?? 0})` },
-              ].map((item) => (
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t(lang, "profileTitle")}>
+              {tabs.map((item) => (
                 <button
                   key={item.id}
                   type="button"
+                  aria-pressed={tab === item.id}
                   onClick={() => setTab(item.id)}
-                  className={`yak-button text-sm border ${
-                    tab === item.id
-                      ? "bg-[#0052CC] text-white border-[#0052CC]"
-                      : "bg-white text-[#1F2937] border-[#D1D5DB]"
-                  }`}
+                  className={`yak-button ${tab === item.id ? "yak-button--primary" : "yak-button--ghost"}`}
                 >
                   {item.label}
                 </button>
@@ -139,55 +121,62 @@ export default function ProfilePage() {
             </div>
 
             {loading ? (
-              <div className="yak-card text-sm text-[#4B5563]">{t(lang, "loading")}</div>
+              <div className="space-y-3">
+                <div className="yak-skeleton h-[140px]" />
+                <div className="yak-skeleton h-[140px]" />
+              </div>
+            ) : error ? (
+              <StateNotice
+                variant="error"
+                title={t(lang, "stateErrorTitle")}
+                text={formatUserError(error, lang)}
+                action={
+                  <button type="button" onClick={load} className="yak-button yak-button--primary">
+                    {t(lang, "stateRetry")}
+                  </button>
+                }
+              />
             ) : (
               <>
                 {tab === "ideas" && (
                   <section className="space-y-3">
                     {!cabinet || cabinet.my_ideas.length === 0 ? (
-                      <div className="yak-card p-6 text-center space-y-3">
-                        <p className="text-sm text-[#4B5563]">Вы пока не подавали инициативы.</p>
-                        <Link href="/propose" className="yak-button bg-[#0052CC] text-white text-sm">
-                          {t(lang, "navPropose")}
-                        </Link>
-                      </div>
+                      <StateNotice
+                        variant="empty"
+                        title={t(lang, "stateEmptyTitle")}
+                        text={t(lang, "profileIdeasEmpty")}
+                        action={
+                          <Link href="/propose" className="yak-button yak-button--primary">
+                            {t(lang, "navProposeShort")}
+                          </Link>
+                        }
+                      />
                     ) : (
                       cabinet.my_ideas.map((idea) => (
-                        <article key={idea.id} className="yak-card space-y-2">
+                        <article key={idea.id} className="yak-card space-y-2 p-5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-2 text-xs">
-                              <span className="px-2.5 py-0.5 rounded-full bg-[#EBF3FF] text-[#0052CC] font-semibold">
-                                {statusLabel(lang, idea.status)}
-                              </span>
-                              <span className="px-2 py-0.5 rounded-full bg-[#F3F4F6] text-[#374151]">
-                                {categoryLabel(lang, idea.category)}
-                              </span>
-                              <span className="text-[#6B7280]">
-                                {pickLang(lang, idea.district_label, idea.district_label_sah)}
-                              </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <StatusBadge status={idea.status} />
+                              <span className="yak-chip">{categoryLabel(lang, idea.category)}</span>
+                              <span className="yak-chip">{pickLang(lang, idea.district_label, idea.district_label_sah)}</span>
                             </div>
-                            <span className="text-xs text-[#6B7280]">
-                              {formatYakutskDate(idea.created_at)}
-                            </span>
+                            <span className="text-sm text-yak-text-2">{formatYakutskDate(idea.created_at)}</span>
                           </div>
-                          <h2 className="font-bold text-base text-[#111827]">
-                            #{idea.id} · {pickLang(lang, idea.title, idea.title_sah)}
+                          <h2 className="text-lg font-bold text-yak-text break-words">
+                            {pickLang(lang, idea.title, idea.title_sah)}
                           </h2>
-                          <p className="text-sm text-[#4B5563]">
+                          <p className="text-base text-yak-text-2 break-words">
                             {pickLang(lang, idea.description, idea.description_sah)}
                           </p>
                           {idea.rejection_reason && (
-                            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-900">
-                              <strong>Причина:</strong> {idea.rejection_reason}
+                            <div className="rounded-lg border border-yak-danger/40 bg-yak-danger-bg p-3 text-base text-yak-danger">
+                              <strong>{t(lang, "profileReason")}:</strong> {idea.rejection_reason}
                             </div>
                           )}
                           {idea.official_reply && (
-                            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 flex items-start gap-1.5">
-                              <ShieldCheck size={15} className="shrink-0 mt-0.5" />
-                              <span>
-                                <strong>{t(lang, "officialReply")}:</strong>{" "}
-                                {pickLang(lang, idea.official_reply, idea.official_reply_sah)}
-                              </span>
+                            <div className="rounded-lg border border-yak-primary/30 bg-yak-primary-50 p-3 text-base text-yak-text">
+                              <strong className="text-yak-primary-dark">{t(lang, "officialReply")}:</strong>{" "}
+                              {pickLang(lang, idea.official_reply, idea.official_reply_sah)}
                             </div>
                           )}
                         </article>
@@ -199,33 +188,34 @@ export default function ProfilePage() {
                 {tab === "votes" && (
                   <section className="space-y-3">
                     {!cabinet || cabinet.my_votes.length === 0 ? (
-                      <div className="yak-card p-6 text-center space-y-3">
-                        <p className="text-sm text-[#4B5563]">Вы пока не голосовали в опросах.</p>
-                        <Link href="/votes" className="yak-button bg-[#0052CC] text-white text-sm">
-                          Перейти к опросам
-                        </Link>
-                      </div>
+                      <StateNotice
+                        variant="empty"
+                        title={t(lang, "stateEmptyTitle")}
+                        text={t(lang, "profileVotesEmpty")}
+                        action={
+                          <Link href="/votes" className="yak-button yak-button--primary">
+                            {t(lang, "profileGoVotes")}
+                          </Link>
+                        }
+                      />
                     ) : (
                       cabinet.my_votes.map((v) => (
-                        <article key={`${v.survey_id}-${v.voted_at}`} className="yak-card space-y-1.5">
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B7280]">
-                            <span className="inline-flex items-center gap-1 font-semibold text-[#0052CC]">
-                              <Vote size={14} /> Опрос #{v.survey_id}
+                        <article key={`${v.survey_id}-${v.voted_at}`} className="yak-card space-y-2 p-5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-yak-text-2">
+                            <span className="inline-flex items-center gap-1 font-semibold text-yak-primary">
+                              <Vote size={16} aria-hidden /> {tf(lang, "profileSurvey", { n: v.survey_id })}
                             </span>
                             <span>{formatYakutskDate(v.voted_at)}</span>
                           </div>
-                          <h3 className="font-bold text-sm text-[#111827]">
+                          <h3 className="text-base font-bold text-yak-text break-words">
                             {pickLang(lang, v.question, v.question_sah)}
                           </h3>
-                          <div className="flex flex-wrap items-center gap-3 text-xs">
-                            <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-900 font-semibold">
-                              Ваш выбор: {pickLang(lang, v.chosen_option, v.chosen_option_sah)}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="yak-badge bg-yak-success-bg text-yak-success">
+                              <CheckCircle2 size={14} aria-hidden />
+                              {t(lang, "surveyYourChoice")}: {pickLang(lang, v.chosen_option, v.chosen_option_sah)}
                             </span>
-                            {v.implementation_status && (
-                              <span className="px-2.5 py-1 rounded-lg bg-[#F3F4F6] text-[#374151]">
-                                Статус: {implLabel(lang, v.implementation_status)}
-                              </span>
-                            )}
+                            {v.implementation_status && <StatusBadge status={v.implementation_status} />}
                           </div>
                         </article>
                       ))
@@ -234,36 +224,32 @@ export default function ProfilePage() {
                 )}
 
                 {tab === "points" && (
-                  <section className="yak-card overflow-x-auto">
+                  <section className="space-y-3">
                     {!cabinet || cabinet.point_events.length === 0 ? (
-                      <p className="text-sm text-[#6B7280]">История начислений пока пуста.</p>
+                      <StateNotice
+                        variant="empty"
+                        title={t(lang, "stateEmptyTitle")}
+                        text={t(lang, "profilePointsEmpty")}
+                        action={
+                          <Link href="/propose" className="yak-button yak-button--primary">
+                            {t(lang, "navProposeShort")}
+                          </Link>
+                        }
+                      />
                     ) : (
-                      <table className="w-full text-sm text-left">
-                        <thead>
-                          <tr className="border-b border-[#E5E7EB] text-xs text-[#6B7280]">
-                            <th className="py-2 pr-4">Событие</th>
-                            <th className="py-2 pr-4">Объект</th>
-                            <th className="py-2 pr-4">Баллы</th>
-                            <th className="py-2">Дата (ЯКТ)</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {cabinet.point_events.map((ev) => (
-                            <tr key={ev.id} className="border-b border-[#F3F4F6]">
-                              <td className="py-2.5 pr-4 font-medium">
-                                {EVENT_LABELS[ev.event_type] || ev.event_type}
-                              </td>
-                              <td className="py-2.5 pr-4 text-[#4B5563]">#{ev.entity_id}</td>
-                              <td className="py-2.5 pr-4 font-bold text-emerald-700">
-                                +{ev.points}
-                              </td>
-                              <td className="py-2.5 text-xs text-[#6B7280]">
-                                {formatYakutskDate(ev.created_at)}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                      <ul className="yak-card divide-y divide-yak-border p-0">
+                        {cabinet.point_events.map((ev) => (
+                          <li key={ev.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                            <span className="min-w-0">
+                              <span className="block font-medium text-yak-text break-words">
+                                {t(lang, EVENT_LABELS[ev.event_type] ?? "profilePointsEvent")}
+                              </span>
+                              <span className="text-sm text-yak-text-2">{formatYakutskDate(ev.created_at)}</span>
+                            </span>
+                            <span className="shrink-0 text-lg font-bold text-yak-success">+{ev.points}</span>
+                          </li>
+                        ))}
+                      </ul>
                     )}
                   </section>
                 )}

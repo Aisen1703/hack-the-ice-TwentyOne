@@ -1,61 +1,28 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { MapPin, ThumbsUp, Vote, ZoomIn, ZoomOut } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
-import {
-  fetchDistricts,
-  fetchIdeasMap,
-  type DistrictOut,
-  type IdeaMapPinOut,
-} from "@/lib/api";
+import { DistrictMap } from "@/components/DistrictMap";
+import { StateNotice } from "@/components/StateNotice";
+import { StatusBadge, statusColor } from "@/components/StatusBadge";
+import { fetchDistricts, fetchIdeasMap, type DistrictOut, type IdeaMapPinOut } from "@/lib/api";
+import { formatUserError } from "@/lib/errors";
 import { useApp } from "@/providers/AppProvider";
-import { CATEGORIES, categoryLabel, pickLang, statusLabel, t } from "@/lib/i18n";
+import { CATEGORIES, categoryLabel, pickLang, statusLabel, t, tf } from "@/lib/i18n";
 
 const YANDEX_KEY = process.env.NEXT_PUBLIC_YANDEX_MAPS_KEY || "";
 
-const PIN_COLORS: Record<string, { hex: string; preset: string; labelRu: string; labelSah: string }> = {
-  pending_moderation: {
-    hex: "#D97706",
-    preset: "islands#yellowCircleDotIcon",
-    labelRu: "На модерации",
-    labelSah: "Бэрэбиэркэҕэ",
-  },
-  voting: {
-    hex: "#0052CC",
-    preset: "islands#blueCircleDotIcon",
-    labelRu: "Голосование",
-    labelSah: "Куоластааһын",
-  },
-  published: {
-    hex: "#0284C7",
-    preset: "islands#lightBlueCircleDotIcon",
-    labelRu: "Опубликовано",
-    labelSah: "Бэчээттэннэ",
-  },
-  planned: {
-    hex: "#16A34A",
-    preset: "islands#greenCircleDotIcon",
-    labelRu: "В плане работ",
-    labelSah: "Үлэ былааныгар",
-  },
-  in_progress: {
-    hex: "#15803D",
-    preset: "islands#darkGreenCircleDotIcon",
-    labelRu: "В работе",
-    labelSah: "Үлэ бара турар",
-  },
-  completed: {
-    hex: "#059669",
-    preset: "islands#darkGreenDotIcon",
-    labelRu: "Реализовано",
-    labelSah: "Олоххо киирдэ",
-  },
+const FILTER_STATUSES = ["voting", "published", "planned", "in_progress", "completed"];
+const YANDEX_PRESET: Record<string, string> = {
+  pending_moderation: "islands#yellowCircleDotIcon",
+  voting: "islands#blueCircleDotIcon",
+  published: "islands#lightBlueCircleDotIcon",
+  planned: "islands#greenCircleDotIcon",
+  in_progress: "islands#darkGreenCircleDotIcon",
+  completed: "islands#darkGreenDotIcon",
 };
-
-const BOUNDS_FULL = { minLat: 61.80, maxLat: 62.38, minLon: 129.50, maxLon: 130.02 };
-const BOUNDS_CENTER = { minLat: 61.99, maxLat: 62.12, minLon: 129.66, maxLon: 129.80 };
 
 declare global {
   interface Window {
@@ -82,6 +49,7 @@ export default function MapPage() {
   const [districts, setDistricts] = useState<DistrictOut[]>([]);
   const [pins, setPins] = useState<IdeaMapPinOut[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
 
   const [districtId, setDistrictId] = useState<string>("all");
   const [category, setCategory] = useState<string>("all");
@@ -97,11 +65,13 @@ export default function MapPage() {
   const [ymapsReady, setYmapsReady] = useState(false);
 
   useEffect(() => {
+    // Without districts the filter shows "all 15 districts" and the grid is hidden; pins load separately.
     fetchDistricts().then(setDistricts).catch(() => {});
   }, []);
 
-  useEffect(() => {
+  const loadPins = useCallback(() => {
     setLoading(true);
+    setLoadError(null);
     fetchIdeasMap({
       district_id: districtId !== "all" ? Number(districtId) : undefined,
       category: category !== "all" ? category : undefined,
@@ -109,13 +79,18 @@ export default function MapPage() {
     })
       .then((rows) => {
         setPins(rows);
-        setSelectedPin((prev) =>
-          prev && rows.some((r) => r.id === prev.id) ? prev : rows[0] || null
-        );
+        setSelectedPin((prev) => (prev && rows.some((r) => r.id === prev.id) ? prev : rows[0] || null));
       })
-      .catch(() => setPins([]))
+      .catch((err) => {
+        setPins([]);
+        setLoadError(err);
+      })
       .finally(() => setLoading(false));
   }, [districtId, category, statusFilter]);
+
+  useEffect(() => {
+    loadPins();
+  }, [loadPins]);
 
   // Optional Yandex Maps API 2.1 when NEXT_PUBLIC_YANDEX_MAPS_KEY is configured
   useEffect(() => {
@@ -147,15 +122,15 @@ export default function MapPage() {
     map.geoObjects.removeAll();
     for (const pin of pins) {
       if (pin.latitude === null || pin.longitude === null) continue;
-      const meta = PIN_COLORS[pin.status] || PIN_COLORS.voting;
+      const title = pickLang(lang, pin.title, pin.title_sah);
       const pm = new ym.Placemark(
         [pin.latitude, pin.longitude],
         {
-          hintContent: `#${pin.id} ${pickLang(lang, pin.title, pin.title_sah)}`,
-          balloonContentHeader: `#${pin.id} ${pickLang(lang, pin.title, pin.title_sah)}`,
+          hintContent: title,
+          balloonContentHeader: title,
           balloonContentBody: `${pickLang(lang, pin.district_label, pin.district_label_sah)} · ${statusLabel(lang, pin.status)}`,
         },
-        { preset: meta.preset }
+        { preset: YANDEX_PRESET[pin.status] || YANDEX_PRESET.voting }
       );
       pm.events.add("click", () => setSelectedPin(pin));
       map.geoObjects.add(pm);
@@ -169,51 +144,45 @@ export default function MapPage() {
     };
   }, []);
 
-  const bounds = centerZoom ? BOUNDS_CENTER : BOUNDS_FULL;
-  function project(lat: number, lon: number) {
-    const x = ((lon - bounds.minLon) / (bounds.maxLon - bounds.minLon)) * 720;
-    const y = (1 - (lat - bounds.minLat) / (bounds.maxLat - bounds.minLat)) * 420;
-    return { x, y };
-  }
+  const hasFilters = districtId !== "all" || category !== "all" || statusFilter !== "all";
 
   return (
     <PageShell>
-      <div className="yak-container py-8 space-y-6">
+      <div className="yak-container space-y-6 py-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#111827] flex items-center gap-2">
-              <MapPin className="text-[#0052CC]" size={28} />
-              <span>{t(lang, "mapTitle")}</span>
+          <div className="min-w-0">
+            <h1 className="flex items-center gap-2 text-2xl font-bold text-yak-text sm:text-3xl">
+              <MapPin aria-hidden className="shrink-0 text-yak-primary" size={28} />
+              <span className="min-w-0 break-words">{t(lang, "mapTitle")}</span>
             </h1>
-            <p className="text-sm text-[#4B5563] mt-1">
-              Показано инициатив на карте: <strong>{pins.length}</strong> · Центр Якутска: 62.0272° N,
-              129.7321° E
+            <p className="mt-1 text-base text-yak-text-2" aria-live="polite">
+              {loading ? t(lang, "loading") : tf(lang, "mapShown", { n: pins.length })}
             </p>
           </div>
-          <Link href="/propose" className="yak-button bg-[#0052CC] text-white text-sm">
+          <Link href="/propose" className="yak-button yak-button--primary">
             {t(lang, "navPropose")}
           </Link>
         </div>
 
         {/* Filters */}
-        <div className="yak-card grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <section aria-label={t(lang, "filtersLabel")} className="yak-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-3 sm:p-5">
           <select
-            aria-label="Округ"
-            className="yak-field text-sm"
+            aria-label={t(lang, "proposeDistrict")}
+            className="yak-field text-base"
             value={districtId}
             onChange={(e) => setDistrictId(e.target.value)}
           >
             <option value="all">{t(lang, "allDistricts")}</option>
             {districts.map((d) => (
               <option key={d.id} value={d.id}>
-                {d.id}. {pickLang(lang, d.label, d.label_sah)}
+                {pickLang(lang, d.label, d.label_sah)}
               </option>
             ))}
           </select>
 
           <select
-            aria-label="Сфера"
-            className="yak-field text-sm"
+            aria-label={t(lang, "proposeCategory")}
+            className="yak-field text-base"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
           >
@@ -226,238 +195,161 @@ export default function MapPage() {
           </select>
 
           <select
-            aria-label="Статус"
-            className="yak-field text-sm"
+            aria-label={t(lang, "filterStatus")}
+            className="yak-field text-base"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
             <option value="all">{t(lang, "allStatuses")}</option>
-            <option value="voting">Голосование</option>
-            <option value="published">Опубликовано</option>
-            <option value="planned">В плане работ</option>
-            <option value="in_progress">В работе</option>
-            <option value="completed">Реализовано</option>
+            {FILTER_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {statusLabel(lang, s)}
+              </option>
+            ))}
           </select>
-        </div>
+        </section>
 
-        {/* Interactive Map + Selected Pin Popup */}
-        <div className="grid gap-4 lg:grid-cols-[2fr_1fr] items-start">
-          <div className="yak-card p-3 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex flex-wrap items-center gap-3">
-                {[
-                  { color: "#D97706", label: "На модерации" },
-                  { color: "#0052CC", label: "Голосование" },
-                  { color: "#16A34A", label: "В плане / В работе" },
-                  { color: "#059669", label: "Реализовано" },
-                ].map((leg) => (
-                  <span key={leg.label} className="inline-flex items-center gap-1.5 font-medium">
-                    <span
-                      className="w-3 h-3 rounded-full inline-block"
-                      style={{ backgroundColor: leg.color }}
-                    />
-                    {leg.label}
-                  </span>
-                ))}
+        {loadError ? (
+          <StateNotice
+            variant="error"
+            title={t(lang, "stateErrorTitle")}
+            text={formatUserError(loadError, lang)}
+            action={
+              <button type="button" onClick={loadPins} className="yak-button yak-button--primary">
+                {t(lang, "stateRetry")}
+              </button>
+            }
+          />
+        ) : (
+          <div className="grid items-start gap-4 lg:grid-cols-[2fr_1fr]">
+            <div className="yak-card space-y-3 p-3 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <ul aria-label={t(lang, "mapLegend")} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                  {FILTER_STATUSES.map((s) => (
+                    <li key={s} className="inline-flex items-center gap-1.5 font-medium text-yak-text">
+                      <span aria-hidden className="inline-block h-3 w-3 rounded-full" style={{ backgroundColor: statusColor(s) }} />
+                      {statusLabel(lang, s)}
+                    </li>
+                  ))}
+                </ul>
+                {!YANDEX_KEY && (
+                  <button
+                    type="button"
+                    onClick={() => setCenterZoom(!centerZoom)}
+                    aria-pressed={centerZoom}
+                    className="yak-button yak-button--secondary px-3 text-sm"
+                  >
+                    {centerZoom ? <ZoomOut size={16} aria-hidden /> : <ZoomIn size={16} aria-hidden />}
+                    <span>{centerZoom ? t(lang, "mapZoomOut") : t(lang, "mapZoomIn")}</span>
+                  </button>
+                )}
               </div>
-              {!YANDEX_KEY && (
-                <button
-                  type="button"
-                  onClick={() => setCenterZoom(!centerZoom)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#0052CC] text-[#0052CC] font-semibold cursor-pointer"
-                >
-                  {centerZoom ? <ZoomOut size={14} /> : <ZoomIn size={14} />}
-                  <span>{centerZoom ? "Весь ГО Якутск (15 округов)" : "Приблизить центр Якутска"}</span>
-                </button>
+
+              {loading ? (
+                <div className="yak-skeleton h-[320px] sm:h-[420px]" />
+              ) : YANDEX_KEY ? (
+                <div ref={ymapsContainerRef} className="h-[420px] w-full overflow-hidden rounded-xl border border-yak-border" />
+              ) : (
+                <DistrictMap pins={pins} selectedId={selectedPin?.id ?? null} onSelect={setSelectedPin} zoomed={centerZoom} />
               )}
             </div>
 
-            {YANDEX_KEY ? (
-              <div
-                ref={ymapsContainerRef}
-                className="w-full h-[420px] rounded-xl overflow-hidden border border-[#E5E7EB]"
-              />
-            ) : (
-              <div className="relative rounded-xl overflow-hidden border border-[#CBD5E1] bg-[#E8F1FB]">
-                <svg
-                  viewBox="0 0 720 420"
-                  role="img"
-                  aria-label="Интерактивная карта инициатив Якутска"
-                  className="w-full h-[380px] sm:h-[420px] block select-none"
-                >
-                  {/* Grid lines */}
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <line
-                      key={`h-${i}`}
-                      x1="0"
-                      y1={i * 70}
-                      x2="720"
-                      y2={i * 70}
-                      stroke="#CBD5E1"
-                      strokeDasharray="4 4"
-                    />
-                  ))}
-                  {[1, 2, 3, 4, 5, 6].map((i) => (
-                    <line
-                      key={`v-${i}`}
-                      x1={i * 102}
-                      y1="0"
-                      x2={i * 102}
-                      y2="420"
-                      stroke="#CBD5E1"
-                      strokeDasharray="4 4"
-                    />
-                  ))}
+            {/* Selected initiative */}
+            <aside className="yak-card space-y-3 p-5" aria-live="polite">
+              {loading ? (
+                <div className="space-y-3">
+                  <div className="yak-skeleton h-6 w-1/2" />
+                  <div className="yak-skeleton h-16" />
+                  <div className="yak-skeleton h-12" />
+                </div>
+              ) : selectedPin ? (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge status={selectedPin.status} />
+                    <span className="yak-chip">{categoryLabel(lang, selectedPin.category)}</span>
+                  </div>
 
-                  {/* Stylized Lena River */}
-                  <path
-                    d="M 550 0 C 515 110, 480 210, 445 310 C 425 365, 405 395, 390 420 L 455 420 C 475 370, 505 290, 535 200 C 565 115, 595 55, 625 0 Z"
-                    fill="#93C5FD"
-                    opacity="0.65"
-                  />
-                  <text
-                    x="510"
-                    y="235"
-                    fontSize="13"
-                    fill="#1D4ED8"
-                    fontWeight="700"
-                    transform="rotate(-68 510 235)"
-                    opacity="0.7"
-                  >
-                    р. Лена
-                  </text>
+                  <h2 className="text-lg font-bold leading-snug text-yak-text break-words">
+                    {pickLang(lang, selectedPin.title, selectedPin.title_sah)}
+                  </h2>
 
-                  {/* Pins */}
-                  {pins.map((pin) => {
-                    if (pin.latitude === null || pin.longitude === null) return null;
-                    const pt = project(pin.latitude, pin.longitude);
-                    if (pt.x < -10 || pt.x > 730 || pt.y < -10 || pt.y > 430) return null;
-                    const color = (PIN_COLORS[pin.status] || PIN_COLORS.voting).hex;
-                    const isSelected = selectedPin?.id === pin.id;
+                  <div className="space-y-1.5 text-base text-yak-text-2">
+                    <p className="flex items-start gap-1.5">
+                      <MapPin size={18} aria-hidden className="mt-1 shrink-0 text-yak-primary" />
+                      <span className="min-w-0 break-words">
+                        {pickLang(lang, selectedPin.district_label, selectedPin.district_label_sah)}
+                        {selectedPin.latitude !== null && selectedPin.longitude !== null && ` · ${t(lang, "markedOnMap")}`}
+                      </span>
+                    </p>
+                    <p className="inline-flex items-center gap-1.5 font-semibold text-yak-primary">
+                      <ThumbsUp size={16} aria-hidden />
+                      {tf(lang, "proposeSupports", { n: selectedPin.support_count })}
+                    </p>
+                  </div>
 
-                    return (
-                      <g
-                        key={pin.id}
-                        transform={`translate(${pt.x}, ${pt.y})`}
-                        onClick={() => setSelectedPin(pin)}
-                        className="cursor-pointer"
+                  <div className="flex flex-col gap-2 pt-2">
+                    <Link href={`/votes?idea=${selectedPin.id}`} className="yak-button yak-button--primary w-full">
+                      <Vote size={18} aria-hidden />
+                      <span>{t(lang, "mapOpenIdea")}</span>
+                    </Link>
+                    <Link href={`/votes?district=${selectedPin.district_id}`} className="yak-button yak-button--ghost w-full">
+                      {t(lang, "mapDistrictAll")}
+                    </Link>
+                  </div>
+                </>
+              ) : pins.length === 0 ? (
+                <StateNotice
+                  variant="empty"
+                  title={t(lang, "votesEmptyTitle")}
+                  text={t(lang, "votesEmptyText")}
+                  className="border-0 p-2"
+                  action={
+                    hasFilters ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDistrictId("all");
+                          setCategory("all");
+                          setStatusFilter("all");
+                        }}
+                        className="yak-button yak-button--secondary"
                       >
-                        {isSelected && (
-                          <circle r="18" fill={color} opacity="0.22" />
-                        )}
-                        <circle
-                          r={isSelected ? 11 : 8}
-                          fill={color}
-                          stroke="#ffffff"
-                          strokeWidth="2.5"
-                        />
-                        <text
-                          y="4"
-                          textAnchor="middle"
-                          fontSize="9"
-                          fill="#ffffff"
-                          fontWeight="700"
-                        >
-                          {pin.id}
-                        </text>
-                      </g>
-                    );
-                  })}
-
-                  <text x="14" y="24" fontSize="12" fill="#1E3A8A" fontWeight="700">
-                    ГО «Город Якутск» · интерактивная карта инициатив (нажмите на метку)
-                  </text>
-                </svg>
-              </div>
-            )}
+                        {t(lang, "resetFilters")}
+                      </button>
+                    ) : (
+                      <Link href="/propose" className="yak-button yak-button--primary">
+                        {t(lang, "navProposeShort")}
+                      </Link>
+                    )
+                  }
+                />
+              ) : (
+                <p className="text-base text-yak-text-2">{t(lang, "mapSelectHint")}</p>
+              )}
+            </aside>
           </div>
+        )}
 
-          {/* Selected Pin Popup Card */}
-          <aside className="yak-card p-5 space-y-3">
-            {loading ? (
-              <p className="text-sm text-[#4B5563]">{t(lang, "loading")}</p>
-            ) : selectedPin ? (
-              <>
-                <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                  <span
-                    className="px-2.5 py-0.5 rounded-full text-white font-semibold"
-                    style={{
-                      backgroundColor: (PIN_COLORS[selectedPin.status] || PIN_COLORS.voting).hex,
-                    }}
-                  >
-                    {statusLabel(lang, selectedPin.status)}
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#F3F4F6] text-[#374151]">
-                    {categoryLabel(lang, selectedPin.category)}
-                  </span>
-                </div>
-
-                <h2 className="text-lg font-bold text-[#111827]">
-                  #{selectedPin.id} · {pickLang(lang, selectedPin.title, selectedPin.title_sah)}
-                </h2>
-
-                <div className="text-xs text-[#4B5563] space-y-1">
-                  <div>
-                    <strong>Округ:</strong>{" "}
-                    {pickLang(lang, selectedPin.district_label, selectedPin.district_label_sah)}
-                  </div>
-                  {selectedPin.latitude !== null && selectedPin.longitude !== null && (
-                    <div>
-                      <strong>Координаты:</strong> {selectedPin.latitude.toFixed(5)},{" "}
-                      {selectedPin.longitude.toFixed(5)}
-                    </div>
-                  )}
-                  <div className="inline-flex items-center gap-1 text-[#0052CC] font-semibold">
-                    <ThumbsUp size={13} /> Поддержали: {selectedPin.support_count}
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2 pt-2">
-                  <Link
-                    href={`/votes?idea=${selectedPin.id}`}
-                    className="yak-button w-full bg-[#0052CC] text-white text-sm gap-1.5"
-                  >
-                    <Vote size={16} />
-                    <span>Открыть и проголосовать</span>
-                  </Link>
-                  <Link
-                    href={`/votes?district=${selectedPin.district_id}`}
-                    className="yak-button w-full border border-[#D1D5DB] bg-white text-sm"
-                  >
-                    Все инициативы округа
-                  </Link>
-                </div>
-              </>
-            ) : (
-              <p className="text-sm text-[#4B5563]">{t(lang, "emptyList")}</p>
-            )}
-          </aside>
-        </div>
-
-        {/* 15 Yakutsk Districts Quick Grid */}
-        <section className="space-y-3">
-          <h2 className="text-lg font-bold text-[#111827]">
-            15 административных округов и пригородов Якутска
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            {districts.map((d) => {
-              const count = pins.filter((p) => p.district_id === d.id).length;
-              return (
+        {/* 15 Yakutsk districts quick grid */}
+        {districts.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="yak-section-title">{t(lang, "mapDistrictsTitle")}</h2>
+            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {districts.map((d) => (
                 <Link
                   key={d.id}
                   href={`/votes?district=${d.id}`}
-                  className="yak-card hover:border-[#0052CC] transition flex flex-col justify-between gap-1.5"
+                  className="yak-card yak-card--interactive flex flex-col justify-between gap-1.5"
                 >
-                  <span className="text-xs font-bold text-[#0052CC]">Округ #{d.id}</span>
-                  <span className="text-sm font-semibold text-[#111827]">
-                    {pickLang(lang, d.label, d.label_sah)}
+                  <span className="text-base font-semibold text-yak-text break-words">{pickLang(lang, d.label, d.label_sah)}</span>
+                  <span className="text-sm text-yak-text-2">
+                    {tf(lang, "mapDistrictIdeas", { n: pins.filter((p) => p.district_id === d.id).length })}
                   </span>
-                  <span className="text-xs text-[#6B7280]">Инициатив: {count}</span>
                 </Link>
-              );
-            })}
-          </div>
-        </section>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </PageShell>
   );

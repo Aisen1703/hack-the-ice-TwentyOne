@@ -1,148 +1,218 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { Award, CheckCircle2, Info } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
-import {
-  fetchDistricts,
-  fetchLeaderboard,
-  type DistrictOut,
-  type LeaderboardRowOut,
-} from "@/lib/api";
+import { StateNotice } from "@/components/StateNotice";
+import { fetchDistricts, fetchLeaderboard, type DistrictOut, type LeaderboardRowOut } from "@/lib/api";
 import { useApp } from "@/providers/AppProvider";
-import { pickLang, t } from "@/lib/i18n";
+import { pickLang, t, type DictKey } from "@/lib/i18n";
 import { formatUserError } from "@/lib/errors";
 
+// Point rules are enforced on the server; this is only the plain-language legend.
+const FORMULA: { points: number; key: DictKey }[] = [
+  { points: 10, key: "ratingPts10" },
+  { points: 2, key: "ratingPts2" },
+  { points: 25, key: "ratingPts25" },
+  { points: 50, key: "ratingPts50" },
+];
+
 export default function RatingPage() {
-  const { lang } = useApp();
+  const { lang, user } = useApp();
   const [districts, setDistricts] = useState<DistrictOut[]>([]);
   const [districtId, setDistrictId] = useState<string>("all");
   const [rows, setRows] = useState<LeaderboardRowOut[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
-    fetchDistricts()
-      .then(setDistricts)
-      .catch(() => {});
+    // The district filter falls back to "all 15 districts" if the list is unavailable.
+    fetchDistricts().then(setDistricts).catch(() => {});
   }, []);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     setLoading(true);
     setError(null);
     fetchLeaderboard(districtId === "all" ? undefined : Number(districtId))
       .then(setRows)
       .catch((err) => {
         setRows([]);
-        setError(formatUserError(err, lang));
+        setError(err);
       })
       .finally(() => setLoading(false));
-  }, [districtId, lang]);
+  }, [districtId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const authBadge = (row: LeaderboardRowOut) =>
+    row.is_esia_verified ? (
+      <span className="yak-badge bg-yak-success-bg text-yak-success">
+        <CheckCircle2 size={14} aria-hidden /> {t(lang, "authEsia")}
+      </span>
+    ) : (
+      <span className="yak-chip">{t(lang, "authPhone")}</span>
+    );
+  const youBadge = <span className="yak-badge ml-2 bg-yak-primary text-white">{t(lang, "ratingYou")}</span>;
 
   return (
     <PageShell>
-      <div className="yak-container py-8 space-y-6">
+      <div className="yak-container space-y-6 py-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#111827] flex items-center gap-2">
-            <Award className="text-[#0052CC]" size={28} />
-            <span>{t(lang, "ratingTitle")}</span>
+          <h1 className="flex min-w-0 items-center gap-2 text-2xl font-bold text-yak-text sm:text-3xl">
+            <Award aria-hidden className="shrink-0 text-yak-primary" size={28} />
+            <span className="min-w-0 break-words">{t(lang, "ratingTitle")}</span>
           </h1>
 
           <select
-            aria-label="Фильтр рейтинга по округу"
-            className="yak-field max-w-xs text-sm"
+            aria-label={t(lang, "proposeDistrict")}
+            className="yak-field w-full text-base sm:max-w-xs"
             value={districtId}
             onChange={(e) => setDistrictId(e.target.value)}
           >
             <option value="all">{t(lang, "allDistricts")}</option>
             {districts.map((d) => (
               <option key={d.id} value={d.id}>
-                {d.id}. {pickLang(lang, d.label, d.label_sah)}
+                {pickLang(lang, d.label, d.label_sah)}
               </option>
             ))}
           </select>
         </div>
 
-        {/* Formula legend */}
-        <section className="yak-card bg-[#EBF3FF] border-[#0052CC]/30 space-y-2">
-          <div className="flex items-center gap-2 font-bold text-sm text-[#003D99]">
-            <Info size={16} />
-            <span>Формула начисления баллов «Якутск Решает» (лимит 50 баллов/сут)</span>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-            <div className="p-2.5 rounded-lg bg-white border border-[#0052CC]/20">
-              <strong className="text-[#0052CC] text-base">+10</strong>
-              <div className="text-[#374151]">Инициатива одобрена модератором</div>
-            </div>
-            <div className="p-2.5 rounded-lg bg-white border border-[#0052CC]/20">
-              <strong className="text-[#0052CC] text-base">+2</strong>
-              <div className="text-[#374151]">Участие в городском голосовании</div>
-            </div>
-            <div className="p-2.5 rounded-lg bg-white border border-[#0052CC]/20">
-              <strong className="text-[#0052CC] text-base">+25</strong>
-              <div className="text-[#374151]">Идея включена в план работ</div>
-            </div>
-            <div className="p-2.5 rounded-lg bg-white border border-[#0052CC]/20">
-              <strong className="text-emerald-700 text-base">+50</strong>
-              <div className="text-[#374151]">Инициатива реализована</div>
-            </div>
-          </div>
+        {/* How points are earned */}
+        <section className="yak-card space-y-3 border-yak-primary/30 bg-yak-primary-50 p-5">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-yak-primary-dark">
+            <Info size={20} aria-hidden className="shrink-0" />
+            <span>{t(lang, "ratingFormulaTitle")}</span>
+          </h2>
+          <ul className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 lg:grid-cols-4">
+            {FORMULA.map((f) => (
+              <li key={f.key} className="flex items-center gap-3 rounded-lg border border-yak-primary/20 bg-yak-surface p-3">
+                <strong className="shrink-0 text-2xl font-extrabold text-yak-primary">+{f.points}</strong>
+                <span className="min-w-0 text-base text-yak-text break-words">{t(lang, f.key)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-base text-yak-primary-dark">{t(lang, "ratingFormulaLimit")}</p>
         </section>
 
-        {error && (
-          <div role="alert" className="p-4 rounded-xl bg-red-50 border border-red-300 text-red-900 text-sm">
-            {error}
+        {loading ? (
+          <div className="space-y-2">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} className="yak-skeleton h-16" />
+            ))}
           </div>
-        )}
-
-        {/* Leaderboard table */}
-        <section className="yak-card overflow-x-auto">
-          {loading ? (
-            <p className="text-sm text-[#4B5563] py-4">{t(lang, "loading")}</p>
-          ) : rows.length === 0 ? (
-            <p className="text-sm text-[#4B5563] py-4">{t(lang, "emptyList")}</p>
-          ) : (
-            <table className="w-full text-sm text-left">
-              <thead>
-                <tr className="border-b border-[#E5E7EB] text-xs text-[#6B7280]">
-                  <th className="py-2.5 pr-4">#</th>
-                  <th className="py-2.5 pr-4">Житель Якутска</th>
-                  <th className="py-2.5 pr-4">Подтверждение</th>
-                  <th className="py-2.5 pr-4">Инициативы</th>
-                  <th className="py-2.5 pr-4">Голоса</th>
-                  <th className="py-2.5 text-right">Баллы</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.user_id} className="border-b border-[#F3F4F6]">
-                    <td className="py-3 pr-4 font-bold text-[#0052CC]">{row.rank}</td>
-                    <td className="py-3 pr-4">
-                      <div className="font-semibold text-[#111827]">{row.full_name}</div>
-                      <div className="text-xs text-[#6B7280]">{row.masked_phone}</div>
-                    </td>
-                    <td className="py-3 pr-4">
-                      {row.is_esia_verified ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-semibold">
-                          <CheckCircle2 size={13} /> ЕСИА
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full bg-[#F3F4F6] text-[#4B5563] text-xs">
-                          SMS
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 pr-4">{row.ideas_count}</td>
-                    <td className="py-3 pr-4">{row.votes_count}</td>
-                    <td className="py-3 text-right font-extrabold text-[#0052CC] text-base">
-                      {row.points}
-                    </td>
+        ) : error ? (
+          <StateNotice
+            variant="error"
+            title={t(lang, "stateErrorTitle")}
+            text={formatUserError(error, lang)}
+            action={
+              <button type="button" onClick={load} className="yak-button yak-button--primary">
+                {t(lang, "stateRetry")}
+              </button>
+            }
+          />
+        ) : rows.length === 0 ? (
+          <StateNotice
+            variant="empty"
+            title={t(lang, "ratingEmptyTitle")}
+            text={t(lang, "ratingEmptyText")}
+            action={
+              <>
+                <Link href="/propose" className="yak-button yak-button--primary">
+                  {t(lang, "navProposeShort")}
+                </Link>
+                <Link href="/votes" className="yak-button yak-button--secondary">
+                  {t(lang, "profileGoVotes")}
+                </Link>
+              </>
+            }
+          />
+        ) : (
+          <>
+            {/* >= 768 px: table */}
+            <section className="yak-card hidden overflow-x-auto md:block">
+              <table className="w-full text-left text-base">
+                <thead>
+                  <tr className="border-b border-yak-border text-sm text-yak-text-2">
+                    <th scope="col" className="py-2.5 pr-4">#</th>
+                    <th scope="col" className="py-2.5 pr-4">{t(lang, "ratingColResident")}</th>
+                    <th scope="col" className="py-2.5 pr-4">{t(lang, "ratingColAuth")}</th>
+                    <th scope="col" className="py-2.5 pr-4">{t(lang, "ratingColIdeas")}</th>
+                    <th scope="col" className="py-2.5 pr-4">{t(lang, "ratingColVotes")}</th>
+                    <th scope="col" className="py-2.5 text-right">{t(lang, "ratingColPoints")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
+                </thead>
+                <tbody>
+                  {rows.map((row) => {
+                    const me = user?.id === row.user_id;
+                    return (
+                      <tr
+                        key={row.user_id}
+                        aria-current={me ? "true" : undefined}
+                        className={`border-b border-yak-border last:border-0 ${me ? "bg-yak-primary-50" : ""}`}
+                      >
+                        <td className="py-3 pl-2 pr-4 font-bold text-yak-primary">{row.rank}</td>
+                        <td className="py-3 pr-4">
+                          <div className="font-semibold text-yak-text">
+                            {row.full_name}
+                            {me && youBadge}
+                          </div>
+                          <div className="text-sm text-yak-text-2">{row.masked_phone}</div>
+                        </td>
+                        <td className="py-3 pr-4">{authBadge(row)}</td>
+                        <td className="py-3 pr-4">{row.ideas_count}</td>
+                        <td className="py-3 pr-4">{row.votes_count}</td>
+                        <td className="py-3 pr-2 text-right text-lg font-extrabold text-yak-primary">{row.points}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </section>
+
+            {/* < 768 px: cards */}
+            <ol className="space-y-3 md:hidden">
+              {rows.map((row) => {
+                const me = user?.id === row.user_id;
+                return (
+                  <li
+                    key={row.user_id}
+                    aria-current={me ? "true" : undefined}
+                    className={`yak-card flex items-start gap-3 ${me ? "border-yak-primary bg-yak-primary-50" : ""}`}
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-yak-primary-50 font-bold text-yak-primary">
+                      {row.rank}
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="font-semibold text-yak-text break-words">
+                        {row.full_name}
+                        {me && youBadge}
+                      </p>
+                      <p className="text-sm text-yak-text-2">{row.masked_phone}</p>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-yak-text-2">
+                        {authBadge(row)}
+                        <span>
+                          {t(lang, "ratingColIdeas")}: {row.ideas_count}
+                        </span>
+                        <span>
+                          {t(lang, "ratingColVotes")}: {row.votes_count}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-xl font-extrabold text-yak-primary">{row.points}</span>
+                      <span className="text-sm text-yak-text-2">{t(lang, "pointsUnit")}</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </>
+        )}
       </div>
     </PageShell>
   );

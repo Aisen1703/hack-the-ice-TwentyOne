@@ -6,13 +6,19 @@ import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
+  Clock,
+  Eye,
   Lightbulb,
   MapPin,
+  RotateCcw,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
+import { StateNotice } from "@/components/StateNotice";
+import { StatusBadge } from "@/components/StatusBadge";
 import {
   createIdea,
   DISTRICT_COORDS,
@@ -23,7 +29,7 @@ import {
 } from "@/lib/api";
 import { formatUserError } from "@/lib/errors";
 import { useApp } from "@/providers/AppProvider";
-import { CATEGORIES, categoryLabel, pickLang, t } from "@/lib/i18n";
+import { CATEGORIES, pickLang, t, tf } from "@/lib/i18n";
 
 const DRAFT_KEY = "yakutsk_propose_draft_v1";
 const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -70,6 +76,7 @@ function ProposeContent() {
   const [similarIdeas, setSimilarIdeas] = useState<IdeaOut[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ title?: boolean; description?: boolean }>({});
   const [createdIdea, setCreatedIdea] = useState<IdeaOut | null>(null);
 
   useEffect(() => {
@@ -173,15 +180,15 @@ function ProposeContent() {
     const next: LocalPhoto[] = [...photos];
     for (const file of files) {
       if (next.length >= MAX_PHOTOS) {
-        setPhotoError(`Можно прикрепить не более ${MAX_PHOTOS} фотографий.`);
+        setPhotoError(t(lang, "proposePhotoMax"));
         break;
       }
       if (!ALLOWED_MIME.has(file.type)) {
-        setPhotoError(`Файл «${file.name}» отклонён: допустимы только JPEG, PNG или WebP.`);
+        setPhotoError(tf(lang, "proposePhotoType", { name: file.name }));
         continue;
       }
       if (file.size > MAX_PHOTO_BYTES) {
-        setPhotoError(`Файл «${file.name}» превышает лимит 5 МБ.`);
+        setPhotoError(tf(lang, "proposePhotoSize", { name: file.name }));
         continue;
       }
       next.push({ file, previewUrl: URL.createObjectURL(file) });
@@ -214,17 +221,12 @@ function ProposeContent() {
     e.preventDefault();
     setSubmitError(null);
     if (!user) {
-      setSubmitError("Войдите по SMS или через ЕСИА, чтобы отправить инициативу.");
+      setSubmitError(t(lang, "proposeLoginRequired"));
       return;
     }
-    if (title.trim().length < 5) {
-      setSubmitError("Заголовок должен содержать минимум 5 символов.");
-      return;
-    }
-    if (description.trim().length < 10) {
-      setSubmitError("Описание должно содержать минимум 10 символов.");
-      return;
-    }
+    const errors = { title: title.trim().length < 5, description: description.trim().length < 10 };
+    setFieldErrors(errors);
+    if (errors.title || errors.description) return;
 
     const fd = new FormData();
     fd.append("district_id", String(districtId));
@@ -245,6 +247,7 @@ function ProposeContent() {
       setCreatedIdea(created);
       clearDraft();
     } catch (err) {
+      // Form data stays in place, the user can fix and resend.
       setSubmitError(formatUserError(err, lang));
     } finally {
       setSubmitting(false);
@@ -257,137 +260,111 @@ function ProposeContent() {
     Number.isFinite(parsedLat) && Number.isFinite(parsedLon)
       ? latLonToSvg(parsedLat, parsedLon)
       : latLonToSvg(62.0339, 129.7331);
+  const center = DISTRICT_COORDS[districtId];
+  const atCenter =
+    !center || (Math.abs(parsedLat - center.lat) < 1e-6 && Math.abs(parsedLon - center.lon) < 1e-6);
+
+  const benefits = [
+    { Icon: Clock, title: t(lang, "card1Title"), desc: t(lang, "card1Desc") },
+    { Icon: ShieldCheck, title: t(lang, "card2Title"), desc: t(lang, "card2Desc") },
+    { Icon: Eye, title: t(lang, "card3Title"), desc: t(lang, "card3Desc") },
+    { Icon: CheckCircle2, title: t(lang, "card4Title"), desc: t(lang, "card4Desc") },
+  ];
+  const label = "block space-y-1.5";
+  const labelText = "text-base font-semibold text-yak-text";
+  const fieldError = "flex items-center gap-1.5 text-base font-medium text-yak-danger";
 
   return (
-    <div className="yak-container py-8 space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold text-[#111827]">{t(lang, "proposeTitle")}</h1>
-          <p className="text-sm text-[#4B5563] mt-1 max-w-2xl">{t(lang, "proposeSubtitle")}</p>
-        </div>
-        <Link href="/votes" className="yak-button border border-[#D1D5DB] bg-white text-sm">
-          {t(lang, "navVotes")}
-        </Link>
-      </div>
+    <div className="yak-container space-y-8 py-6 sm:py-8">
+      <h1 className="text-[1.75rem] font-bold leading-9 text-yak-text sm:text-[2.25rem] sm:leading-[2.75rem]">
+        {t(lang, "proposeTitle")}
+      </h1>
 
-      {/* 6 Yakutsk categories selector */}
-      <section aria-label="Сферы развития Якутска">
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {CATEGORIES.map((cat) => {
-            const active = category === cat.code;
-            return (
-              <button
-                key={cat.code}
-                type="button"
-                onClick={() => setCategory(cat.code)}
-                className={`text-left rounded-xl overflow-hidden border transition cursor-pointer bg-white ${
-                  active
-                    ? "border-[#0052CC] ring-2 ring-[#0052CC]/30"
-                    : "border-[#E5E7EB] hover:border-[#0052CC]/60"
-                }`}
-              >
-                <div className="h-20 w-full overflow-hidden bg-[#F3F4F6]" data-decorative-media="true">
-                  <img
-                    src={cat.image}
-                    alt={lang === "sah" ? cat.sah : cat.ru}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="p-2.5">
-                  <div className="text-xs font-bold text-[#111827] leading-snug">
-                    {lang === "sah" ? cat.sah : cat.ru}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
+      {/* Banner «Есть идея?» + 4 benefits */}
+      <section className="yak-hero space-y-6 px-6 py-8 sm:px-10 sm:py-10">
+        <div aria-hidden data-decorative-media="true" className="yak-ornament absolute inset-y-0 right-0 w-1/2" />
+        <div className="relative max-w-2xl space-y-3">
+          <h2 className="text-[1.625rem] font-extrabold leading-8 break-words sm:text-[2rem] sm:leading-10">
+            {t(lang, "proposeBannerTitle")}
+          </h2>
+          <p className="text-lg text-white/90">{t(lang, "proposeBannerText")}</p>
         </div>
+        <ul className="relative grid gap-3 sm:grid-cols-2">
+          {benefits.map(({ Icon, title: bTitle, desc }) => (
+            <li key={bTitle} className="flex items-start gap-3 rounded-xl bg-yak-surface p-4 text-yak-text">
+              <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-yak-primary-50 text-yak-primary">
+                <Icon size={20} />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-lg font-bold">{bTitle}</span>
+                <span className="block text-base text-yak-text-2">{desc}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
       </section>
 
-      {!user && (
-        <div className="yak-card bg-[#EBF3FF] border-[#0052CC]/40 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-sm text-[#003D99]">
-            <AlertCircle size={18} className="shrink-0" />
-            <span>
-              Для отправки инициативы требуется вход (SMS или ЕСИА). Ваш черновик сохраняется
-              автоматически.
-            </span>
-          </div>
-          <Link
-            href="/login?next=/propose"
-            className="yak-button bg-[#0052CC] text-white text-sm"
-          >
+      {!user && !createdIdea && (
+        <div className="yak-card flex flex-wrap items-center justify-between gap-3 border-yak-primary/40 bg-yak-primary-50">
+          <p className="flex items-start gap-2.5 text-base text-yak-primary-dark">
+            <AlertCircle size={20} aria-hidden className="mt-0.5 shrink-0" />
+            <span>{t(lang, "proposeLoginRequired")}</span>
+          </p>
+          <Link href="/login?next=/propose" className="yak-button yak-button--primary">
             {t(lang, "navLogin")}
           </Link>
         </div>
       )}
 
       {createdIdea ? (
-        <section className="yak-card p-8 text-center space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
-            <CheckCircle2 size={32} />
-          </div>
-          <h2 className="text-xl font-bold text-[#111827]">
-            Инициатива #{createdIdea.id} «{createdIdea.title}» отправлена!
-          </h2>
-          <p className="text-sm text-[#4B5563] max-w-xl mx-auto">
-            Заявка получила статус <strong>«На модерации»</strong> и прошла автоматическую
-            проверку на повторы, корректность текста и фотографий. Вы можете отслеживать её
-            в личном кабинете.
-          </p>
-          <div className="flex flex-wrap justify-center gap-3 pt-2">
-            <Link href="/profile" className="yak-button bg-[#0052CC] text-white text-sm">
-              Перейти в личный кабинет
-            </Link>
-            <Link
-              href="/moderator"
-              className="yak-button border border-[#0052CC] text-[#0052CC] text-sm"
-            >
-              Открыть очередь модерации
-            </Link>
-            <button
-              type="button"
-              onClick={() => setCreatedIdea(null)}
-              className="yak-button border border-[#D1D5DB] bg-white text-sm"
-            >
-              Предложить ещё одну
-            </button>
-          </div>
-        </section>
-      ) : (
-        <form onSubmit={handleSubmit} className="yak-card p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-3">
-            <div className="flex items-center gap-2 font-bold text-lg text-[#111827]">
-              <Lightbulb size={20} className="text-[#0052CC]" />
-              <span>Форма подачи инициативы · {categoryLabel(lang, category)}</span>
-            </div>
-            {draftRestored && (
-              <div className="flex items-center gap-2 text-xs text-[#0052CC]">
-                <span>Черновик восстановлен</span>
-                <button type="button" onClick={clearDraft} className="underline cursor-pointer">
-                  Очистить
-                </button>
+        <StateNotice
+          variant="success"
+          title={tf(lang, "proposeSuccessTitle", { title: pickLang(lang, createdIdea.title, createdIdea.title_sah) })}
+          text={t(lang, "proposeSuccessText")}
+          className="py-10"
+          action={
+            <>
+              <div className="flex w-full justify-center">
+                <StatusBadge status={createdIdea.status || "pending_moderation"} />
               </div>
-            )}
+              <Link href="/profile" className="yak-button yak-button--primary">
+                {t(lang, "proposeGoCabinet")}
+              </Link>
+              <button type="button" onClick={() => setCreatedIdea(null)} className="yak-button yak-button--ghost">
+                {t(lang, "proposeMore")}
+              </button>
+            </>
+          }
+        />
+      ) : (
+        <form onSubmit={handleSubmit} noValidate className="yak-card space-y-6 p-5 sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-yak-border pb-4">
+            <div className="flex items-center gap-2 text-xl font-bold text-yak-text">
+              <Lightbulb size={22} aria-hidden className="text-yak-primary" />
+              <span>{t(lang, "proposeFormTitle")}</span>
+            </div>
+            <span className="text-sm text-yak-text-2">{t(lang, "proposeRequired")}</span>
           </div>
 
+          {draftRestored && (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-yak-primary-50 p-3 text-base text-yak-primary-dark">
+              <span>{t(lang, "proposeDraftRestored")}</span>
+              <button type="button" onClick={clearDraft} className="min-h-10 font-semibold underline">
+                {t(lang, "proposeDraftClear")}
+              </button>
+            </div>
+          )}
+
           {submitError && (
-            <div
-              role="alert"
-              className="p-3.5 rounded-xl bg-red-50 border border-red-300 text-red-900 text-sm font-medium"
-            >
+            <div role="alert" className="rounded-lg border border-yak-danger/40 bg-yak-danger-bg p-3 text-base font-medium text-yak-danger">
               {submitError}
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <label className="block space-y-1">
-              <span className="text-sm font-semibold">Округ Якутска (1–15) *</span>
-              <select
-                className="yak-field"
-                value={districtId}
-                onChange={(e) => handleDistrictChange(Number(e.target.value))}
-              >
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <label className={label}>
+              <span className={labelText}>{t(lang, "proposeDistrict")} *</span>
+              <select className="yak-field" value={districtId} onChange={(e) => handleDistrictChange(Number(e.target.value))}>
                 {districts.length > 0 ? (
                   districts.map((d) => (
                     <option key={d.id} value={d.id}>
@@ -395,18 +372,14 @@ function ProposeContent() {
                     </option>
                   ))
                 ) : (
-                  <option value={1}>1. Автодорожный округ</option>
+                  <option value={districtId}>{t(lang, "loading")}</option>
                 )}
               </select>
             </label>
 
-            <label className="block space-y-1">
-              <span className="text-sm font-semibold">Сфера / категория *</span>
-              <select
-                className="yak-field"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              >
+            <label className={label}>
+              <span className={labelText}>{t(lang, "proposeCategory")} *</span>
+              <select className="yak-field" value={category} onChange={(e) => setCategory(e.target.value)}>
                 {CATEGORIES.map((c) => (
                   <option key={c.code} value={c.code}>
                     {lang === "sah" ? c.sah : c.ru}
@@ -416,8 +389,8 @@ function ProposeContent() {
             </label>
           </div>
 
-          <label className="block space-y-1">
-            <span className="text-sm font-semibold">Заголовок инициативы *</span>
+          <label className={label}>
+            <span className={labelText}>{t(lang, "proposeTitleLabel")} *</span>
             <input
               type="text"
               required
@@ -425,187 +398,183 @@ function ProposeContent() {
               maxLength={200}
               className="yak-field"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Например: Освещение двора по ул. Автодорожная, 12"
+              aria-invalid={fieldErrors.title || undefined}
+              aria-describedby={fieldErrors.title ? "title-error" : undefined}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (fieldErrors.title) setFieldErrors((f) => ({ ...f, title: false }));
+              }}
+              placeholder={t(lang, "proposeTitlePlaceholder")}
             />
+            {fieldErrors.title && (
+              <span id="title-error" className={fieldError}>
+                <AlertCircle size={16} aria-hidden />
+                {t(lang, "proposeTitleError")}
+              </span>
+            )}
           </label>
 
           {similarIdeas.length > 0 && (
-            <div className="p-4 rounded-xl bg-[#EBF3FF] border border-[#0052CC]/30 space-y-2">
-              <div className="flex items-center gap-1.5 text-sm font-bold text-[#003D99]">
-                <Sparkles size={16} />
-                <span>Найдены похожие инициативы в Якутске ({similarIdeas.length}):</span>
-              </div>
-              <div className="space-y-2">
+            <div className="space-y-3 rounded-xl border border-yak-primary/30 bg-yak-primary-50 p-4">
+              <p className="flex items-start gap-2 text-base font-bold text-yak-primary-dark">
+                <Sparkles size={18} aria-hidden className="mt-0.5 shrink-0" />
+                <span>{t(lang, "proposeSimilarTitle")}</span>
+              </p>
+              <ul className="space-y-2">
                 {similarIdeas.map((sim) => (
-                  <Link
-                    key={sim.id}
-                    href={`/votes?idea=${sim.id}`}
-                    className="block p-2.5 rounded-lg bg-white border border-[#D1D5DB] hover:border-[#0052CC] transition"
-                  >
-                    <div className="text-sm font-semibold text-[#111827]">
-                      #{sim.id} · {pickLang(lang, sim.title, sim.title_sah)}
-                    </div>
-                    <div className="text-xs text-[#4B5563]">
-                      {pickLang(lang, sim.district_label, sim.district_label_sah)} · Поддержек:{" "}
-                      {sim.support_count}
-                    </div>
-                  </Link>
+                  <li key={sim.id}>
+                    <Link
+                      href={`/votes?idea=${sim.id}`}
+                      className="block rounded-lg border border-yak-border bg-yak-surface p-3 transition hover:border-yak-primary"
+                    >
+                      <span className="block text-base font-semibold text-yak-text break-words">
+                        {pickLang(lang, sim.title, sim.title_sah)}
+                      </span>
+                      <span className="block text-sm text-yak-text-2">
+                        {pickLang(lang, sim.district_label, sim.district_label_sah)} ·{" "}
+                        {tf(lang, "proposeSupports", { n: sim.support_count })}
+                      </span>
+                    </Link>
+                  </li>
                 ))}
-              </div>
+              </ul>
+              <p className="text-sm text-yak-primary-dark">{t(lang, "proposeSimilarHint")}</p>
             </div>
           )}
 
-          <label className="block space-y-1">
-            <span className="text-sm font-semibold">Подробное описание проблемы и решения *</span>
+          <label className={label}>
+            <span className={labelText}>{t(lang, "proposeDescLabel")} *</span>
             <textarea
               required
               minLength={10}
-              rows={4}
+              rows={5}
               className="yak-field"
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Укажите конкретный адрес в Якутске, суть проблемы и предлагаемое решение..."
+              aria-invalid={fieldErrors.description || undefined}
+              aria-describedby={fieldErrors.description ? "desc-error" : undefined}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                if (fieldErrors.description) setFieldErrors((f) => ({ ...f, description: false }));
+              }}
+              placeholder={t(lang, "proposeDescPlaceholder")}
             />
+            {fieldErrors.description && (
+              <span id="desc-error" className={fieldError}>
+                <AlertCircle size={16} aria-hidden />
+                {t(lang, "proposeDescError")}
+              </span>
+            )}
           </label>
 
-          {/* Geo coordinates + interactive mini-map picker */}
-          <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] space-y-3">
+          {/* Point on the mini-map: coordinates stay in state and FormData, residents see only the place. */}
+          <div className="space-y-3 rounded-xl border border-yak-border bg-yak-bg p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-sm font-semibold text-[#111827]">
-                <MapPin size={16} className="text-[#0052CC]" />
-                <span>Точка на карте Якутска (кликните по карте или введите координаты)</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleDistrictChange(districtId)}
-                className="text-xs text-[#0052CC] underline cursor-pointer"
-              >
-                Центр выбранного округа
-              </button>
+              <span className="flex items-center gap-1.5 text-base font-semibold text-yak-text">
+                <MapPin size={18} aria-hidden className="text-yak-primary" />
+                {t(lang, "proposePoint")}
+              </span>
+              <span className="text-sm text-yak-text-2">{t(lang, "proposePointHint")}</span>
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-[1.4fr_1fr] gap-4 items-center">
-              <svg
-                viewBox="0 0 400 220"
-                onClick={handleMiniMapClick}
-                role="img"
-                aria-label="Мини-карта Якутска для выбора координат"
-                className="w-full h-44 rounded-lg border border-[#D1D5DB] bg-[#E8F1FB] cursor-crosshair select-none"
-              >
-                {/* Stylized Lena River */}
-                <path
-                  d="M 290 0 C 275 60, 260 110, 240 160 C 228 190, 220 205, 212 220 L 252 220 C 262 195, 275 160, 290 120 C 308 75, 322 35, 336 0 Z"
-                  fill="#93C5FD"
-                  opacity="0.7"
-                />
-                {/* District dots */}
-                {Object.entries(DISTRICT_COORDS).map(([idStr, c]) => {
-                  const pt = latLonToSvg(c.lat, c.lon);
-                  return (
-                    <circle
-                      key={idStr}
-                      cx={pt.x}
-                      cy={pt.y}
-                      r={Number(idStr) === districtId ? 4 : 2.5}
-                      fill={Number(idStr) === districtId ? "#0052CC" : "#64748B"}
-                      opacity={0.55}
-                    />
-                  );
-                })}
-                {/* Selected pin */}
-                <circle cx={pinPos.x} cy={pinPos.y} r="8" fill="#0052CC" stroke="#ffffff" strokeWidth="2.5" />
-                <text x="10" y="18" fontSize="10" fill="#1E3A8A" fontWeight="600">
-                  ГО «Город Якутск» · кликните для уточнения
-                </text>
-              </svg>
-
-              <div className="space-y-2.5">
-                <label className="block space-y-1">
-                  <span className="text-xs font-semibold text-[#374151]">Широта (latitude)</span>
-                  <input
-                    type="number"
-                    step="0.000001"
-                    className="yak-field text-sm"
-                    value={latitude}
-                    onChange={(e) => setLatitude(e.target.value)}
+            <svg
+              viewBox="0 0 400 220"
+              onClick={handleMiniMapClick}
+              role="img"
+              aria-label={t(lang, "proposeMapLabel")}
+              className="h-48 w-full cursor-crosshair select-none rounded-lg border border-yak-border bg-yak-primary-50 sm:h-56"
+            >
+              <path
+                d="M 290 0 C 275 60, 260 110, 240 160 C 228 190, 220 205, 212 220 L 252 220 C 262 195, 275 160, 290 120 C 308 75, 322 35, 336 0 Z"
+                fill="#93C5FD"
+                opacity="0.7"
+              />
+              {Object.entries(DISTRICT_COORDS).map(([idStr, c]) => {
+                const pt = latLonToSvg(c.lat, c.lon);
+                const current = Number(idStr) === districtId;
+                return (
+                  <circle
+                    key={idStr}
+                    cx={pt.x}
+                    cy={pt.y}
+                    r={current ? 4 : 2.5}
+                    style={{ fill: current ? "var(--yak-primary)" : "#64748B" }}
+                    opacity={0.55}
                   />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-xs font-semibold text-[#374151]">Долгота (longitude)</span>
-                  <input
-                    type="number"
-                    step="0.000001"
-                    className="yak-field text-sm"
-                    value={longitude}
-                    onChange={(e) => setLongitude(e.target.value)}
-                  />
-                </label>
-              </div>
+                );
+              })}
+              <circle cx={pinPos.x} cy={pinPos.y} r="8" style={{ fill: "var(--yak-primary)" }} stroke="#ffffff" strokeWidth="2.5" />
+            </svg>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-base text-yak-text">
+                <CheckCircle2 size={18} aria-hidden className="text-yak-success" />
+                {atCenter ? t(lang, "proposePointCenter") : t(lang, "proposePointMarked")}
+              </span>
+              {!atCenter && (
+                <button
+                  type="button"
+                  onClick={() => handleDistrictChange(districtId)}
+                  className="yak-button yak-button--ghost min-h-10 px-3 text-base"
+                >
+                  <RotateCcw size={16} aria-hidden />
+                  {t(lang, "proposePointReset")}
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Photo upload up to 3 photos <= 5MB JPEG/PNG/WebP */}
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-semibold">
-                Фотографии (до {MAX_PHOTOS} шт., JPEG/PNG/WebP, до 5 МБ; метаданные фото очищаются автоматически)
-              </span>
-              <span className="text-xs text-[#4B5563]">
+          {/* Photos: up to 3, JPEG/PNG/WebP, 5 MB each */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className={labelText}>{t(lang, "proposePhotos")}</span>
+              <span className="text-sm text-yak-text-2">
                 {photos.length} / {MAX_PHOTOS}
               </span>
             </div>
+            <p className="text-sm text-yak-text-2">{t(lang, "proposePhotosHint")}</p>
 
             {photoError && (
-              <div role="alert" className="text-xs text-red-700 font-medium">
+              <p role="alert" className={fieldError}>
+                <AlertCircle size={16} aria-hidden />
                 {photoError}
-              </div>
+              </p>
             )}
 
             <div className="flex flex-wrap items-center gap-3">
               {photos.map((p, idx) => (
-                <div
-                  key={p.previewUrl}
-                  className="relative w-24 h-24 rounded-lg overflow-hidden border border-[#D1D5DB]"
-                >
+                <div key={p.previewUrl} className="relative h-24 w-24 overflow-hidden rounded-lg border border-yak-border">
                   <img
                     src={p.previewUrl}
-                    alt={`Фото ${idx + 1}`}
-                    className="w-full h-full object-cover"
+                    alt={tf(lang, "proposePhotoAlt", { n: idx + 1 })}
+                    className="h-full w-full object-cover"
                   />
                   <button
                     type="button"
                     onClick={() => removePhoto(idx)}
-                    aria-label="Удалить фото"
-                    className="absolute top-1 right-1 p-1 rounded-md bg-black/70 text-white cursor-pointer"
+                    aria-label={t(lang, "proposePhotoRemove")}
+                    className="absolute right-1 top-1 flex h-9 w-9 cursor-pointer items-center justify-center rounded-md bg-black/70 text-white"
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={16} aria-hidden />
                   </button>
                 </div>
               ))}
 
               {photos.length < MAX_PHOTOS && (
-                <label className="yak-button border border-dashed border-[#0052CC] bg-[#EBF3FF]/60 text-[#0052CC] gap-2 text-sm">
-                  <Upload size={16} aria-hidden />
-                  <span>Добавить фото</span>
+                <label className="yak-button yak-button--secondary border-dashed focus-within:outline-3 focus-within:outline-yak-primary">
+                  <Upload size={18} aria-hidden />
+                  <span>{t(lang, "proposePhotoAdd")}</span>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     multiple
                     onChange={handlePhotoSelect}
-                    className="hidden"
+                    className="sr-only"
                   />
                 </label>
               )}
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={submitting || !user}
-            className="yak-button w-full bg-[#0052CC] text-white hover:bg-[#0043A8] text-base"
-          >
-            {submitting ? "Отправка и проверка ИИ..." : "Отправить инициативу на проверку"}
+          <button type="submit" disabled={submitting || !user} className="yak-button yak-button--primary w-full text-lg">
+            {submitting ? t(lang, "proposeSubmitting") : t(lang, "proposeSubmit")}
           </button>
         </form>
       )}
@@ -613,10 +582,19 @@ function ProposeContent() {
   );
 }
 
+function ProposeFallback() {
+  return (
+    <div className="yak-container space-y-6 py-8">
+      <div className="yak-skeleton h-[280px]" />
+      <div className="yak-skeleton h-[560px]" />
+    </div>
+  );
+}
+
 export default function ProposePage() {
   return (
     <PageShell>
-      <Suspense fallback={<div className="yak-container py-10">Загрузка...</div>}>
+      <Suspense fallback={<ProposeFallback />}>
         <ProposeContent />
       </Suspense>
     </PageShell>
