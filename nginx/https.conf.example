@@ -30,7 +30,8 @@ server {
 
     client_max_body_size 10m;
 
-    location /api/surveys/ {
+    # Защита эндпоинтов голосования от всплесков запросов
+    location ~ ^/api/surveys/[^/]+/vote$ {
         limit_req zone=votes_limit burst=10 nodelay;
         proxy_pass http://backend:8000;
         proxy_set_header Host $host;
