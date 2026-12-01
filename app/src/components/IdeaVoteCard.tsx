@@ -1,23 +1,13 @@
 "use client";
 
 import React from "react";
-import { CheckCircle2, MessageSquare, ShieldCheck, ThumbsUp, Vote } from "lucide-react";
+import { CheckCircle2, MapPin, MessageSquare, ShieldCheck, ThumbsUp, Vote } from "lucide-react";
 import type { IdeaOut } from "@/lib/api";
 import { mediaUrl } from "@/lib/api";
 import { useApp } from "@/providers/AppProvider";
-import { categoryLabel, pickLang, statusLabel, t } from "@/lib/i18n";
+import { categoryLabel, pickLang, t } from "@/lib/i18n";
 import { formatYakutskDate } from "@/lib/voting-dates";
-
-const STATUS_STYLE: Record<string, string> = {
-  pending_moderation: "bg-amber-100 text-amber-900",
-  published: "bg-sky-100 text-sky-900",
-  voting: "bg-[#EBF3FF] text-[#0052CC]",
-  planned: "bg-indigo-100 text-indigo-900",
-  in_progress: "bg-teal-100 text-teal-900",
-  completed: "bg-emerald-100 text-emerald-900",
-  rejected: "bg-red-100 text-red-900",
-  merged: "bg-slate-200 text-slate-800",
-};
+import { StatusBadge } from "@/components/StatusBadge";
 
 export function IdeaVoteCard({
   idea,
@@ -34,110 +24,98 @@ export function IdeaVoteCard({
   const title = pickLang(lang, idea.title, idea.title_sah);
   const desc = pickLang(lang, idea.description, idea.description_sah);
   const district = pickLang(lang, idea.district_label, idea.district_label_sah);
-  const badgeClass = STATUS_STYLE[idea.status] || "bg-slate-100 text-slate-800";
 
   return (
-    <article className="yak-card flex flex-col justify-between gap-3 hover:border-[#0052CC]/60 transition-colors">
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className={`px-2.5 py-0.5 rounded-full font-semibold ${badgeClass}`}>
-            {statusLabel(lang, idea.status)}
-          </span>
-          <span className="px-2.5 py-0.5 rounded-full bg-[#F3F4F6] text-[#374151] font-medium">
-            {categoryLabel(lang, idea.category)}
-          </span>
-          <span className="px-2.5 py-0.5 rounded-full bg-[#F3F4F6] text-[#4B5563]">
-            {district}
-          </span>
+    <article className="yak-card yak-card--interactive flex min-w-0 flex-col justify-between gap-4 p-5">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge status={idea.status} />
+          <span className="yak-chip">{categoryLabel(lang, idea.category)}</span>
           {idea.linked_survey_id && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-[#0052CC] font-semibold">
-              <Vote size={12} />
-              <span>Опрос #{idea.linked_survey_id}</span>
+            <span className="yak-badge bg-yak-primary-50 text-yak-primary">
+              <Vote size={14} aria-hidden />
+              {t(lang, "surveyLinked")}
             </span>
           )}
         </div>
 
+        <p className="flex items-center gap-1.5 text-sm font-medium text-yak-text-2">
+          <MapPin size={16} aria-hidden className="shrink-0 text-yak-primary" />
+          <span className="min-w-0 break-words">{district}</span>
+        </p>
+
         <button
           type="button"
           onClick={() => onOpenDetail(idea.id)}
-          className="text-left block w-full group cursor-pointer"
+          className="group block w-full cursor-pointer text-left"
         >
-          <h3 className="text-base font-bold text-[#111827] group-hover:text-[#0052CC] transition-colors">
-            #{idea.id} · {title}
+          <h3 className="line-clamp-2 text-lg font-bold leading-snug text-yak-text break-words transition-colors group-hover:text-yak-primary">
+            {title}
           </h3>
         </button>
 
-        <p
-          onClick={() => onOpenDetail(idea.id)}
-          className="text-sm text-[#4B5563] line-clamp-3 cursor-pointer"
-        >
-          {desc}
-        </p>
+        <p className="line-clamp-3 text-base text-yak-text-2 break-words">{desc}</p>
 
         {idea.photos.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 pt-1">
+          <div className="flex flex-wrap gap-2">
             {idea.photos.map((photo) => (
               <button
                 key={photo.id}
                 type="button"
                 onClick={() => onOpenDetail(idea.id)}
-                className="w-14 h-14 rounded-lg overflow-hidden border border-[#E5E7EB] cursor-pointer"
+                className="h-14 w-14 cursor-pointer overflow-hidden rounded-lg border border-yak-border"
               >
-                <img
-                  src={mediaUrl(photo.url)}
-                  alt={title}
-                  className="w-full h-full object-cover"
-                />
+                <img src={mediaUrl(photo.url)} alt={title} className="h-full w-full object-cover" />
               </button>
             ))}
           </div>
         )}
 
         {idea.official_reply && (
-          <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 flex items-start gap-1.5">
-            <ShieldCheck size={14} className="shrink-0 mt-0.5 text-emerald-700" />
+          <div className="flex items-start gap-2 rounded-lg border border-yak-primary/25 bg-yak-primary-50 p-3 text-sm text-yak-primary-dark">
+            <ShieldCheck size={16} aria-hidden className="mt-0.5 shrink-0" />
             <span className="line-clamp-2">
-              <strong>{t(lang, "officialReply")}:</strong>{" "}
-              {pickLang(lang, idea.official_reply, idea.official_reply_sah)}
+              <strong>{t(lang, "officialReply")}:</strong> {pickLang(lang, idea.official_reply, idea.official_reply_sah)}
             </span>
           </div>
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E5E7EB]">
-        <div className="flex items-center gap-3 text-xs text-[#6B7280]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-yak-border pt-4">
+        <div className="flex items-center gap-3 text-sm text-yak-text-2">
           <span>{formatYakutskDate(idea.created_at)}</span>
           <button
             type="button"
             onClick={() => onOpenDetail(idea.id)}
-            className="inline-flex items-center gap-1 hover:text-[#0052CC] cursor-pointer"
+            aria-label={t(lang, "commentsTitle")}
+            className="inline-flex min-h-10 cursor-pointer items-center gap-1 hover:text-yak-primary"
           >
-            <MessageSquare size={14} />
+            <MessageSquare size={16} aria-hidden />
             <span>{idea.comments_count}</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={supporting || idea.supported_by_me}
             onClick={() => onSupport(idea.id)}
-            className={`yak-button text-xs gap-1.5 border ${
+            aria-pressed={idea.supported_by_me}
+            className={`yak-button px-4 text-base ${
               idea.supported_by_me
-                ? "bg-emerald-600 text-white border-emerald-600"
-                : "bg-white text-[#0052CC] border-[#0052CC] hover:bg-[#EBF3FF]"
+                ? "border-yak-success bg-yak-success-bg text-yak-success disabled:cursor-default disabled:opacity-100"
+                : "yak-button--secondary"
             }`}
           >
-            {idea.supported_by_me ? <CheckCircle2 size={15} /> : <ThumbsUp size={15} />}
+            {idea.supported_by_me ? <CheckCircle2 size={18} aria-hidden /> : <ThumbsUp size={18} aria-hidden />}
             <span>
-              {idea.supported_by_me ? t(lang, "supportedBtn") : t(lang, "supportBtn")} (
-              {idea.support_count})
+              {idea.supported_by_me ? t(lang, "supportedBtn") : t(lang, "supportBtn")} · {idea.support_count}
             </span>
           </button>
           <button
             type="button"
             onClick={() => onOpenDetail(idea.id)}
-            className="yak-button text-xs border border-[#D1D5DB] bg-white text-[#111827]"
+            className="yak-button yak-button--ghost px-4 text-base"
           >
             {t(lang, "openDetails")}
           </button>
