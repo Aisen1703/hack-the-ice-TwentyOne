@@ -9,10 +9,12 @@ import { StateNotice } from "@/components/StateNotice";
 import { StatusBadge, statusColor } from "@/components/StatusBadge";
 import { fetchDistricts, fetchIdeasMap, type DistrictOut, type IdeaMapPinOut } from "@/lib/api";
 import { formatUserError } from "@/lib/errors";
+import { getYandexMapsKey, loadYandexMaps, type YMapsApi, type YMapsMap } from "@/lib/ymaps";
+import { useAccessibility } from "@/providers/AccessibilityProvider";
 import { useApp } from "@/providers/AppProvider";
 import { CATEGORIES, categoryLabel, pickLang, statusLabel, t, tf } from "@/lib/i18n";
 
-const YANDEX_KEY = process.env.NEXT_PUBLIC_YANDEX_MAPS_KEY || "";
+const YANDEX_KEY = getYandexMapsKey();
 
 const FILTER_STATUSES = ["voting", "published", "planned", "in_progress", "completed"];
 const YANDEX_PRESET: Record<string, string> = {
@@ -24,28 +26,9 @@ const YANDEX_PRESET: Record<string, string> = {
   completed: "islands#darkGreenDotIcon",
 };
 
-declare global {
-  interface Window {
-    ymaps?: {
-      ready: (cb: () => void) => void;
-      Map: new (
-        el: HTMLElement,
-        state: { center: [number, number]; zoom: number; controls?: string[] }
-      ) => {
-        geoObjects: { add: (obj: unknown) => void; removeAll: () => void };
-        destroy: () => void;
-      };
-      Placemark: new (
-        coords: [number, number],
-        props: Record<string, string>,
-        opts: Record<string, string>
-      ) => { events: { add: (ev: string, cb: () => void) => void } };
-    };
-  }
-}
-
 export default function MapPage() {
   const { lang } = useApp();
+  const a11y = useAccessibility();
   const [districts, setDistricts] = useState<DistrictOut[]>([]);
   const [pins, setPins] = useState<IdeaMapPinOut[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,11 +41,14 @@ export default function MapPage() {
   const [centerZoom, setCenterZoom] = useState(false);
 
   const ymapsContainerRef = useRef<HTMLDivElement | null>(null);
-  const ymapsInstanceRef = useRef<{
-    geoObjects: { add: (obj: unknown) => void; removeAll: () => void };
-    destroy: () => void;
-  } | null>(null);
-  const [ymapsReady, setYmapsReady] = useState(false);
+  const ymapsInstanceRef = useRef<YMapsMap | null>(null);
+  const centerZoomRef = useRef(centerZoom);
+  centerZoomRef.current = centerZoom;
+  const [ymapsApi, setYmapsApi] = useState<YMapsApi | null>(null);
+  const [ymapsFailed, setYmapsFailed] = useState(false);
+
+  const useYandexMap = Boolean(YANDEX_KEY) && !ymapsFailed && !(a11y.enabled && a11y.hideImages);
+  const showMapContainer = useYandexMap && !loadError;
 
   useEffect(() => {
     // Without districts the filter shows "all 15 districts" and the grid is hidden; pins load separately.
@@ -92,57 +78,81 @@ export default function MapPage() {
     loadPins();
   }, [loadPins]);
 
-  // Optional Yandex Maps API 2.1 when NEXT_PUBLIC_YANDEX_MAPS_KEY is configured
+  // Load Yandex Maps JS API 2.1 when configured and not hidden by GOST a11y mode
   useEffect(() => {
-    if (!YANDEX_KEY || typeof window === "undefined") return;
-    if (window.ymaps) {
-      window.ymaps.ready(() => setYmapsReady(true));
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = `https://api-maps.yandex.ru/2.1/?apikey=${encodeURIComponent(YANDEX_KEY)}&lang=ru_RU`;
-    script.async = true;
-    script.onload = () => {
-      window.ymaps?.ready(() => setYmapsReady(true));
+    if (!useYandexMap || ymapsApi) return;
+    let cancelled = false;
+    loadYandexMaps(YANDEX_KEY)
+      .then((api) => {
+        if (!cancelled) setYmapsApi(api);
+      })
+      .catch(() => {
+        if (!cancelled) setYmapsFailed(true);
+      });
+    return () => {
+      cancelled = true;
     };
-    document.head.appendChild(script);
-  }, []);
+  }, [useYandexMap, ymapsApi]);
 
+  // Create and destroy map instance only when container visibility or API availability changes
   useEffect(() => {
-    if (!YANDEX_KEY || !ymapsReady || !ymapsContainerRef.current || !window.ymaps) return;
-    const ym = window.ymaps;
-    if (!ymapsInstanceRef.current) {
-      ymapsInstanceRef.current = new ym.Map(ymapsContainerRef.current, {
-        center: [62.0272, 129.7321],
-        zoom: 11,
+    if (!showMapContainer || !ymapsApi || !ymapsContainerRef.current) return;
+    try {
+      ymapsInstanceRef.current = new ymapsApi.Map(ymapsContainerRef.current, {
+        center: centerZoomRef.current ? [62.0272, 129.7322] : [62.0272, 129.7321],
+        zoom: centerZoomRef.current ? 13 : 11,
         controls: ["zoomControl", "fullscreenControl"],
       });
+    } catch {
+      setYmapsFailed(true);
+      return;
     }
-    const map = ymapsInstanceRef.current;
-    map.geoObjects.removeAll();
-    for (const pin of pins) {
-      if (pin.latitude === null || pin.longitude === null) continue;
-      const title = pickLang(lang, pin.title, pin.title_sah);
-      const pm = new ym.Placemark(
-        [pin.latitude, pin.longitude],
-        {
-          hintContent: title,
-          balloonContentHeader: title,
-          balloonContentBody: `${pickLang(lang, pin.district_label, pin.district_label_sah)} · ${statusLabel(lang, pin.status)}`,
-        },
-        { preset: YANDEX_PRESET[pin.status] || YANDEX_PRESET.voting }
-      );
-      pm.events.add("click", () => setSelectedPin(pin));
-      map.geoObjects.add(pm);
-    }
-  }, [ymapsReady, pins, lang]);
-
-  useEffect(() => {
     return () => {
       ymapsInstanceRef.current?.destroy();
       ymapsInstanceRef.current = null;
     };
-  }, []);
+  }, [showMapContainer, ymapsApi]);
+
+  // Refresh placemarks without remounting the map container on filter changes
+  useEffect(() => {
+    const map = ymapsInstanceRef.current;
+    if (!showMapContainer || !ymapsApi || !map) return;
+    try {
+      map.geoObjects.removeAll();
+      for (const pin of pins) {
+        if (pin.latitude === null || pin.longitude === null) continue;
+        const title = pickLang(lang, pin.title, pin.title_sah);
+        const pm = new ymapsApi.Placemark(
+          [pin.latitude, pin.longitude],
+          {
+            hintContent: title,
+            balloonContentHeader: title,
+            balloonContentBody: `${pickLang(lang, pin.district_label, pin.district_label_sah)} · ${statusLabel(lang, pin.status)}`,
+          },
+          { preset: YANDEX_PRESET[pin.status] || YANDEX_PRESET.voting }
+        );
+        pm.events.add("click", () => setSelectedPin(pin));
+        map.geoObjects.add(pm);
+      }
+    } catch {
+      setYmapsFailed(true);
+    }
+  }, [showMapContainer, ymapsApi, pins, lang]);
+
+  // Sync Yakutsk center zoom button with Yandex Map
+  useEffect(() => {
+    const map = ymapsInstanceRef.current;
+    if (!showMapContainer || !ymapsApi || !map) return;
+    try {
+      map.setCenter(
+        centerZoom ? [62.0272, 129.7322] : [62.0272, 129.7321],
+        centerZoom ? 13 : 11,
+        { duration: 250 }
+      );
+    } catch {
+      // ignore zoom sync errors
+    }
+  }, [showMapContainer, ymapsApi, centerZoom]);
 
   const hasFilters = districtId !== "all" || category !== "all" || statusFilter !== "all";
 
@@ -232,23 +242,37 @@ export default function MapPage() {
                     </li>
                   ))}
                 </ul>
-                {!YANDEX_KEY && (
-                  <button
-                    type="button"
-                    onClick={() => setCenterZoom(!centerZoom)}
-                    aria-pressed={centerZoom}
-                    className="yak-button yak-button--secondary px-3 text-sm"
-                  >
-                    {centerZoom ? <ZoomOut size={16} aria-hidden /> : <ZoomIn size={16} aria-hidden />}
-                    <span>{centerZoom ? t(lang, "mapZoomOut") : t(lang, "mapZoomIn")}</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setCenterZoom((z) => !z)}
+                  aria-pressed={centerZoom}
+                  className="yak-button yak-button--secondary px-3 text-sm"
+                >
+                  {centerZoom ? <ZoomOut size={16} aria-hidden /> : <ZoomIn size={16} aria-hidden />}
+                  <span>{centerZoom ? t(lang, "mapZoomOut") : t(lang, "mapZoomIn")}</span>
+                </button>
               </div>
 
-              {loading ? (
+              {useYandexMap ? (
+                <div
+                  aria-busy={loading || !ymapsApi}
+                  className="relative h-[320px] w-full overflow-hidden rounded-xl border border-yak-border bg-yak-primary-50 sm:h-[420px]"
+                >
+                  <div ref={ymapsContainerRef} className="h-full w-full" aria-label={t(lang, "mapLabel")} />
+                  {(loading || !ymapsApi) && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="pointer-events-none absolute inset-0 flex items-center justify-center bg-yak-surface/75"
+                    >
+                      <span className="rounded-lg border border-yak-border bg-yak-surface px-4 py-2 text-sm font-semibold text-yak-text">
+                        {t(lang, "loading")}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              ) : loading ? (
                 <div className="yak-skeleton h-[320px] sm:h-[420px]" />
-              ) : YANDEX_KEY ? (
-                <div ref={ymapsContainerRef} className="h-[420px] w-full overflow-hidden rounded-xl border border-yak-border" />
               ) : (
                 <DistrictMap pins={pins} selectedId={selectedPin?.id ?? null} onSelect={setSelectedPin} zoomed={centerZoom} />
               )}

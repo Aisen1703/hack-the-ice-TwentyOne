@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -28,8 +28,18 @@ import {
   type IdeaOut,
 } from "@/lib/api";
 import { formatUserError } from "@/lib/errors";
+import {
+  getYandexMapsKey,
+  loadYandexMaps,
+  type YMapsApi,
+  type YMapsMap,
+  type YMapsPlacemark,
+} from "@/lib/ymaps";
+import { useAccessibility } from "@/providers/AccessibilityProvider";
 import { useApp } from "@/providers/AppProvider";
 import { CATEGORIES, pickLang, t, tf } from "@/lib/i18n";
+
+const YANDEX_KEY = getYandexMapsKey();
 
 const DRAFT_KEY = "yakutsk_propose_draft_v1";
 const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -61,6 +71,7 @@ interface LocalPhoto {
 function ProposeContent() {
   const searchParams = useSearchParams();
   const { lang, user } = useApp();
+  const a11y = useAccessibility();
 
   const [districts, setDistricts] = useState<DistrictOut[]>([]);
   const [category, setCategory] = useState<string>("housing");
@@ -69,6 +80,7 @@ function ProposeContent() {
   const [description, setDescription] = useState("");
   const [latitude, setLatitude] = useState<string>(String(DISTRICT_COORDS[1].lat));
   const [longitude, setLongitude] = useState<string>(String(DISTRICT_COORDS[1].lon));
+  const [pinMoved, setPinMoved] = useState(false);
   const [photos, setPhotos] = useState<LocalPhoto[]>([]);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [draftRestored, setDraftRestored] = useState(false);
@@ -78,6 +90,16 @@ function ProposeContent() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ title?: boolean; description?: boolean }>({});
   const [createdIdea, setCreatedIdea] = useState<IdeaOut | null>(null);
+
+  const [ymapsApi, setYmapsApi] = useState<YMapsApi | null>(null);
+  const [ymapsFailed, setYmapsFailed] = useState(false);
+  const ymapsContainerRef = useRef<HTMLDivElement | null>(null);
+  const ymapsInstanceRef = useRef<YMapsMap | null>(null);
+  const ymapsPlacemarkRef = useRef<YMapsPlacemark | null>(null);
+  const skipNextCenterRef = useRef(false);
+
+  const useYandexMap = Boolean(YANDEX_KEY) && !ymapsFailed && !(a11y.enabled && a11y.hideImages);
+  const mapActive = useYandexMap && !createdIdea;
 
   useEffect(() => {
     fetchDistricts()
@@ -104,6 +126,14 @@ function ProposeContent() {
         if (d.description) setDescription(d.description);
         if (d.latitude) setLatitude(d.latitude);
         if (d.longitude) setLongitude(d.longitude);
+        const dc = DISTRICT_COORDS[d.districtId || 1];
+        if (dc && d.latitude && d.longitude) {
+          const lat = Number.parseFloat(d.latitude);
+          const lon = Number.parseFloat(d.longitude);
+          if (Number.isFinite(lat) && Number.isFinite(lon) && (Math.abs(lat - dc.lat) >= 1e-6 || Math.abs(lon - dc.lon) >= 1e-6)) {
+            setPinMoved(true);
+          }
+        }
         if (d.title || d.description) setDraftRestored(true);
       }
     } catch {
@@ -152,8 +182,93 @@ function ProposeContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const center = DISTRICT_COORDS[districtId] || DISTRICT_COORDS[1];
+  const parsedLat = Number.parseFloat(latitude);
+  const parsedLon = Number.parseFloat(longitude);
+  const safeLat = Number.isFinite(parsedLat) ? parsedLat : center.lat;
+  const safeLon = Number.isFinite(parsedLon) ? parsedLon : center.lon;
+  const latestCoordsRef = useRef({ lat: safeLat, lon: safeLon });
+  latestCoordsRef.current = { lat: safeLat, lon: safeLon };
+
+  // Load Yandex Maps JS API 2.1 when configured and not hidden by GOST a11y mode
+  useEffect(() => {
+    if (!useYandexMap || ymapsApi) return;
+    let cancelled = false;
+    loadYandexMaps(YANDEX_KEY)
+      .then((api) => {
+        if (!cancelled) setYmapsApi(api);
+      })
+      .catch(() => {
+        if (!cancelled) setYmapsFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [useYandexMap, ymapsApi]);
+
+  // Initialize interactive Yandex Map and draggable Placemark
+  useEffect(() => {
+    if (!mapActive || !ymapsApi || !ymapsContainerRef.current) return;
+    const { lat, lon } = latestCoordsRef.current;
+    try {
+      const map = new ymapsApi.Map(ymapsContainerRef.current, {
+        center: [lat, lon],
+        zoom: 13,
+        controls: ["zoomControl"],
+      });
+      const placemark = new ymapsApi.Placemark(
+        [lat, lon],
+        {},
+        { preset: "islands#blueCircleDotIcon", draggable: true }
+      );
+      const applyCoords = (coords: unknown) => {
+        if (!Array.isArray(coords) || coords.length < 2) return;
+        const nextLat = Number(coords[0]);
+        const nextLon = Number(coords[1]);
+        if (!Number.isFinite(nextLat) || !Number.isFinite(nextLon)) return;
+        skipNextCenterRef.current = true;
+        placemark.geometry.setCoordinates([nextLat, nextLon]);
+        setLatitude(nextLat.toFixed(6));
+        setLongitude(nextLon.toFixed(6));
+        setPinMoved(true);
+      };
+      map.events.add("click", (e) => applyCoords(e.get("coords")));
+      placemark.events.add("dragend", () => applyCoords(placemark.geometry.getCoordinates()));
+      map.geoObjects.add(placemark);
+      ymapsInstanceRef.current = map;
+      ymapsPlacemarkRef.current = placemark;
+    } catch {
+      setYmapsFailed(true);
+      return;
+    }
+    return () => {
+      ymapsInstanceRef.current?.destroy();
+      ymapsInstanceRef.current = null;
+      ymapsPlacemarkRef.current = null;
+    };
+  }, [mapActive, ymapsApi]);
+
+  // Sync marker and map center on district change, reset, or draft restore
+  useEffect(() => {
+    const map = ymapsInstanceRef.current;
+    const placemark = ymapsPlacemarkRef.current;
+    if (!mapActive || !ymapsApi || !map || !placemark) return;
+    try {
+      placemark.geometry.setCoordinates([safeLat, safeLon]);
+      if (skipNextCenterRef.current) {
+        skipNextCenterRef.current = false;
+      } else {
+        map.setCenter([safeLat, safeLon], 13, { duration: 250 });
+      }
+    } catch {
+      // ignore sync errors
+    }
+  }, [mapActive, ymapsApi, safeLat, safeLon]);
+
   function handleDistrictChange(nextId: number) {
     setDistrictId(nextId);
+    setPinMoved(false);
+    skipNextCenterRef.current = false;
     const coords = DISTRICT_COORDS[nextId];
     if (coords) {
       setLatitude(coords.lat.toFixed(6));
@@ -169,6 +284,7 @@ function ProposeContent() {
     const lat = MAP_BOUNDS.maxLat - ry * (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat);
     setLatitude(lat.toFixed(6));
     setLongitude(lon.toFixed(6));
+    setPinMoved(true);
   }
 
   function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
@@ -254,15 +370,9 @@ function ProposeContent() {
     }
   }
 
-  const parsedLat = Number.parseFloat(latitude);
-  const parsedLon = Number.parseFloat(longitude);
-  const pinPos =
-    Number.isFinite(parsedLat) && Number.isFinite(parsedLon)
-      ? latLonToSvg(parsedLat, parsedLon)
-      : latLonToSvg(62.0339, 129.7331);
-  const center = DISTRICT_COORDS[districtId];
+  const pinPos = latLonToSvg(safeLat, safeLon);
   const atCenter =
-    !center || (Math.abs(parsedLat - center.lat) < 1e-6 && Math.abs(parsedLon - center.lon) < 1e-6);
+    !pinMoved && Math.abs(safeLat - center.lat) < 1e-6 && Math.abs(safeLon - center.lon) < 1e-6;
 
   const benefits = [
     { Icon: Clock, title: t(lang, "card1Title"), desc: t(lang, "card1Desc") },
@@ -475,34 +585,54 @@ function ProposeContent() {
               </span>
               <span className="text-sm text-yak-text-2">{t(lang, "proposePointHint")}</span>
             </div>
-            <svg
-              viewBox="0 0 400 220"
-              onClick={handleMiniMapClick}
-              role="img"
-              aria-label={t(lang, "proposeMapLabel")}
-              className="h-48 w-full cursor-crosshair select-none rounded-lg border border-yak-border bg-yak-primary-50 sm:h-56"
-            >
-              <path
-                d="M 290 0 C 275 60, 260 110, 240 160 C 228 190, 220 205, 212 220 L 252 220 C 262 195, 275 160, 290 120 C 308 75, 322 35, 336 0 Z"
-                fill="#93C5FD"
-                opacity="0.7"
-              />
-              {Object.entries(DISTRICT_COORDS).map(([idStr, c]) => {
-                const pt = latLonToSvg(c.lat, c.lon);
-                const current = Number(idStr) === districtId;
-                return (
-                  <circle
-                    key={idStr}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={current ? 4 : 2.5}
-                    style={{ fill: current ? "var(--yak-primary)" : "#64748B" }}
-                    opacity={0.55}
-                  />
-                );
-              })}
-              <circle cx={pinPos.x} cy={pinPos.y} r="8" style={{ fill: "var(--yak-primary)" }} stroke="#ffffff" strokeWidth="2.5" />
-            </svg>
+            {useYandexMap ? (
+              <div
+                aria-busy={!ymapsApi}
+                className="relative h-[280px] w-full overflow-hidden rounded-lg border border-yak-border bg-yak-primary-50"
+              >
+                <div ref={ymapsContainerRef} className="h-full w-full" aria-label={t(lang, "proposeMapLabel")} />
+                {!ymapsApi && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="pointer-events-none absolute inset-0 flex items-center justify-center bg-yak-surface/75"
+                  >
+                    <span className="rounded-lg border border-yak-border bg-yak-surface px-4 py-2 text-sm font-semibold text-yak-text">
+                      {t(lang, "loading")}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <svg
+                viewBox="0 0 400 220"
+                onClick={handleMiniMapClick}
+                role="img"
+                aria-label={t(lang, "proposeMapLabel")}
+                className="h-48 w-full cursor-crosshair select-none rounded-lg border border-yak-border bg-yak-primary-50 sm:h-56"
+              >
+                <path
+                  d="M 290 0 C 275 60, 260 110, 240 160 C 228 190, 220 205, 212 220 L 252 220 C 262 195, 275 160, 290 120 C 308 75, 322 35, 336 0 Z"
+                  fill="#93C5FD"
+                  opacity="0.7"
+                />
+                {Object.entries(DISTRICT_COORDS).map(([idStr, c]) => {
+                  const pt = latLonToSvg(c.lat, c.lon);
+                  const current = Number(idStr) === districtId;
+                  return (
+                    <circle
+                      key={idStr}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={current ? 4 : 2.5}
+                      style={{ fill: current ? "var(--yak-primary)" : "#64748B" }}
+                      opacity={0.55}
+                    />
+                  );
+                })}
+                <circle cx={pinPos.x} cy={pinPos.y} r="8" style={{ fill: "var(--yak-primary)" }} stroke="#ffffff" strokeWidth="2.5" />
+              </svg>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-base text-yak-text">
                 <CheckCircle2 size={18} aria-hidden className="text-yak-success" />
