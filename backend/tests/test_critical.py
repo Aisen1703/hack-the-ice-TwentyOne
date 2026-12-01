@@ -651,3 +651,74 @@ async def test_surveys_no_redirect_and_trailing_slash_preserves_https_scheme(cli
     )
     assert r_slash.status_code == 307
     assert r_slash.headers["location"] == "https://87-239-110-171.sslip.io/api/surveys"
+
+
+@pytest.mark.asyncio
+async def test_find_duplicate_ideas_postgresql_avoids_ambiguous_null_param():
+    from types import SimpleNamespace
+    from app.moderation import find_duplicate_ideas
+
+    executed: list[tuple[str, dict]] = []
+
+    class FakeResult:
+        def fetchall(self):
+            return []
+
+        def all(self):
+            return []
+
+    class FakePgSession:
+        bind = SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
+
+        async def execute(self, stmt, params=None):
+            executed.append((str(stmt), dict(params or {})))
+            return FakeResult()
+
+    await find_duplicate_ideas(
+        FakePgSession(),  # type: ignore[arg-type]
+        district_id=1,
+        title="test123",
+        description="Хочу протестировать функционал",
+        exclude_idea_id=None,
+    )
+    sql_no_excl, params_no_excl = executed[0]
+    assert ":exclude_id" not in sql_no_excl
+    assert "IS NULL" not in sql_no_excl.upper()
+    assert "exclude_id" not in params_no_excl
+
+    executed.clear()
+    await find_duplicate_ideas(
+        FakePgSession(),  # type: ignore[arg-type]
+        district_id=1,
+        title="test123",
+        description="Хочу протестировать функционал",
+        exclude_idea_id=7,
+    )
+    sql_with_excl, params_with_excl = executed[0]
+    assert "id != :exclude_id" in sql_with_excl
+    assert params_with_excl["exclude_id"] == 7
+
+
+@pytest.mark.asyncio
+async def test_seed_syncs_postgresql_sequences():
+    from types import SimpleNamespace
+    from app.seed import sync_postgres_sequences
+
+    executed_sql: list[str] = []
+
+    class FakeSession:
+        def __init__(self, dialect_name: str):
+            self.bind = SimpleNamespace(dialect=SimpleNamespace(name=dialect_name))
+
+        async def execute(self, stmt, params=None):
+            executed_sql.append(str(stmt))
+            return SimpleNamespace()
+
+    await sync_postgres_sequences(FakeSession("sqlite"))  # type: ignore[arg-type]
+    assert executed_sql == []
+
+    await sync_postgres_sequences(FakeSession("postgresql"))  # type: ignore[arg-type]
+    joined = "\n".join(executed_sql)
+    for table in ("districts", "users", "ideas", "surveys"):
+        assert f"pg_get_serial_sequence('{table}', 'id')" in joined
+

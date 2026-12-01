@@ -2,7 +2,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import REPO_ROOT, settings
@@ -877,4 +877,19 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
             ]
         )
 
+    await sync_postgres_sequences(db)
     await db.commit()
+
+
+async def sync_postgres_sequences(db: AsyncSession) -> None:
+    """Advance PostgreSQL SERIAL sequences after explicit-id seed inserts."""
+    dialect = db.bind.dialect.name if db.bind is not None else "sqlite"
+    if dialect != "postgresql":
+        return
+    for table in ("districts", "users", "ideas", "surveys"):
+        await db.execute(
+            text(
+                f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), "
+                f"COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM {table}"
+            )
+        )

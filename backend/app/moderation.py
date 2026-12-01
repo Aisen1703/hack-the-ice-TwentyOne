@@ -104,27 +104,28 @@ async def find_duplicate_ideas(
 
     # 1. Textual duplicate check (pg_trgm on PostgreSQL, Python trigram fallback on SQLite)
     if dialect == "postgresql":
+        # Omit :exclude_id when None so asyncpg doesn't fail with AmbiguousParameterError on ($3 IS NULL)
+        exclude_clause = "AND id != :exclude_id" if exclude_idea_id is not None else ""
         sql = text(
-            """
+            f"""
             SELECT id, title, similarity(title || ' ' || description, :q) AS sim
             FROM ideas
             WHERE district_id = :district_id
               AND status NOT IN ('rejected', 'merged')
-              AND (:exclude_id IS NULL OR id != :exclude_id)
+              {exclude_clause}
               AND similarity(title || ' ' || description, :q) >= :threshold
             ORDER BY sim DESC
             LIMIT 5
             """
         )
-        res = await db.execute(
-            sql,
-            {
-                "q": query_text,
-                "district_id": district_id,
-                "exclude_id": exclude_idea_id,
-                "threshold": threshold,
-            },
-        )
+        params: dict[str, Any] = {
+            "q": query_text,
+            "district_id": district_id,
+            "threshold": threshold,
+        }
+        if exclude_idea_id is not None:
+            params["exclude_id"] = exclude_idea_id
+        res = await db.execute(sql, params)
         for row in res.fetchall():
             candidates[row.id] = {
                 "idea_id": row.id,
