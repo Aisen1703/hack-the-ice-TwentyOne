@@ -1,18 +1,18 @@
 # Сводная матрица тестирования проекта
 
-Единый реестр всех **25 автотестов** (`17` Pytest + `8` Frontend `tsx`), **6 живых E2E-сценариев** на боевом HTTPS-стенде `https://87-239-110-171.sslip.io` и чеклиста ручной проверки мобильной версии `360px` / доступности ГОСТ 60+.
+Единый реестр всех **29 автотестов** (`21` Pytest + `8` Frontend `tsx`), **6 живых E2E-сценариев** на боевом HTTPS-стенде `https://87-239-110-171.sslip.io` и чеклиста ручной проверки мобильной версии `360px` / доступности ГОСТ 60+.
 
 ## 1. Команды запуска автотестов
 
 | Контур | Команда (из корня репозитория) | Покрытие |
 |---|---|---|
-| **Backend (Pytest)** | `cd backend && .\.venv\Scripts\pytest.exe -v` *(Windows)* / `cd backend && pytest -v` *(Linux/macOS)* | `17` тестов ([`backend/tests/test_critical.py`](../backend/tests/test_critical.py)) |
+| **Backend (Pytest)** | `cd backend && .\.venv\Scripts\pytest.exe -v` *(Windows)* / `cd backend && pytest -v` *(Linux/macOS)* | `21` тест ([`backend/tests/test_critical.py`](../backend/tests/test_critical.py)) |
 | **Frontend (tsx)** | `cd app && npx tsx src/lib/phone.test.ts && npx tsx src/lib/errors.test.ts && npx tsx src/lib/storefront.test.ts && npx tsx src/lib/ymaps.test.ts` | `8` тестов (`3` скрипта + `5` субтестов `node:test`) |
 | **Typecheck + Build** | `cd app && npm run typecheck && npm run build` | Типы TypeScript и production-сборка Next.js 15 |
 
 ---
 
-## 2. Backend-тесты (`pytest` — 17 тестов)
+## 2. Backend-тесты (`pytest` — 21 тест)
 
 | ID | Слой | Тест и ссылка | Что проверяет | Ожидаемый результат | Команда запуска |
 |---|---|---|---|---|---|
@@ -33,6 +33,10 @@
 | BE-15 | Backend | [`test_find_duplicate_ideas_postgresql_avoids_ambiguous_null_param`](../backend/tests/test_critical.py#L657-L699) | SQL-запрос `pg_trgm` при `exclude_idea_id=None` и заданном `id` (защита от `asyncpg AmbiguousParameterError`) | При `None` отсутствует `:exclude_id` и `IS NULL`; при `7` передаётся `exclude_id=7` | `pytest -v -k test_find_duplicate_ideas_postgresql_avoids_ambiguous_null_param` |
 | BE-16 | Backend | [`test_seed_syncs_postgresql_sequences`](../backend/tests/test_critical.py#L703-L723) | Сдвиг `SERIAL`-последовательностей PostgreSQL через `sync_postgres_sequences` после сидинга | Для `sqlite` ничего не выполняется, для `postgresql` вызывается `pg_get_serial_sequence` | `pytest -v -k test_seed_syncs_postgresql_sequences` |
 | BE-17 | Backend | [`test_llm_adapter_reads_deepseek_env_and_parses_markdown_json`](../backend/tests/test_critical.py#L727-L834) | Поддержка `DEEPSEEK_*` env-переменных, разбор ` ```json ` и откат в `local-fallback` при невалидном JSON | Разбор `RU/Саха` черновика при `polza.ai`/`deepseek`, при битом JSON — `local-fallback` | `pytest -v -k test_llm_adapter_reads_deepseek_env_and_parses_markdown_json` |
+| BE-18 | Backend | [`test_nginx_security_headers_and_ddos_hardening`](../backend/tests/test_critical.py#L837-L860) | Заголовки безопасности (`HSTS`, `nosniff`, `SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy`), `server_tokens off`, `limit_conn` и таймауты в `nginx.conf` / `https.conf.example` | Все обязательные директивы DDoS и security-заголовки присутствуют | `pytest -v -k test_nginx_security_headers_and_ddos_hardening` |
+| BE-19 | Backend | [`test_moderator_endpoints_reject_anonymous_and_resident_tokens`](../backend/tests/test_critical.py#L864-L886) | RBAC-защита всех модераторских эндпоинтов (`/api/moderator/*`) от анонимных запросов и токенов обычного жителя | Анонимный запрос → `401`, токен жителя → `403` | `pytest -v -k test_moderator_endpoints_reject_anonymous_and_resident_tokens` |
+| BE-20 | Backend | [`test_cors_origins_env_and_no_wildcard_with_credentials`](../backend/tests/test_critical.py#L889-L910) | Парсинг `CORS_ORIGINS` / `ALLOWED_ORIGINS` и запрет сочетания `allow_origins=["*"]` с `allow_credentials=True` | Дефолтные/env origins без `*`, при `*` флаг `allow_credentials=False` | `pytest -v -k test_cors_origins_env_and_no_wildcard_with_credentials` |
+| BE-21 | Backend | [`test_photo_upload_validation_path_traversal_and_size_limit`](../backend/tests/test_critical.py#L914-L943) | Валидация загружаемых фото: path traversal (`../../evil.jpg`), расширение (`shell.php`), поддельный payload и лимит `5 МБ` | Все 4 некорректных файла отклоняются с `400 Bad Request` | `pytest -v -k test_photo_upload_validation_path_traversal_and_size_limit` |
 
 ---
 

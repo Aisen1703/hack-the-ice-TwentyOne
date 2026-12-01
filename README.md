@@ -7,7 +7,7 @@
 > **Навигация для жюри и разработчиков:**
 > - [Путеводитель по архитектуре и коду](docs/ARCHITECTURE_TOUR.md) (9 слоёв, карта ключевых файлов и hotspots)
 > - [Трассировка одного голоса](docs/VOTE_TRACE.md) (от клика в UI до `UNIQUE` в PostgreSQL, `point_events` и `vote_audit_attempts`)
-> - [Сводная матрица тестов](docs/TEST_MATRIX.md) (`17` Pytest + `8` Frontend `tsx` + `6` живых E2E на HTTPS-стенде)
+> - [Сводная матрица тестов](docs/TEST_MATRIX.md) (`29` автотестов: `21` Pytest + `8` Frontend `tsx` + `6` живых E2E на HTTPS-стенде)
 
 ---
 
@@ -289,7 +289,7 @@ docker compose exec backend python scripts/download_models.py
 ├── backend/                 # FastAPI + SQLAlchemy 2.0 async + Alembic + 3-слойный ИИ
 │   ├── alembic/             # Явные миграции (11 таблиц, pg_trgm, UNIQUE антинакрутка)
 │   ├── scripts/             # download_models.py — загрузка ONNX-весов ruBERT и NSFW
-│   ├── tests/               # 17 тестов pytest (антинакрутка, Haversine, EXIF, рейтинг, ONNX, LLM)
+│   ├── tests/               # 21 тест pytest (антинакрутка, RBAC/CORS/Nginx ИБ, Haversine, EXIF, рейтинг, ONNX, LLM)
 │   └── Dockerfile           # Python 3.12 Slim + Alembic + Uvicorn
 ├── docs/                    # ARCHITECTURE_TOUR.md, VOTE_TRACE.md, TEST_MATRIX.md
 ├── nginx/                   # nginx.conf + https.conf.example (Certbot / Let's Encrypt)
@@ -301,7 +301,7 @@ docker compose exec backend python scripts/download_models.py
 Запуск автотестов и проверки сборки (подробная таблица — в [docs/TEST_MATRIX.md](docs/TEST_MATRIX.md)):
 
 ```powershell
-# Бэкенд (17 тестов Pytest)
+# Бэкенд (21 тест Pytest)
 cd backend; .\.venv\Scripts\pytest.exe -v
 
 # Фронтенд (8 тестов tsx + TypeScript + production build)
