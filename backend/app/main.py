@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
-from app.config import settings
+from app.config import resolve_cors_settings, settings
 from app.db import SessionLocal, init_db
 from app.routers import auth, moderator, public
 from app.seed import seed_database
@@ -31,11 +31,11 @@ app = FastAPI(
 
 app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
 
-origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+origins, allow_credentials = resolve_cors_settings(settings.cors_origins)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins or ["*"],
-    allow_credentials=True,
+    allow_origins=origins,
+    allow_credentials=allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )

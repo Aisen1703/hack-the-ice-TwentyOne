@@ -834,3 +834,113 @@ async def test_llm_adapter_reads_deepseek_env_and_parses_markdown_json(monkeypat
     assert fb["ai_draft_unavailable"] is True
 
 
+def test_nginx_security_headers_and_ddos_hardening():
+    repo_root = Path(__file__).resolve().parents[2]
+    required_common = [
+        "limit_conn_zone $binary_remote_addr zone=conn_limit:10m;",
+        "limit_conn conn_limit 30;",
+        "limit_req_status 429;",
+        "limit_conn_status 429;",
+        "client_header_timeout 10s;",
+        "client_body_timeout 15s;",
+        "send_timeout 15s;",
+        "keepalive_timeout 30s;",
+        "server_tokens off;",
+        'add_header X-Content-Type-Options "nosniff" always;',
+        'add_header X-Frame-Options "SAMEORIGIN" always;',
+        'add_header Referrer-Policy "strict-origin-when-cross-origin" always;',
+        'add_header Permissions-Policy "camera=(), microphone=(), geolocation=(self)" always;',
+    ]
+    for name in ("nginx.conf", "https.conf.example"):
+        text = (repo_root / "nginx" / name).read_text(encoding="utf-8")
+        for directive in required_common:
+            assert directive in text, f"{name} missing required directive: {directive}"
+
+    https_text = (repo_root / "nginx" / "https.conf.example").read_text(encoding="utf-8")
+    assert 'add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;' in https_text
+
+
+@pytest.mark.asyncio
+async def test_moderator_endpoints_reject_anonymous_and_resident_tokens(client):
+    resident_token, _ = await _login_sms(client, "+79145550199", "Обычный Житель")
+    resident_headers = {"Authorization": f"Bearer {resident_token}"}
+
+    endpoints = [
+        ("GET", "/api/moderator/ideas/pending", None),
+        ("GET", "/api/moderator/audit/1", None),
+        ("POST", "/api/moderator/ideas/1/publish", {"create_survey": False}),
+        ("POST", "/api/moderator/ideas/1/reject", {"reason": "Проверка доступа"}),
+        (
+            "POST",
+            "/api/moderator/surveys",
+            {"question": "Тест опроса доступа", "options": ["Да", "Нет"]},
+        ),
+        ("PATCH", "/api/moderator/surveys/1", {"decision_text": "Тест"}),
+        ("GET", "/api/moderator/comments/pending", None),
+    ]
+    for method, url, body in endpoints:
+        anon_resp = await client.request(method, url, json=body)
+        assert anon_resp.status_code == 401, f"{method} {url} anon returned {anon_resp.status_code}"
+
+        res_resp = await client.request(method, url, json=body, headers=resident_headers)
+        assert res_resp.status_code == 403, f"{method} {url} resident returned {res_resp.status_code}"
+
+
+def test_cors_origins_env_and_no_wildcard_with_credentials(monkeypatch):
+    from app.config import Settings, resolve_cors_settings
+
+    # Default includes local dev and prod origin without wildcard
+    default_cfg = Settings(_env_file=None)
+    origins, allow_creds = resolve_cors_settings(default_cfg.cors_origins)
+    assert "http://localhost:3000" in origins
+    assert "https://87-239-110-171.sslip.io" in origins
+    assert "*" not in origins
+    assert allow_creds is True
+
+    # Supports ALLOWED_ORIGINS alias
+    monkeypatch.setenv("ALLOWED_ORIGINS", "https://example.org, http://localhost:3000")
+    alias_cfg = Settings(_env_file=None)
+    origins2, allow_creds2 = resolve_cors_settings(alias_cfg.cors_origins)
+    assert origins2 == ["https://example.org", "http://localhost:3000"]
+    assert allow_creds2 is True
+
+    # Never combines allow_origins=["*"] with allow_credentials=True
+    wildcard_origins, wildcard_creds = resolve_cors_settings("*")
+    assert wildcard_origins == ["*"]
+    assert wildcard_creds is False
+
+
+@pytest.mark.asyncio
+async def test_photo_upload_validation_path_traversal_and_size_limit(client):
+    token, _ = await _login_sms(client, "+79145550288", "Тест Фото")
+    headers = {"Authorization": f"Bearer {token}"}
+    base_data = {
+        "district_id": "1",
+        "category": "roads",
+        "title": "Проверка безопасности загрузки фото",
+        "description": "Тестирование фильтрации имени файла, расширения, размера и содержимого.",
+    }
+
+    img = Image.new("RGB", (16, 16), color=(10, 20, 30))
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG")
+    valid_jpg = buf.getvalue()
+
+    bad_files = [
+        ("../../evil.jpg", valid_jpg, "image/jpeg"),
+        ("shell.php", valid_jpg, "image/jpeg"),
+        ("fake.jpg", b"not-an-image-payload", "image/jpeg"),
+        ("huge.jpg", b"x" * (5 * 1024 * 1024 + 1), "image/jpeg"),
+    ]
+    for fname, content, ctype in bad_files:
+        rate_limiter.reset()
+        resp = await client.post(
+            "/api/ideas",
+            data=base_data,
+            files=[("photos", (fname, content, ctype))],
+            headers=headers,
+        )
+        assert resp.status_code == 400, f"{fname} should be rejected with 400, got {resp.status_code}"
+
+
+

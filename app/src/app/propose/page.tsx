@@ -70,8 +70,9 @@ interface LocalPhoto {
 
 function ProposeContent() {
   const searchParams = useSearchParams();
-  const { lang, user } = useApp();
+  const { lang, user, myDistrictId } = useApp();
   const a11y = useAccessibility();
+  const restoredDraftDistrictRef = useRef(false);
 
   const [districts, setDistricts] = useState<DistrictOut[]>([]);
   const [category, setCategory] = useState<string>("housing");
@@ -121,7 +122,10 @@ function ProposeContent() {
           longitude?: string;
         };
         if (d.category) setCategory(d.category);
-        if (d.districtId) setDistrictId(d.districtId);
+        if (d.districtId && (d.title || d.description)) {
+          setDistrictId(d.districtId);
+          restoredDraftDistrictRef.current = true;
+        }
         if (d.title) setTitle(d.title);
         if (d.description) setDescription(d.description);
         if (d.latitude) setLatitude(d.latitude);
@@ -132,6 +136,10 @@ function ProposeContent() {
           const lon = Number.parseFloat(d.longitude);
           if (Number.isFinite(lat) && Number.isFinite(lon) && (Math.abs(lat - dc.lat) >= 1e-6 || Math.abs(lon - dc.lon) >= 1e-6)) {
             setPinMoved(true);
+            if (d.districtId) {
+              setDistrictId(d.districtId);
+              restoredDraftDistrictRef.current = true;
+            }
           }
         }
         if (d.title || d.description) setDraftRestored(true);
@@ -145,6 +153,16 @@ function ProposeContent() {
       setCategory(qCat);
     }
   }, [searchParams]);
+
+  // Apply resident's saved "My district" by default unless a draft already set one
+  useEffect(() => {
+    if (myDistrictId && !restoredDraftDistrictRef.current && DISTRICT_COORDS[myDistrictId]) {
+      setDistrictId(myDistrictId);
+      setLatitude(DISTRICT_COORDS[myDistrictId].lat.toFixed(6));
+      setLongitude(DISTRICT_COORDS[myDistrictId].lon.toFixed(6));
+      setPinMoved(false);
+    }
+  }, [myDistrictId]);
 
   // Autosave draft to localStorage
   useEffect(() => {
@@ -266,6 +284,7 @@ function ProposeContent() {
   }, [mapActive, ymapsApi, safeLat, safeLon]);
 
   function handleDistrictChange(nextId: number) {
+    restoredDraftDistrictRef.current = true;
     setDistrictId(nextId);
     setPinMoved(false);
     skipNextCenterRef.current = false;

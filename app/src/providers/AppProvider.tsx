@@ -17,11 +17,20 @@ import {
 import type { Lang } from "@/lib/i18n";
 
 const LANG_STORAGE_KEY = "yakutsk_lang_v1";
+const MY_DISTRICT_STORAGE_KEY = "yakutsk_my_district_v1";
+
+function parseStoredDistrictId(raw: string | null): number | null {
+  if (!raw) return null;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 15 ? parsed : null;
+}
 
 interface AppContextValue {
   lang: Lang;
   setLang: (next: Lang) => void;
   toggleLang: () => void;
+  myDistrictId: number | null;
+  setMyDistrictId: (next: number | null) => void;
   token: string | null;
   user: UserOut | null;
   authReady: boolean;
@@ -34,9 +43,24 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>("ru");
+  const [myDistrictId, setMyDistrictIdState] = useState<number | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserOut | null>(null);
   const [authReady, setAuthReady] = useState(false);
+
+  const setMyDistrictId = useCallback((next: number | null) => {
+    const valid = next !== null && Number.isInteger(next) && next >= 1 && next <= 15 ? next : null;
+    setMyDistrictIdState(valid);
+    try {
+      if (valid === null) {
+        localStorage.removeItem(MY_DISTRICT_STORAGE_KEY);
+      } else {
+        localStorage.setItem(MY_DISTRICT_STORAGE_KEY, String(valid));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   const setLang = useCallback((next: Lang) => {
     setLangState(next);
@@ -102,6 +126,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         document.documentElement.lang = savedLang;
       }
 
+      setMyDistrictIdState(parseStoredDistrictId(localStorage.getItem(MY_DISTRICT_STORAGE_KEY)));
+
       const savedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
       const savedUserRaw = localStorage.getItem(USER_STORAGE_KEY);
       if (savedToken) {
@@ -145,6 +171,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         lang,
         setLang,
         toggleLang,
+        myDistrictId,
+        setMyDistrictId,
         token,
         user,
         authReady,
