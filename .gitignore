@@ -18,4 +18,5 @@ backend/onnx_models/
 *.onnx
 backend/uploads/*
 !backend/uploads/.gitkeep
+.ua/
 
