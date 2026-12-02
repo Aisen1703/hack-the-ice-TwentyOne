@@ -5,6 +5,8 @@ from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response, status
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -89,6 +91,261 @@ def _csv_safe(value: Any) -> str:
 def _fmt_ykt(dt: datetime) -> str:
     aware = dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
     return aware.astimezone(YAKUTSK_TZ).strftime("%d.%m.%Y %H:%M (UTC+9)")
+
+
+def _protocol_status_ru(status_val: str) -> str:
+    return "Активен" if status_val == "active" else "Завершён"
+
+
+_XLSX_THIN = Side(style="thin", color="CBD5E1")
+_XLSX_SIGN_LINE = Side(style="thin", color="1E3A5F")
+_XLSX_BORDER = Border(left=_XLSX_THIN, right=_XLSX_THIN, top=_XLSX_THIN, bottom=_XLSX_THIN)
+_XLSX_BANNER_FILL = PatternFill("solid", fgColor="1E3A5F")
+_XLSX_SECTION_FILL = PatternFill("solid", fgColor="EFF4F9")
+_XLSX_HEADER_FILL = PatternFill("solid", fgColor="D9E4F0")
+_XLSX_TOTAL_FILL = PatternFill("solid", fgColor="F1F5F9")
+_XLSX_BANNER_FONT = Font(name="Calibri", size=13, bold=True, color="FFFFFF")
+_XLSX_SECTION_FONT = Font(name="Calibri", size=11, bold=True, color="1E3A5F")
+_XLSX_HEADER_FONT = Font(name="Calibri", size=10, bold=True, color="1E3A5F")
+_XLSX_LABEL_FONT = Font(name="Calibri", size=10, bold=True, color="1E293B")
+_XLSX_BODY_FONT = Font(name="Calibri", size=10, bold=False, color="0F172A")
+_XLSX_TOTAL_FONT = Font(name="Calibri", size=10, bold=True, color="0F172A")
+_XLSX_MUTED_FONT = Font(name="Calibri", size=9, italic=True, color="475569")
+_XLSX_ALIGN_LEFT = Alignment(horizontal="left", vertical="center", wrap_text=True)
+_XLSX_ALIGN_RIGHT = Alignment(horizontal="right", vertical="center")
+_XLSX_ALIGN_CENTER = Alignment(horizontal="center", vertical="center")
+
+
+def _xlsx_row_height(text_val: str, chars_per_line: int = 46, min_height: int = 20) -> int:
+    lines = max(1, (len(text_val) + chars_per_line - 1) // chars_per_line)
+    return max(min_height, lines * 15 + 6)
+
+
+def _write_xlsx_section_title(ws: Any, row: int, title: str, end_col: int = 3) -> int:
+    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=end_col)
+    for col in range(1, end_col + 1):
+        cell = ws.cell(row=row, column=col)
+        cell.fill = _XLSX_SECTION_FILL
+        cell.border = _XLSX_BORDER
+    head = ws.cell(row=row, column=1, value=title)
+    head.font = _XLSX_SECTION_FONT
+    head.alignment = _XLSX_ALIGN_LEFT
+    ws.row_dimensions[row].height = 22
+    return row + 1
+
+
+def _write_xlsx_pct_block(
+    ws: Any,
+    row: int,
+    section_title: str,
+    col1_title: str,
+    rows_data: list[tuple[str, int, float]],
+    total_votes: int,
+) -> int:
+    row = _write_xlsx_section_title(ws, row, section_title, end_col=3)
+    for col, title, align in (
+        (1, col1_title, _XLSX_ALIGN_LEFT),
+        (2, "Голосов", _XLSX_ALIGN_RIGHT),
+        (3, "Доля", _XLSX_ALIGN_RIGHT),
+    ):
+        c = ws.cell(row=row, column=col, value=title)
+        c.fill = _XLSX_HEADER_FILL
+        c.font = _XLSX_HEADER_FONT
+        c.border = _XLSX_BORDER
+        c.alignment = align
+    ws.row_dimensions[row].height = 20
+    row += 1
+
+    for label, cnt, pct in rows_data:
+        safe_label = _csv_safe(label)
+        c1 = ws.cell(row=row, column=1, value=safe_label)
+        c1.font = _XLSX_BODY_FONT
+        c1.alignment = _XLSX_ALIGN_LEFT
+        c1.border = _XLSX_BORDER
+
+        c2 = ws.cell(row=row, column=2, value=int(cnt))
+        c2.font = _XLSX_BODY_FONT
+        c2.alignment = _XLSX_ALIGN_RIGHT
+        c2.number_format = "#,##0"
+        c2.border = _XLSX_BORDER
+
+        c3 = ws.cell(row=row, column=3, value=round(float(pct) / 100.0, 6))
+        c3.font = _XLSX_BODY_FONT
+        c3.alignment = _XLSX_ALIGN_RIGHT
+        c3.number_format = "0.0%"
+        c3.border = _XLSX_BORDER
+
+        ws.row_dimensions[row].height = _xlsx_row_height(safe_label)
+        row += 1
+
+    for col, val, fmt, align in (
+        (1, "Итого", None, _XLSX_ALIGN_LEFT),
+        (2, int(total_votes), "#,##0", _XLSX_ALIGN_RIGHT),
+        (3, 1.0 if total_votes > 0 else 0.0, "0.0%", _XLSX_ALIGN_RIGHT),
+    ):
+        c = ws.cell(row=row, column=col, value=val)
+        c.fill = _XLSX_TOTAL_FILL
+        c.font = _XLSX_TOTAL_FONT
+        c.alignment = align
+        c.border = _XLSX_BORDER
+        if fmt:
+            c.number_format = fmt
+    ws.row_dimensions[row].height = 21
+    return row + 2
+
+
+def _build_protocol_xlsx(proto: SurveyProtocolOut) -> bytes:
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Протокол"
+
+    # Branded header A1:C1
+    ws.merge_cells("A1:C1")
+    for col in range(1, 4):
+        ws.cell(row=1, column=col).fill = _XLSX_BANNER_FILL
+    banner = ws.cell(
+        row=1,
+        column=1,
+        value="Официальный протокол голосования — Окружная администрация г. Якутска",
+    )
+    banner.font = _XLSX_BANNER_FONT
+    banner.alignment = _XLSX_ALIGN_LEFT
+    ws.row_dimensions[1].height = 30
+    ws.row_dimensions[2].height = 8
+
+    # Block 1: Survey metadata
+    row = _write_xlsx_section_title(ws, 3, "Сведения об опросе", end_col=3)
+    meta_rows: list[tuple[str, Any, bool]] = [
+        ("Номер опроса", int(proto.survey_id), True),
+        ("Вопрос опроса", _csv_safe(proto.question), False),
+        ("Статус", _protocol_status_ru(proto.status), False),
+        ("Период", f"{_fmt_ykt(proto.starts_at)} — {_fmt_ykt(proto.ends_at)}", False),
+        ("Дата формирования", _fmt_ykt(proto.generated_at), False),
+        ("Всего учтённых голосов", int(proto.total_votes), True),
+        ("Уникальных участников", int(proto.unique_voters), True),
+        ("Отбито попыток накрутки", int(proto.blocked_attempts_total), True),
+    ]
+    for label, val, is_int in meta_rows:
+        ws.merge_cells(start_row=row, start_column=2, end_row=row, end_column=3)
+        c_lbl = ws.cell(row=row, column=1, value=label)
+        c_lbl.font = _XLSX_LABEL_FONT
+        c_lbl.alignment = _XLSX_ALIGN_LEFT
+        c_lbl.border = _XLSX_BORDER
+
+        c_val = ws.cell(row=row, column=2, value=val)
+        c_val.font = _XLSX_BODY_FONT
+        c_val.alignment = _XLSX_ALIGN_RIGHT if is_int else _XLSX_ALIGN_LEFT
+        if is_int:
+            c_val.number_format = "#,##0"
+        c_val.border = _XLSX_BORDER
+        ws.cell(row=row, column=3).border = _XLSX_BORDER
+
+        ws.row_dimensions[row].height = _xlsx_row_height(str(val), chars_per_line=34, min_height=20)
+        row += 1
+    row += 1
+
+    # Block 2: Options breakdown
+    row = _write_xlsx_pct_block(
+        ws,
+        row,
+        "Итоги по вариантам",
+        "Вариант",
+        [(opt.text, opt.votes_count, opt.percent) for opt in proto.options],
+        proto.total_votes,
+    )
+
+    # Block 3: District breakdown (sorted descending; "Округ не указан" only if > 0)
+    district_rows = [
+        (d.district_label, d.votes_count, d.percent)
+        for d in proto.district_breakdown
+        if d.district_id is not None or d.votes_count > 0
+    ]
+    row = _write_xlsx_pct_block(
+        ws,
+        row,
+        "Разбивка по округам Якутска",
+        "Округ",
+        district_rows,
+        proto.total_votes,
+    )
+
+    # Block 4: Blocked attempts summary
+    row = _write_xlsx_section_title(ws, row, "Сводка отбитых попыток накрутки", end_col=2)
+    for col, title, align in ((1, "Причина", _XLSX_ALIGN_LEFT), (2, "Количество", _XLSX_ALIGN_RIGHT)):
+        c = ws.cell(row=row, column=col, value=title)
+        c.fill = _XLSX_HEADER_FILL
+        c.font = _XLSX_HEADER_FONT
+        c.border = _XLSX_BORDER
+        c.alignment = align
+    ws.row_dimensions[row].height = 20
+    row += 1
+
+    for b in proto.blocked_by_reason:
+        safe_reason = _csv_safe(b.label_ru)
+        c1 = ws.cell(row=row, column=1, value=safe_reason)
+        c1.font = _XLSX_BODY_FONT
+        c1.alignment = _XLSX_ALIGN_LEFT
+        c1.border = _XLSX_BORDER
+
+        c2 = ws.cell(row=row, column=2, value=int(b.count))
+        c2.font = _XLSX_BODY_FONT
+        c2.alignment = _XLSX_ALIGN_RIGHT
+        c2.number_format = "#,##0"
+        c2.border = _XLSX_BORDER
+        ws.row_dimensions[row].height = _xlsx_row_height(safe_reason)
+        row += 1
+
+    for col, val, fmt, align in (
+        (1, "Итого", None, _XLSX_ALIGN_LEFT),
+        (2, int(proto.blocked_attempts_total), "#,##0", _XLSX_ALIGN_RIGHT),
+    ):
+        c = ws.cell(row=row, column=col, value=val)
+        c.fill = _XLSX_TOTAL_FILL
+        c.font = _XLSX_TOTAL_FONT
+        c.alignment = align
+        c.border = _XLSX_BORDER
+        if fmt:
+            c.number_format = fmt
+    ws.row_dimensions[row].height = 21
+    row += 2
+
+    # Footer: 152-FZ note and clean moderator signature line
+    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=3)
+    note_cell = ws.cell(
+        row=row,
+        column=1,
+        value="Сформировано автоматически без персональных данных граждан (152-ФЗ)",
+    )
+    note_cell.font = _XLSX_MUTED_FONT
+    note_cell.alignment = _XLSX_ALIGN_LEFT
+    ws.row_dimensions[row].height = 20
+    row += 2
+
+    ws.merge_cells(start_row=row, start_column=2, end_row=row, end_column=3)
+    sig_role = ws.cell(row=row, column=1, value="Ответственный модератор ОА г. Якутска")
+    sig_role.font = _XLSX_LABEL_FONT
+    sig_role.alignment = _XLSX_ALIGN_LEFT
+    for col in (2, 3):
+        ws.cell(row=row, column=col).border = Border(bottom=_XLSX_SIGN_LINE)
+    ws.row_dimensions[row].height = 22
+    row += 1
+
+    ws.merge_cells(start_row=row, start_column=2, end_row=row, end_column=3)
+    sig_hint = ws.cell(row=row, column=2, value="Подпись / расшифровка / дата")
+    sig_hint.font = _XLSX_MUTED_FONT
+    sig_hint.alignment = _XLSX_ALIGN_CENTER
+    ws.row_dimensions[row].height = 16
+
+    ws.column_dimensions["A"].width = 52
+    ws.column_dimensions["B"].width = 18
+    ws.column_dimensions["C"].width = 18
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
 
 
 @router.get("/ideas/pending", response_model=list[IdeaOut])
@@ -672,6 +929,7 @@ async def _build_survey_protocol(db: AsyncSession, survey_id: int) -> SurveyProt
             percent=district_percents[-1],
         )
     )
+    district_breakdown.sort(key=lambda r: (-r.votes_count, r.district_id is None, r.district_id or 0))
 
     reason_rows = (
         await db.execute(
@@ -735,7 +993,7 @@ async def download_survey_protocol_csv(survey_id: int, db: AsyncSession = Depend
     writer.writerow(["Официальный протокол голосования — ОА г. Якутска"])
     writer.writerow(["Номер опроса", proto.survey_id])
     writer.writerow(["Вопрос опроса", _csv_safe(proto.question)])
-    writer.writerow(["Статус", _csv_safe(proto.status)])
+    writer.writerow(["Статус", _protocol_status_ru(proto.status)])
     writer.writerow(["Период", f"{_fmt_ykt(proto.starts_at)} — {_fmt_ykt(proto.ends_at)}"])
     writer.writerow(["Дата формирования", _fmt_ykt(proto.generated_at)])
     writer.writerow(["Всего учтённых голосов", proto.total_votes])
@@ -746,13 +1004,13 @@ async def download_survey_protocol_csv(survey_id: int, db: AsyncSession = Depend
     writer.writerow(["Итоги по вариантам"])
     writer.writerow(["Вариант", "Голосов", "Доля (%)"])
     for opt in proto.options:
-        writer.writerow([_csv_safe(opt.text), opt.votes_count, f"{opt.percent:.1f}"])
+        writer.writerow([_csv_safe(opt.text), opt.votes_count, f"{opt.percent:.1f}%"])
     writer.writerow([])
 
     writer.writerow(["Разбивка по округам"])
     writer.writerow(["Округ", "Голосов", "Доля (%)"])
     for row in proto.district_breakdown:
-        writer.writerow([_csv_safe(row.district_label), row.votes_count, f"{row.percent:.1f}"])
+        writer.writerow([_csv_safe(row.district_label), row.votes_count, f"{row.percent:.1f}%"])
     writer.writerow([])
 
     writer.writerow(["Сводка отбитых попыток накрутки"])
@@ -761,7 +1019,8 @@ async def download_survey_protocol_csv(survey_id: int, db: AsyncSession = Depend
         writer.writerow([_csv_safe(b.label_ru), b.count])
     writer.writerow([])
 
-    writer.writerow(["Ответственный модератор", "____________________", "Дата / подпись"])
+    writer.writerow(["Сформировано автоматически без персональных данных граждан (152-ФЗ)"])
+    writer.writerow(["Ответственный модератор", "Подпись / расшифровка / дата"])
 
     payload = ("\ufeff" + buf.getvalue()).encode("utf-8")
     return Response(
@@ -769,6 +1028,19 @@ async def download_survey_protocol_csv(survey_id: int, db: AsyncSession = Depend
         media_type="text/csv; charset=utf-8",
         headers={
             "Content-Disposition": f'attachment; filename="protocol_survey_{survey_id}.csv"'
+        },
+    )
+
+
+@router.get("/surveys/{survey_id}/protocol.xlsx")
+async def download_survey_protocol_xlsx(survey_id: int, db: AsyncSession = Depends(get_db)):
+    proto = await _build_survey_protocol(db, survey_id)
+    payload = _build_protocol_xlsx(proto)
+    return Response(
+        content=payload,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": f'attachment; filename="protocol_survey_{survey_id}.xlsx"'
         },
     )
 

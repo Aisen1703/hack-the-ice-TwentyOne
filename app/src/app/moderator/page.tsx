@@ -28,7 +28,7 @@ import {
   ApiError,
   createSurvey,
   deleteSurvey,
-  downloadSurveyProtocolCsv,
+  downloadSurveyProtocolXlsx,
   fetchDistricts,
   fetchIdeas,
   fetchModeratorAiSettings,
@@ -274,11 +274,11 @@ export default function ModeratorPage() {
     }
   }
 
-  async function handleDownloadCsv(surveyId: number) {
+  async function handleDownloadXlsx(surveyId: number) {
     setProtocolBusyId(surveyId);
     setError(null);
     try {
-      await downloadSurveyProtocolCsv(surveyId);
+      await downloadSurveyProtocolXlsx(surveyId);
     } catch (err) {
       setError(formatUserError(err, lang, "moderator"));
     } finally {
@@ -1392,14 +1392,14 @@ export default function ModeratorPage() {
                           <button
                             type="button"
                             disabled={protocolBusyId === s.id}
-                            onClick={() => void handleDownloadCsv(s.id)}
+                            onClick={() => void handleDownloadXlsx(s.id)}
                             className="yak-button yak-button--secondary text-sm gap-1.5"
                           >
                             <Download size={15} aria-hidden />
                             <span>
                               {protocolBusyId === s.id
                                 ? t(lang, "modProtocolLoading")
-                                : t(lang, "modProtocolCsvBtn")}
+                                : t(lang, "modProtocolXlsxBtn")}
                             </span>
                           </button>
                           <button

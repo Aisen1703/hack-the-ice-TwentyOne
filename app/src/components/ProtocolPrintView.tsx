@@ -68,7 +68,7 @@ export function ProtocolPrintView({
             </div>
           </div>
           <span className="yak-chip">
-            {t(lang, protocol.status === "active" ? "activeVoting" : "closedVoting")}
+            {t(lang, protocol.status === "active" ? "protocolStatusActive" : "protocolStatusClosed")}
           </span>
         </div>
 
@@ -137,7 +137,10 @@ export function ProtocolPrintView({
               </tr>
             </thead>
             <tbody>
-              {protocol.district_breakdown.map((row, idx) => (
+              {[...protocol.district_breakdown]
+                .filter((row) => row.district_id !== null || row.votes_count > 0)
+                .sort((a, b) => b.votes_count - a.votes_count)
+                .map((row, idx) => (
                 <tr key={row.district_id ?? `unspecified-${idx}`} className="border-b border-yak-border">
                   <td className="py-2 pr-3 break-words">
                     {row.district_id === null
