@@ -10,7 +10,8 @@
 > - [Трассировка одного голоса](docs/VOTE_TRACE.md) (квитанция `YKT-XX-XXXXXX`, `UNIQUE` в PostgreSQL, `point_events`, `vote_audit_attempts` и трассировка без раскрытия выбора)
 > - [Сводная матрица тестов](docs/TEST_MATRIX.md) (`38` автотестов: `30` Pytest + `8` Frontend `tsx`, живой E2E и нагрузочный бенчмарк на VPS)
 > - [Единая мастер-доска проекта в Excalidraw](docs/diagrams/backend-roadmap.excalidraw) (архитектура VPS, 12 таблиц БД, трассировка голоса, 3-слойный ИИ, ИБ/DDoS, 44 API, 6 вкладок модератора и 38 тестов)
-> - [ER-схема 12 таблиц БД в Excalidraw](docs/diagrams/db-schema.excalidraw) *(файлы `.excalidraw` открываются в `excalidraw.com` или расширении Excalidraw)*
+> - [ER-схема 12 таблиц БД в Excalidraw](docs/diagrams/db-schema.excalidraw)
+> - [Чекпоинт 02.12 — обзор улучшений 003 + 004 и бенчмарка в Excalidraw](docs/diagrams/checkpoint-2026-12-02-updates.excalidraw) *(файлы `.excalidraw` открываются в `excalidraw.com` или расширении Excalidraw)*
 
 ---
 
