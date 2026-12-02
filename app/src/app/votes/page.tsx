@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, MapPin, Search, Vote } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
+import { DecisionNoticeBanner } from "@/components/DecisionNoticeBanner";
 import { IdeaVoteCard } from "@/components/IdeaVoteCard";
 import { IdeaDetailDialog } from "@/components/IdeaDetailDialog";
 import { SurveyCard } from "@/components/SurveyCard";
@@ -20,17 +21,19 @@ import {
 } from "@/lib/api";
 import { useApp } from "@/providers/AppProvider";
 import { CATEGORIES, pickLang, statusLabel, t, tf } from "@/lib/i18n";
-import { formatUserError } from "@/lib/errors";
+import { formatUserError, isBlockedError } from "@/lib/errors";
 
-const FILTER_STATUSES = ["voting", "published", "planned", "in_progress", "completed"];
+const PUBLIC_FILTER_STATUSES = ["voting", "published", "planned", "in_progress", "completed"];
+const AUTHOR_EXTRA_STATUSES = ["pending_moderation", "merged", "rejected"];
 
 function VotesContent() {
   const searchParams = useSearchParams();
-  const { lang, user, myDistrictId } = useApp();
+  const { lang, user, myDistrictId, refreshUser, notifyBlockedSession } = useApp();
 
   const [districts, setDistricts] = useState<DistrictOut[]>([]);
   const [surveys, setSurveys] = useState<SurveyOut[]>([]);
   const [ideas, setIdeas] = useState<IdeaOut[]>([]);
+  const [myBannerIdeas, setMyBannerIdeas] = useState<IdeaOut[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
 
@@ -78,8 +81,19 @@ function VotesContent() {
       const distNum = districtId !== "all" ? Number(districtId) : undefined;
       const catVal = category !== "all" ? category : undefined;
       const stVal = statusFilter !== "all" ? statusFilter : undefined;
+      const shouldFetchBanner = Boolean(
+        user && !user.is_moderator && (user.unread_decisions_count ?? 0) > 0
+      );
 
-      const [surveyRows, ideaRows] = await Promise.all([
+      if (mineOnly && !user) {
+        const surveyRows = await fetchSurveys({ district_id: distNum, category: catVal });
+        setSurveys([...surveyRows].sort((a, b) => Number(b.is_protected) - Number(a.is_protected)));
+        setIdeas([]);
+        setMyBannerIdeas([]);
+        return;
+      }
+
+      const [surveyRows, ideaRows, bannerRows] = await Promise.all([
         fetchSurveys({ district_id: distNum, category: catVal }),
         fetchIdeas({
           district_id: distNum,
@@ -88,16 +102,22 @@ function VotesContent() {
           q: searchQuery || undefined,
           mine: mineOnly && Boolean(user),
         }),
+        shouldFetchBanner ? fetchIdeas({ mine: true }) : Promise.resolve<IdeaOut[]>([]),
       ]);
       // Protected survey #1 is always pinned first.
       setSurveys([...surveyRows].sort((a, b) => Number(b.is_protected) - Number(a.is_protected)));
       setIdeas(ideaRows);
+      setMyBannerIdeas(bannerRows);
     } catch (err) {
+      if (isBlockedError(err)) {
+        notifyBlockedSession(err);
+        return;
+      }
       setLoadError(err);
     } finally {
       setLoading(false);
     }
-  }, [districtId, category, statusFilter, searchQuery, mineOnly, user]);
+  }, [districtId, category, statusFilter, searchQuery, mineOnly, user, notifyBlockedSession]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -121,6 +141,10 @@ function VotesContent() {
         )
       );
     } catch (err) {
+      if (isBlockedError(err)) {
+        notifyBlockedSession(err);
+        return;
+      }
       setSupportError(formatUserError(err, lang, "support"));
     } finally {
       setSupportingId(null);
@@ -134,6 +158,9 @@ function VotesContent() {
     setSearchQuery("");
     setMineOnly(false);
   }
+
+  const availableStatuses =
+    mineOnly && user ? [...PUBLIC_FILTER_STATUSES, ...AUTHOR_EXTRA_STATUSES] : PUBLIC_FILTER_STATUSES;
 
   const myDistrict = districts.find((d) => d.id === myDistrictId) || null;
   const hasFilters =
@@ -160,6 +187,17 @@ function VotesContent() {
           {t(lang, "navPropose")}
         </Link>
       </div>
+
+      {user && !user.is_moderator && (
+        <DecisionNoticeBanner
+          ideas={myBannerIdeas}
+          onOpenIdea={setSelectedIdeaId}
+          onMarkedSeen={() => {
+            void loadData();
+            void refreshUser();
+          }}
+        />
+      )}
 
       {/* Filters bar */}
       <section className="yak-card space-y-3 p-4 sm:p-5" aria-label={t(lang, "filtersLabel")}>
@@ -215,7 +253,7 @@ function VotesContent() {
             onChange={(e) => setStatusFilter(e.target.value)}
           >
             <option value="all">{t(lang, "allStatuses")}</option>
-            {FILTER_STATUSES.map((s) => (
+            {availableStatuses.map((s) => (
               <option key={s} value={s}>
                 {statusLabel(lang, s)}
               </option>
@@ -229,7 +267,13 @@ function VotesContent() {
               <input
                 type="checkbox"
                 checked={mineOnly}
-                onChange={(e) => setMineOnly(e.target.checked)}
+                onChange={(e) => {
+                  const nextMine = e.target.checked;
+                  setMineOnly(nextMine);
+                  if (!nextMine && AUTHOR_EXTRA_STATUSES.includes(statusFilter)) {
+                    setStatusFilter("all");
+                  }
+                }}
                 className="h-5 w-5 accent-[var(--yak-primary)]"
               />
               <span>{t(lang, "mineOnly")}</span>
@@ -310,8 +354,12 @@ function VotesContent() {
           {/* Citizen initiatives feed */}
           <section className="space-y-4">
             <h2 className="yak-section-title">
-              {t(lang, "ideasSectionTitle")} {!loading && `(${ideas.length})`}
+              {t(lang, "ideasSectionTitle")} {!loading && !(mineOnly && !user) && `(${ideas.length})`}
             </h2>
+
+            {mineOnly && user && (
+              <p className="text-sm text-yak-text-2 break-words">{t(lang, "votesMineHint")}</p>
+            )}
 
             {supportError && (
               <div
@@ -323,7 +371,18 @@ function VotesContent() {
               </div>
             )}
 
-            {loading ? (
+            {mineOnly && !user ? (
+              <StateNotice
+                variant="empty"
+                title={t(lang, "votesMineGuestTitle")}
+                text={t(lang, "votesMineGuestText")}
+                action={
+                  <Link href="/login?next=/votes?mine=true" className="yak-button yak-button--primary">
+                    {t(lang, "navLogin")}
+                  </Link>
+                }
+              />
+            ) : loading ? (
               <div className="grid gap-4 md:grid-cols-2">
                 {[0, 1, 2, 3].map((i) => (
                   <div key={i} className="yak-skeleton h-[280px]" />
@@ -359,7 +418,11 @@ function VotesContent() {
         onOpenChange={(isOpen) => {
           if (!isOpen) setSelectedIdeaId(null);
         }}
-        onIdeaUpdated={loadData}
+        onIdeaUpdated={() => {
+          void loadData();
+          void refreshUser();
+        }}
+        onSelectIdea={setSelectedIdeaId}
       />
     </div>
   );

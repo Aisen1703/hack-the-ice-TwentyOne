@@ -98,6 +98,17 @@ def decode_access_token(token: str) -> dict[str, Any]:
         ) from exc
 
 
+BLOCKED_USER_DETAIL = "Доступ к порталу ограничен модератором."
+
+
+def ensure_user_not_blocked(user: User) -> None:
+    if user.is_blocked:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=BLOCKED_USER_DETAIL,
+        )
+
+
 async def get_optional_user(
     creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
@@ -116,6 +127,7 @@ async def get_current_user(user: User | None = Depends(get_optional_user)) -> Us
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Требуется авторизация по телефону или через ЕСИА.",
         )
+    ensure_user_not_blocked(user)
     return user
 
 

@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -29,6 +30,8 @@ from app.schemas import (
     ModeratorMergeOut,
     ModeratorPublishIn,
     ModeratorRejectIn,
+    ModeratorUserBlockIn,
+    ModeratorUserOut,
     OfficialReplyIn,
     SurveyAuditOut,
     SurveyCreateIn,
@@ -130,6 +133,7 @@ async def publish_idea(
     else:
         idea.status = "published"
 
+    idea.decision_at = datetime.now(timezone.utc)
     await award_points(db, idea.author_user_id, "idea_approved", idea.id)
 
     await db.commit()
@@ -183,7 +187,8 @@ async def merge_duplicate_idea(
     target.support_count = (target.support_count or 0) + transferred
     source.duplicate_of_id = target.id
     source.status = "merged"
-    source.rejection_reason = f"Объединено с инициативой #{target.id}: {target.title}"
+    source.rejection_reason = None
+    source.decision_at = datetime.now(timezone.utc)
 
     report = dict(source.moderation_report or {})
     report["merge_audit"] = {
@@ -223,6 +228,7 @@ async def reject_idea(
 
     idea.status = "rejected"
     idea.rejection_reason = payload.reason.strip()
+    idea.decision_at = datetime.now(timezone.utc)
     await db.commit()
     await db.refresh(idea)
     return await build_idea_out(db, idea, mod, include_report=True)
@@ -248,7 +254,9 @@ async def set_official_reply(
     idea.official_reply = payload.reply.strip()
     if payload.reply_sah:
         idea.official_reply_sah = payload.reply_sah.strip()
-    idea.official_reply_at = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc)
+    idea.official_reply_at = now
+    idea.decision_at = now
     await db.commit()
     await db.refresh(idea)
     return await build_idea_out(db, idea, mod, include_report=True)
@@ -320,6 +328,7 @@ async def create_survey(
         if idea is None:
             raise HTTPException(status_code=404, detail="Связанная инициатива не найдена.")
         idea.status = "voting"
+        idea.decision_at = now
         district_id = district_id or idea.district_id
         norm_cat = idea.category
 
@@ -487,3 +496,115 @@ async def get_survey_audit(survey_id: int, db: AsyncSession = Depends(get_db)):
             for a in attempts
         ],
     )
+
+
+async def _build_moderator_users_out(db: AsyncSession, users: list[User]) -> list[ModeratorUserOut]:
+    user_ids = [u.id for u in users]
+    ideas_counts: dict[int, int] = {}
+    votes_counts: dict[int, int] = {}
+    if user_ids:
+        idea_rows = (
+            await db.execute(
+                select(Idea.author_user_id, func.count(Idea.id))
+                .where(Idea.author_user_id.in_(user_ids))
+                .group_by(Idea.author_user_id)
+            )
+        ).all()
+        ideas_counts = {uid: int(cnt) for uid, cnt in idea_rows if uid is not None}
+
+        vote_rows = (
+            await db.execute(
+                select(Vote.user_id, func.count(Vote.id))
+                .where(Vote.user_id.in_(user_ids))
+                .group_by(Vote.user_id)
+            )
+        ).all()
+        votes_counts = {uid: int(cnt) for uid, cnt in vote_rows if uid is not None}
+
+    return [
+        ModeratorUserOut(
+            id=u.id,
+            full_name=u.full_name,
+            masked_phone=u.masked_phone,
+            masked_esia_oid=u.masked_esia_oid,
+            is_esia_verified=u.is_esia_verified,
+            auth_method=u.auth_method,
+            points=u.points or 0,
+            is_moderator=u.is_moderator,
+            is_blocked=bool(u.is_blocked),
+            blocked_reason=u.blocked_reason,
+            blocked_at=u.blocked_at,
+            created_at=u.created_at,
+            ideas_count=ideas_counts.get(u.id, 0),
+            votes_count=votes_counts.get(u.id, 0),
+        )
+        for u in users
+    ]
+
+
+@router.get("/users", response_model=list[ModeratorUserOut])
+async def list_moderator_users(
+    q: str | None = Query(default=None),
+    status_filter: Literal["all", "active", "blocked"] = Query(default="all", alias="status"),
+    role: Literal["all", "resident", "moderator"] = Query(default="all"),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = select(User).order_by(User.created_at.desc(), User.id.desc())
+    if status_filter == "active":
+        stmt = stmt.where(User.is_blocked.is_(False))
+    elif status_filter == "blocked":
+        stmt = stmt.where(User.is_blocked.is_(True))
+
+    if role == "resident":
+        stmt = stmt.where(User.is_moderator.is_(False))
+    elif role == "moderator":
+        stmt = stmt.where(User.is_moderator.is_(True))
+
+    users = (await db.execute(stmt)).scalars().all()
+    if q and q.strip():
+        needle = q.strip().lower()
+        users = [
+            u
+            for u in users
+            if needle in (u.full_name or "").lower()
+            or needle in (u.masked_phone or "").lower()
+            or (needle.isdigit() and len(needle) <= 4 and (u.phone_normalized or "").endswith(needle))
+            or needle in (u.blocked_reason or "").lower()
+        ]
+
+    return await _build_moderator_users_out(db, users)
+
+
+@router.patch("/users/{user_id}", response_model=ModeratorUserOut)
+async def set_moderator_user_blocked(
+    user_id: int,
+    payload: ModeratorUserBlockIn,
+    db: AsyncSession = Depends(get_db),
+    mod: User = Depends(get_current_moderator),
+):
+    target = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    if target is None:
+        raise HTTPException(status_code=404, detail="Пользователь не найден.")
+
+    if payload.is_blocked:
+        if target.id == mod.id:
+            raise HTTPException(
+                status_code=400, detail="Нельзя заблокировать собственную учётную запись."
+            )
+        if target.is_moderator:
+            raise HTTPException(
+                status_code=400, detail="Нельзя заблокировать учётную запись модератора."
+            )
+        target.is_blocked = True
+        clean_reason = (payload.reason or "").strip()
+        target.blocked_reason = clean_reason or None
+        if target.blocked_at is None:
+            target.blocked_at = datetime.now(timezone.utc)
+    else:
+        target.is_blocked = False
+        target.blocked_reason = None
+        target.blocked_at = None
+
+    await db.commit()
+    await db.refresh(target)
+    return (await _build_moderator_users_out(db, [target]))[0]

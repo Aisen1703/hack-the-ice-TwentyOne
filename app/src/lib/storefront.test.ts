@@ -37,11 +37,12 @@ for (const [k, v] of Object.entries(i18n.STATUS_LABELS)) {
   for (const s of [v.ru, v.sah]) check(!DEV_TOKENS.test(s), `STATUS_LABELS.${k}: "${s}"`);
 }
 
-// Human-readable errors stay clean on both languages (repeat vote, protected survey, network).
+// Human-readable errors stay clean on both languages (repeat vote, protected survey, blocked user, network).
 for (const lang of ["ru", "sah"] as const) {
   const samples = [
     formatUserError(new ApiError(409, "409 Conflict: UNIQUE constraint esia_oid. Аудит БД"), lang, "vote"),
     formatUserError(new ApiError(403, "403 Forbidden: protected"), lang, "moderator"),
+    formatUserError(new ApiError(403, "403 Forbidden: Доступ к порталу ограничен модератором."), lang, "auth"),
     formatUserError(new TypeError("Failed to fetch"), lang),
   ];
   for (const s of samples) check(!DEV_TOKENS.test(s) && s.length > 5, `formatUserError(${lang}) leaks: "${s}"`);
@@ -54,9 +55,14 @@ for (const [key, ru] of Object.entries(dict.ru)) {
 // Owner decision: 4th home counter shows the 15 districts instead of "0 active residents".
 check(dict.ru.homeStatDistricts === "округов Якутска", "DICT.ru.homeStatDistricts must be «округов Якутска»");
 check(!("homeStatPeople" in dict.ru), "homeStatPeople counter must be gone");
-// Moderator check labels (D7, D16-D22) live in i18n.ts.
-check(Object.keys(dict.ru).filter((k) => k.startsWith("modTab")).length >= 4, "DICT needs modTab* keys for 4 tabs");
+// Moderator check labels (D7, D16-D22) and 003 labels live in i18n.ts.
+check(Object.keys(dict.ru).filter((k) => k.startsWith("modTab")).length >= 5, "DICT needs modTab* keys for 5 tabs");
 check(Object.keys(dict.ru).some((k) => k.startsWith("modCheck")), "DICT needs modCheck* keys");
+check(dict.ru.ideaMergedTitle === "Объединена с похожей инициативой", "DICT.ru.ideaMergedTitle must be neutral");
+check(!dict.ru.ideaMergedTitle.includes("отклонения"), "ideaMergedTitle must not say rejection");
+check(Boolean(dict.ru.decisionsBannerTitle && dict.sah.decisionsBannerTitle), "DICT needs decisionsBannerTitle");
+check(Boolean(dict.ru.headerUnreadAria && dict.sah.headerUnreadAria), "DICT needs headerUnreadAria");
+check(Boolean(dict.ru.votesMineGuestTitle && dict.sah.votesMineGuestTitle), "DICT needs votesMineGuestTitle");
 
 // (2) All resident screens (Phase 1-3): no Cyrillic literals outside comments, all text goes through i18n.ts.
 const I18N_SCREENS = [
@@ -71,6 +77,7 @@ const I18N_SCREENS = [
   "components/SiteHeader.tsx",
   "components/SiteFooter.tsx",
   "components/PageShell.tsx",
+  "components/DecisionNoticeBanner.tsx",
   "components/IdeaVoteCard.tsx",
   "components/IdeaDetailDialog.tsx",
   "components/SurveyCard.tsx",

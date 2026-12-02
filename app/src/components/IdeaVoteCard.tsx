@@ -5,7 +5,7 @@ import { CheckCircle2, MapPin, MessageSquare, ShieldCheck, ThumbsUp, Vote } from
 import type { IdeaOut } from "@/lib/api";
 import { mediaUrl } from "@/lib/api";
 import { useApp } from "@/providers/AppProvider";
-import { categoryLabel, pickLang, t } from "@/lib/i18n";
+import { categoryLabel, pickLang, t, tf } from "@/lib/i18n";
 import { formatYakutskDate } from "@/lib/voting-dates";
 import { StatusBadge } from "@/components/StatusBadge";
 
@@ -24,6 +24,9 @@ export function IdeaVoteCard({
   const title = pickLang(lang, idea.title, idea.title_sah);
   const desc = pickLang(lang, idea.description, idea.description_sah);
   const district = pickLang(lang, idea.district_label, idea.district_label_sah);
+  const dupTitle = pickLang(lang, idea.duplicate_of_title, idea.duplicate_of_title_sah);
+  const isClosedOrPending =
+    idea.status === "rejected" || idea.status === "merged" || idea.status === "pending_moderation";
 
   return (
     <article className="yak-card yak-card--interactive flex min-w-0 flex-col justify-between gap-4 p-5">
@@ -71,6 +74,21 @@ export function IdeaVoteCard({
           </div>
         )}
 
+        {idea.status === "rejected" && idea.rejection_reason && (
+          <div className="rounded-lg border border-yak-danger/40 bg-yak-danger-bg p-3 text-sm text-yak-danger break-words">
+            <strong>{t(lang, "profileReason")}:</strong> {idea.rejection_reason}
+          </div>
+        )}
+
+        {idea.status === "merged" && (
+          <div className="space-y-0.5 rounded-lg border border-yak-border bg-yak-bg p-3 text-sm text-yak-text break-words">
+            <p className="font-semibold">{t(lang, "ideaMergedTitle")}</p>
+            {dupTitle && (
+              <p className="text-yak-text-2">{tf(lang, "ideaMergedTarget", { title: dupTitle })}</p>
+            )}
+          </div>
+        )}
+
         {idea.official_reply && (
           <div className="flex items-start gap-2 rounded-lg border border-yak-primary/25 bg-yak-primary-50 p-3 text-sm text-yak-primary-dark">
             <ShieldCheck size={16} aria-hidden className="mt-0.5 shrink-0" />
@@ -96,22 +114,24 @@ export function IdeaVoteCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={supporting || idea.supported_by_me}
-            onClick={() => onSupport(idea.id)}
-            aria-pressed={idea.supported_by_me}
-            className={`yak-button px-4 text-base ${
-              idea.supported_by_me
-                ? "border-yak-success bg-yak-success-bg text-yak-success disabled:cursor-default disabled:opacity-100"
-                : "yak-button--secondary"
-            }`}
-          >
-            {idea.supported_by_me ? <CheckCircle2 size={18} aria-hidden /> : <ThumbsUp size={18} aria-hidden />}
-            <span>
-              {idea.supported_by_me ? t(lang, "supportedBtn") : t(lang, "supportBtn")} · {idea.support_count}
-            </span>
-          </button>
+          {!isClosedOrPending && (
+            <button
+              type="button"
+              disabled={supporting || idea.supported_by_me}
+              onClick={() => onSupport(idea.id)}
+              aria-pressed={idea.supported_by_me}
+              className={`yak-button px-4 text-base ${
+                idea.supported_by_me
+                  ? "border-yak-success bg-yak-success-bg text-yak-success disabled:cursor-default disabled:opacity-100"
+                  : "yak-button--secondary"
+              }`}
+            >
+              {idea.supported_by_me ? <CheckCircle2 size={18} aria-hidden /> : <ThumbsUp size={18} aria-hidden />}
+              <span>
+                {idea.supported_by_me ? t(lang, "supportedBtn") : t(lang, "supportBtn")} · {idea.support_count}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onOpenDetail(idea.id)}

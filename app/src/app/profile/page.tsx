@@ -3,11 +3,13 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Award, CheckCircle2, LogOut, MapPin, Phone, Vote } from "lucide-react";
+import { DecisionNoticeBanner } from "@/components/DecisionNoticeBanner";
+import { IdeaDetailDialog } from "@/components/IdeaDetailDialog";
 import { PageShell } from "@/components/PageShell";
 import { StateNotice } from "@/components/StateNotice";
 import { StatusBadge } from "@/components/StatusBadge";
 import { fetchCabinet, fetchDistricts, type CabinetOut, type DistrictOut } from "@/lib/api";
-import { formatUserError } from "@/lib/errors";
+import { formatUserError, isBlockedError } from "@/lib/errors";
 import { useApp } from "@/providers/AppProvider";
 import { categoryLabel, pickLang, t, tf, type DictKey } from "@/lib/i18n";
 import { formatYakutskDate } from "@/lib/voting-dates";
@@ -23,13 +25,24 @@ const EVENT_LABELS: Record<string, DictKey> = {
 type Tab = "ideas" | "votes" | "points";
 
 export default function ProfilePage() {
-  const { lang, user, authReady, myDistrictId, setMyDistrictId, logout } = useApp();
+  const {
+    lang,
+    user,
+    authReady,
+    myDistrictId,
+    setMyDistrictId,
+    logout,
+    refreshUser,
+    blockedNotice,
+    notifyBlockedSession,
+  } = useApp();
   const [cabinet, setCabinet] = useState<CabinetOut | null>(null);
   const [districts, setDistricts] = useState<DistrictOut[]>([]);
   const [districtSaved, setDistrictSaved] = useState(false);
   const [tab, setTab] = useState<Tab>("ideas");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [selectedIdeaId, setSelectedIdeaId] = useState<number | null>(null);
 
   useEffect(() => {
     fetchDistricts().then(setDistricts).catch(() => {});
@@ -39,14 +52,29 @@ export default function ProfilePage() {
     setLoading(true);
     setError(null);
     fetchCabinet()
-      .then(setCabinet)
-      .catch(setError)
+      .then((data) => {
+        setCabinet(data);
+      })
+      .catch((err) => {
+        if (isBlockedError(err)) {
+          notifyBlockedSession(err);
+          return;
+        }
+        setError(err);
+      })
       .finally(() => setLoading(false));
-  }, []);
+  }, [notifyBlockedSession]);
 
   useEffect(() => {
     if (authReady && user) load();
   }, [authReady, user, load]);
+
+  async function handleDistrictChange(val: string) {
+    const fresh = await refreshUser();
+    if (!fresh) return;
+    setMyDistrictId(val === "all" ? null : Number(val));
+    setDistrictSaved(true);
+  }
 
   const tabs: { id: Tab; label: string }[] = [
     { id: "ideas", label: tf(lang, "profileTabIdeas", { n: cabinet?.my_ideas.length ?? 0 }) },
@@ -63,6 +91,14 @@ export default function ProfilePage() {
         ) : !user ? (
           <div className="yak-card mx-auto max-w-xl space-y-4 p-8 text-center">
             <h1 className="text-2xl font-bold text-yak-text">{t(lang, "profileTitle")}</h1>
+            {blockedNotice && (
+              <div
+                role="alert"
+                className="rounded-lg border border-yak-danger/40 bg-yak-danger-bg p-3 text-base font-medium text-yak-danger"
+              >
+                {blockedNotice}
+              </div>
+            )}
             <p className="text-base text-yak-text-2">{t(lang, "profileLoginText")}</p>
             <Link href="/login?next=/profile" className="yak-button yak-button--primary">
               {t(lang, "navLogin")}
@@ -111,6 +147,15 @@ export default function ProfilePage() {
               </div>
             </section>
 
+            {/* Decisions notice banner */}
+            {cabinet && (
+              <DecisionNoticeBanner
+                ideas={cabinet.my_ideas}
+                onOpenIdea={setSelectedIdeaId}
+                onMarkedSeen={load}
+              />
+            )}
+
             {/* Primary Yakutsk district preference */}
             <section className="yak-card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 space-y-1">
@@ -129,9 +174,7 @@ export default function ProfilePage() {
                   className="yak-field text-base"
                   value={myDistrictId === null ? "all" : String(myDistrictId)}
                   onChange={(e) => {
-                    const val = e.target.value;
-                    setMyDistrictId(val === "all" ? null : Number(val));
-                    setDistrictSaved(true);
+                    void handleDistrictChange(e.target.value);
                   }}
                 >
                   <option value="all">{t(lang, "myDistrictAllOption")}</option>
@@ -197,35 +240,67 @@ export default function ProfilePage() {
                         }
                       />
                     ) : (
-                      cabinet.my_ideas.map((idea) => (
-                        <article key={idea.id} className="yak-card space-y-2 p-5">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <StatusBadge status={idea.status} />
-                              <span className="yak-chip">{categoryLabel(lang, idea.category)}</span>
-                              <span className="yak-chip">{pickLang(lang, idea.district_label, idea.district_label_sah)}</span>
+                      cabinet.my_ideas.map((idea) => {
+                        const dupTitle = pickLang(lang, idea.duplicate_of_title, idea.duplicate_of_title_sah);
+                        return (
+                          <article key={idea.id} className="yak-card space-y-2.5 p-5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <StatusBadge status={idea.status} />
+                                <span className="yak-chip">{categoryLabel(lang, idea.category)}</span>
+                                <span className="yak-chip">{pickLang(lang, idea.district_label, idea.district_label_sah)}</span>
+                              </div>
+                              <span className="text-sm text-yak-text-2">{formatYakutskDate(idea.created_at)}</span>
                             </div>
-                            <span className="text-sm text-yak-text-2">{formatYakutskDate(idea.created_at)}</span>
-                          </div>
-                          <h2 className="text-lg font-bold text-yak-text break-words">
-                            {pickLang(lang, idea.title, idea.title_sah)}
-                          </h2>
-                          <p className="text-base text-yak-text-2 break-words">
-                            {pickLang(lang, idea.description, idea.description_sah)}
-                          </p>
-                          {idea.rejection_reason && (
-                            <div className="rounded-lg border border-yak-danger/40 bg-yak-danger-bg p-3 text-base text-yak-danger">
-                              <strong>{t(lang, "profileReason")}:</strong> {idea.rejection_reason}
+                            <h2 className="text-lg font-bold text-yak-text break-words">
+                              {pickLang(lang, idea.title, idea.title_sah)}
+                            </h2>
+                            <p className="text-base text-yak-text-2 break-words">
+                              {pickLang(lang, idea.description, idea.description_sah)}
+                            </p>
+                            {idea.status === "merged" ? (
+                              <div className="space-y-1.5 rounded-lg border border-yak-primary/30 bg-yak-primary-50 p-3 text-base text-yak-text break-words">
+                                <p className="font-semibold text-yak-primary-dark">{t(lang, "ideaMergedTitle")}</p>
+                                {dupTitle && (
+                                  <p className="text-sm text-yak-text-2">
+                                    {tf(lang, "ideaMergedTarget", { title: dupTitle })}
+                                  </p>
+                                )}
+                                {idea.duplicate_of_id && idea.duplicate_of_accessible ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedIdeaId(idea.duplicate_of_id)}
+                                    className="yak-button yak-button--secondary text-sm"
+                                  >
+                                    {t(lang, "ideaMergedOpenTarget")}
+                                  </button>
+                                ) : (
+                                  <p className="text-sm text-yak-text-2">{t(lang, "ideaMergedTargetUnavailable")}</p>
+                                )}
+                              </div>
+                            ) : idea.status === "rejected" && idea.rejection_reason ? (
+                              <div className="rounded-lg border border-yak-danger/40 bg-yak-danger-bg p-3 text-base text-yak-danger break-words">
+                                <strong>{t(lang, "profileReason")}:</strong> {idea.rejection_reason}
+                              </div>
+                            ) : null}
+                            {idea.official_reply && (
+                              <div className="rounded-lg border border-yak-primary/30 bg-yak-primary-50 p-3 text-base text-yak-text break-words">
+                                <strong className="text-yak-primary-dark">{t(lang, "officialReply")}:</strong>{" "}
+                                {pickLang(lang, idea.official_reply, idea.official_reply_sah)}
+                              </div>
+                            )}
+                            <div className="pt-1">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedIdeaId(idea.id)}
+                                className="yak-button yak-button--ghost text-sm"
+                              >
+                                {t(lang, "openDetails")}
+                              </button>
                             </div>
-                          )}
-                          {idea.official_reply && (
-                            <div className="rounded-lg border border-yak-primary/30 bg-yak-primary-50 p-3 text-base text-yak-text">
-                              <strong className="text-yak-primary-dark">{t(lang, "officialReply")}:</strong>{" "}
-                              {pickLang(lang, idea.official_reply, idea.official_reply_sah)}
-                            </div>
-                          )}
-                        </article>
-                      ))
+                          </article>
+                        );
+                      })
                     )}
                   </section>
                 )}
@@ -303,6 +378,16 @@ export default function ProfilePage() {
           </>
         )}
       </div>
+
+      <IdeaDetailDialog
+        ideaId={selectedIdeaId}
+        open={selectedIdeaId !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setSelectedIdeaId(null);
+        }}
+        onIdeaUpdated={load}
+        onSelectIdea={setSelectedIdeaId}
+      />
     </PageShell>
   );
 }

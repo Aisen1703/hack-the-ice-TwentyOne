@@ -22,6 +22,8 @@ class UserOut(BaseModel):
     auth_method: str
     points: int = 0
     is_moderator: bool = False
+    is_blocked: bool = False
+    unread_decisions_count: int = 0
 
 
 class SmsRequestIn(BaseModel):
@@ -124,10 +126,16 @@ class IdeaOut(BaseModel):
     longitude: float | None = None
     status: str
     duplicate_of_id: int | None = None
+    duplicate_of_title: str | None = None
+    duplicate_of_title_sah: str | None = None
+    duplicate_of_accessible: bool = False
     rejection_reason: str | None = None
     official_reply: str | None = None
     official_reply_sah: str | None = None
     official_reply_at: datetime | None = None
+    decision_at: datetime | None = None
+    decision_type: Literal["rejected", "merged", "published", "official_reply"] | None = None
+    has_unread_decision: bool = False
     before_photo_url: str | None = None
     after_photo_url: str | None = None
     support_count: int
@@ -313,3 +321,34 @@ class SurveyAuditOut(BaseModel):
     blocked_attempts: int
     votes: list[AuditVoteRow]
     attempts: list[AuditAttemptRow]
+
+
+class ModeratorUserOut(BaseModel):
+    id: int
+    full_name: str
+    masked_phone: str
+    masked_esia_oid: str | None = None
+    is_esia_verified: bool = False
+    auth_method: str
+    points: int = 0
+    is_moderator: bool = False
+    is_blocked: bool = False
+    blocked_reason: str | None = None
+    blocked_at: datetime | None = None
+    created_at: datetime
+    ideas_count: int = 0
+    votes_count: int = 0
+
+
+class ModeratorUserBlockIn(BaseModel):
+    is_blocked: bool
+    reason: str | None = Field(default=None, max_length=300)
+
+
+class MarkDecisionsSeenIn(BaseModel):
+    idea_ids: list[int] | None = None
+
+
+class MarkDecisionsSeenOut(BaseModel):
+    marked_count: int
+    unread_decisions_count: int

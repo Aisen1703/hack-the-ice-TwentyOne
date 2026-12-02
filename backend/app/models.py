@@ -53,6 +53,9 @@ class User(Base):
     auth_method: Mapped[str] = mapped_column(String(16), nullable=False, default="sms")  # sms | esia
     points: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     is_moderator: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_blocked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    blocked_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    blocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
@@ -60,6 +63,7 @@ class Idea(Base):
     __tablename__ = "ideas"
     __table_args__ = (
         Index("ix_ideas_district_geo", "district_id", "latitude", "longitude"),
+        Index("ix_ideas_author_decision", "author_user_id", "decision_at"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -83,6 +87,8 @@ class Idea(Base):
     official_reply: Mapped[str | None] = mapped_column(Text, nullable=True)
     official_reply_sah: Mapped[str | None] = mapped_column(Text, nullable=True)
     official_reply_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decision_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    author_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     before_photo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     after_photo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     moderation_report: Mapped[dict | None] = mapped_column(JSON, nullable=True)

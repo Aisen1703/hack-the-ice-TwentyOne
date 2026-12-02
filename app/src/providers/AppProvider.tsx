@@ -9,11 +9,13 @@ import {
   type ReactNode,
 } from "react";
 import {
+  ApiError,
   fetchMe,
   TOKEN_STORAGE_KEY,
   USER_STORAGE_KEY,
   type UserOut,
 } from "@/lib/api";
+import { formatUserError, isBlockedError } from "@/lib/errors";
 import type { Lang } from "@/lib/i18n";
 
 const LANG_STORAGE_KEY = "yakutsk_lang_v1";
@@ -34,6 +36,9 @@ interface AppContextValue {
   token: string | null;
   user: UserOut | null;
   authReady: boolean;
+  blockedNotice: string | null;
+  clearBlockedNotice: () => void;
+  notifyBlockedSession: (err?: unknown) => void;
   setAuthSession: (token: string, user: UserOut) => void;
   refreshUser: () => Promise<UserOut | null>;
   logout: () => void;
@@ -47,20 +52,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserOut | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [sessionBlocked, setSessionBlocked] = useState(false);
 
-  const setMyDistrictId = useCallback((next: number | null) => {
-    const valid = next !== null && Number.isInteger(next) && next >= 1 && next <= 15 ? next : null;
-    setMyDistrictIdState(valid);
-    try {
-      if (valid === null) {
-        localStorage.removeItem(MY_DISTRICT_STORAGE_KEY);
-      } else {
-        localStorage.setItem(MY_DISTRICT_STORAGE_KEY, String(valid));
+  const setMyDistrictId = useCallback(
+    (next: number | null) => {
+      if (sessionBlocked) return;
+      const valid = next !== null && Number.isInteger(next) && next >= 1 && next <= 15 ? next : null;
+      setMyDistrictIdState(valid);
+      try {
+        if (valid === null) {
+          localStorage.removeItem(MY_DISTRICT_STORAGE_KEY);
+        } else {
+          localStorage.setItem(MY_DISTRICT_STORAGE_KEY, String(valid));
+        }
+      } catch {
+        // ignore storage errors
       }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
+    },
+    [sessionBlocked]
+  );
 
   const setLang = useCallback((next: Lang) => {
     setLangState(next);
@@ -79,6 +89,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [lang, setLang]);
 
   const setAuthSession = useCallback((nextToken: string, nextUser: UserOut) => {
+    setSessionBlocked(false);
     setToken(nextToken);
     setUser(nextUser);
     try {
@@ -100,6 +111,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const clearBlockedNotice = useCallback(() => {
+    setSessionBlocked(false);
+  }, []);
+
+  const notifyBlockedSession = useCallback(() => {
+    setSessionBlocked(true);
+    logout();
+  }, [logout]);
+
   const refreshUser = useCallback(async () => {
     const storedToken =
       token ||
@@ -107,15 +127,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!storedToken) return null;
     try {
       const fresh = await fetchMe(storedToken);
+      setSessionBlocked(false);
       setToken(storedToken);
       setUser(fresh);
       localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(fresh));
       return fresh;
-    } catch {
-      logout();
+    } catch (err) {
+      if (isBlockedError(err)) {
+        notifyBlockedSession();
+      } else {
+        logout();
+      }
       return null;
     }
-  }, [token, logout]);
+  }, [token, logout, notifyBlockedSession]);
 
   useEffect(() => {
     let active = true;
@@ -142,12 +167,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
         fetchMe(savedToken)
           .then((fresh) => {
             if (!active) return;
+            setSessionBlocked(false);
             setUser(fresh);
             localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(fresh));
           })
-          .catch(() => {
+          .catch((err) => {
             if (!active) return;
-            logout();
+            if (isBlockedError(err)) {
+              notifyBlockedSession();
+            } else {
+              logout();
+            }
           })
           .finally(() => {
             if (active) setAuthReady(true);
@@ -163,7 +193,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [logout]);
+  }, [logout, notifyBlockedSession]);
+
+  const blockedNotice = sessionBlocked
+    ? formatUserError(new ApiError(403, "Доступ к порталу ограничен модератором."), lang, "auth")
+    : null;
 
   return (
     <AppContext.Provider
@@ -176,6 +210,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         token,
         user,
         authReady,
+        blockedNotice,
+        clearBlockedNotice,
+        notifyBlockedSession,
         setAuthSession,
         refreshUser,
         logout,

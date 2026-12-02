@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,7 +24,7 @@ from app.models import (
 from app.moderation import moderate_comment, moderate_idea, nsfw_adapter
 from app.points import award_points
 from app.rate_limit import enforce_idea_rate_limit, enforce_ip_rate_limit, enforce_vote_rate_limit
-from app.routers.auth import user_to_out
+from app.routers.auth import count_unread_decisions, user_to_out
 from app.schemas import (
     CabinetOut,
     CommentCreateIn,
@@ -33,6 +35,8 @@ from app.schemas import (
     IdeaOut,
     IdeaPhotoOut,
     LeaderboardRowOut,
+    MarkDecisionsSeenIn,
+    MarkDecisionsSeenOut,
     PointEventOut,
     SurveyOptionOut,
     SurveyOut,
@@ -41,6 +45,7 @@ from app.schemas import (
 )
 from app.security import (
     MAX_PHOTOS_PER_IDEA,
+    ensure_user_not_blocked,
     get_current_user,
     get_optional_user,
     hash_ip,
@@ -52,6 +57,38 @@ router = APIRouter(prefix="/api", tags=["public"])
 PUBLIC_IDEA_STATUSES = ("published", "voting", "planned", "in_progress", "completed")
 
 
+def _as_utc(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
+def _is_author(idea: Idea, user: User | None) -> bool:
+    return user is not None and (
+        idea.author_user_id == user.id or idea.author_phone == user.phone_normalized
+    )
+
+
+def _has_unread_decision(idea: Idea) -> bool:
+    decision_utc = _as_utc(idea.decision_at)
+    if decision_utc is None:
+        return False
+    seen_utc = _as_utc(idea.author_seen_at)
+    return seen_utc is None or seen_utc < decision_utc
+
+
+def _compute_decision_type(idea: Idea):
+    if idea.status == "rejected":
+        return "rejected"
+    if idea.status == "merged":
+        return "merged"
+    if idea.official_reply:
+        return "official_reply"
+    if idea.status in PUBLIC_IDEA_STATUSES:
+        return "published"
+    return None
+
+
 async def build_idea_out(
     db: AsyncSession,
     idea: Idea,
@@ -59,7 +96,7 @@ async def build_idea_out(
     include_report: bool = False,
 ) -> IdeaOut:
     supported = False
-    if current_user:
+    if current_user and not current_user.is_blocked:
         sup = await db.execute(
             select(IdeaSupport.id).where(
                 IdeaSupport.idea_id == idea.id,
@@ -80,6 +117,26 @@ async def build_idea_out(
         )
     ).scalar_one()
 
+    dup_title: str | None = None
+    dup_title_sah: str | None = None
+    dup_accessible = False
+    if idea.duplicate_of_id:
+        dup_row = (
+            await db.execute(
+                select(Idea.title, Idea.title_sah, Idea.status).where(Idea.id == idea.duplicate_of_id)
+            )
+        ).first()
+        if dup_row:
+            dup_title = dup_row.title
+            dup_title_sah = dup_row.title_sah
+            dup_accessible = dup_row.status in PUBLIC_IDEA_STATUSES
+
+    unread_for_author = (
+        _is_author(idea, current_user)
+        and not bool(current_user and current_user.is_blocked)
+        and _has_unread_decision(idea)
+    )
+
     return IdeaOut(
         id=idea.id,
         district_id=idea.district_id,
@@ -94,10 +151,16 @@ async def build_idea_out(
         longitude=float(idea.longitude) if idea.longitude is not None else None,
         status=idea.status,
         duplicate_of_id=idea.duplicate_of_id,
+        duplicate_of_title=dup_title,
+        duplicate_of_title_sah=dup_title_sah,
+        duplicate_of_accessible=dup_accessible,
         rejection_reason=idea.rejection_reason,
         official_reply=idea.official_reply,
         official_reply_sah=idea.official_reply_sah,
         official_reply_at=idea.official_reply_at,
+        decision_at=idea.decision_at,
+        decision_type=_compute_decision_type(idea),
+        has_unread_decision=unread_for_author,
         before_photo_url=idea.before_photo_url,
         after_photo_url=idea.after_photo_url,
         support_count=idea.support_count,
@@ -213,6 +276,7 @@ async def list_ideas(
     if mine:
         if not current_user:
             raise HTTPException(status_code=401, detail="Требуется авторизация для просмотра своих идей.")
+        ensure_user_not_blocked(current_user)
         stmt = stmt.where(
             or_(
                 Idea.author_user_id == current_user.id,
@@ -407,16 +471,19 @@ async def get_idea_detail(
     if idea is None:
         raise HTTPException(status_code=404, detail="Инициатива не найдена.")
 
-    is_author = current_user is not None and (
-        idea.author_user_id == current_user.id or idea.author_phone == current_user.phone_normalized
-    )
+    viewer = None if (current_user and current_user.is_blocked) else current_user
+    is_author = _is_author(idea, viewer)
     if idea.status in ("pending_moderation", "rejected", "merged") and not (
-        is_author or (current_user and current_user.is_moderator)
+        is_author or (viewer and viewer.is_moderator)
     ):
         raise HTTPException(status_code=404, detail="Инициатива находится на модерации.")
 
+    if is_author and _has_unread_decision(idea):
+        idea.author_seen_at = datetime.now(timezone.utc)
+        await db.commit()
+
     base = await build_idea_out(
-        db, idea, current_user, include_report=bool(current_user and current_user.is_moderator)
+        db, idea, viewer, include_report=bool(viewer and viewer.is_moderator)
     )
     comments = (
         await db.execute(
@@ -751,6 +818,40 @@ async def get_leaderboard(
     ]
 
 
+@router.post("/ideas/decisions/mark-seen", response_model=MarkDecisionsSeenOut)
+async def mark_decisions_seen(
+    payload: MarkDecisionsSeenIn | None = Body(default=None),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    stmt = select(Idea).where(
+        or_(
+            Idea.author_user_id == current_user.id,
+            Idea.author_phone == current_user.phone_normalized,
+        ),
+        Idea.decision_at.is_not(None),
+        or_(
+            Idea.author_seen_at.is_(None),
+            Idea.author_seen_at < Idea.decision_at,
+        ),
+    )
+    if payload and payload.idea_ids is not None:
+        if not payload.idea_ids:
+            remaining = await count_unread_decisions(db, current_user)
+            return MarkDecisionsSeenOut(marked_count=0, unread_decisions_count=remaining)
+        stmt = stmt.where(Idea.id.in_(payload.idea_ids))
+
+    ideas = (await db.execute(stmt)).scalars().all()
+    now = datetime.now(timezone.utc)
+    for idea in ideas:
+        idea.author_seen_at = now
+    if ideas:
+        await db.commit()
+
+    remaining = await count_unread_decisions(db, current_user)
+    return MarkDecisionsSeenOut(marked_count=len(ideas), unread_decisions_count=remaining)
+
+
 @router.get("/cabinet", response_model=CabinetOut)
 async def get_cabinet(
     db: AsyncSession = Depends(get_db),
@@ -807,7 +908,7 @@ async def get_cabinet(
     ).scalars().all()
 
     return CabinetOut(
-        user=user_to_out(current_user),
+        user=await user_to_out(db, current_user),
         my_ideas=[await build_idea_out(db, i, current_user) for i in ideas],
         my_votes=my_votes,
         point_events=[

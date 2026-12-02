@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import User
-from app.security import mask_esia_oid, mask_phone, normalize_esia_oid, normalize_phone
+from app.security import ensure_user_not_blocked, mask_esia_oid, mask_phone, normalize_esia_oid, normalize_phone
 
 
 @dataclass(frozen=True)
@@ -161,10 +161,12 @@ class AuthAdapter:
             db.add(user)
             await db.commit()
             await db.refresh(user)
-        elif full_name and full_name.strip():
-            user.full_name = full_name.strip()
-            await db.commit()
-            await db.refresh(user)
+        else:
+            ensure_user_not_blocked(user)
+            if full_name and full_name.strip():
+                user.full_name = full_name.strip()
+                await db.commit()
+                await db.refresh(user)
         return user
 
     async def upsert_esia_user(
@@ -205,6 +207,7 @@ class AuthAdapter:
             )
             db.add(user)
         else:
+            ensure_user_not_blocked(user)
             # Keep 1 account per esia_oid; if citizen updated phone in ESIA, sync phone while preserving esia_oid
             user.phone_normalized = phone_norm
             user.masked_phone = mask_phone(phone_norm)

@@ -31,6 +31,8 @@ export interface UserOut {
   auth_method: string;
   points: number;
   is_moderator: boolean;
+  is_blocked: boolean;
+  unread_decisions_count: number;
 }
 
 export interface AuthTokenOut {
@@ -144,10 +146,16 @@ export interface IdeaOut {
   longitude: number | null;
   status: string;
   duplicate_of_id: number | null;
+  duplicate_of_title: string | null;
+  duplicate_of_title_sah: string | null;
+  duplicate_of_accessible: boolean;
   rejection_reason: string | null;
   official_reply: string | null;
   official_reply_sah: string | null;
   official_reply_at: string | null;
+  decision_at: string | null;
+  decision_type: "rejected" | "merged" | "published" | "official_reply" | null;
+  has_unread_decision: boolean;
   before_photo_url: string | null;
   after_photo_url: string | null;
   support_count: number;
@@ -289,6 +297,28 @@ export interface SurveyAuditOut {
   blocked_attempts: number;
   votes: AuditVoteRow[];
   attempts: AuditAttemptRow[];
+}
+
+export interface ModeratorUserOut {
+  id: number;
+  full_name: string;
+  masked_phone: string;
+  masked_esia_oid: string | null;
+  is_esia_verified: boolean;
+  auth_method: string;
+  points: number;
+  is_moderator: boolean;
+  is_blocked: boolean;
+  blocked_reason: string | null;
+  blocked_at: string | null;
+  created_at: string;
+  ideas_count: number;
+  votes_count: number;
+}
+
+export interface MarkDecisionsSeenOut {
+  marked_count: number;
+  unread_decisions_count: number;
 }
 
 export const DISTRICT_COORDS: Record<number, { lat: number; lon: number }> = {
@@ -530,6 +560,13 @@ export function fetchCabinet() {
   return apiFetch<CabinetOut>("/api/cabinet");
 }
 
+export function markDecisionsSeen(ideaIds?: number[]) {
+  return apiFetch<MarkDecisionsSeenOut>("/api/ideas/decisions/mark-seen", {
+    method: "POST",
+    body: JSON.stringify(ideaIds && ideaIds.length > 0 ? { idea_ids: ideaIds } : {}),
+  });
+}
+
 // --- Moderator ---
 export function fetchPendingIdeas() {
   return apiFetch<IdeaOut[]>("/api/moderator/ideas/pending");
@@ -631,4 +668,27 @@ export function deleteSurvey(surveyId: number) {
 
 export function fetchSurveyAudit(surveyId: number) {
   return apiFetch<SurveyAuditOut>(`/api/moderator/audit/${surveyId}`);
+}
+
+export function fetchModeratorUsers(params?: {
+  q?: string;
+  status?: "all" | "active" | "blocked";
+  role?: "all" | "resident" | "moderator";
+}) {
+  const qs = new URLSearchParams();
+  if (params?.q && params.q.trim()) qs.set("q", params.q.trim());
+  if (params?.status && params.status !== "all") qs.set("status", params.status);
+  if (params?.role && params.role !== "all") qs.set("role", params.role);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiFetch<ModeratorUserOut[]>(`/api/moderator/users${suffix}`);
+}
+
+export function setModeratorUserBlocked(userId: number, isBlocked: boolean, reason?: string) {
+  return apiFetch<ModeratorUserOut>(`/api/moderator/users/${userId}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      is_blocked: isBlocked,
+      reason: isBlocked ? reason?.trim() || undefined : undefined,
+    }),
+  });
 }

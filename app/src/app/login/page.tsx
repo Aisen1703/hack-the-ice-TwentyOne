@@ -40,7 +40,7 @@ function LoginContent() {
   const rawNext = searchParams.get("next") || "/profile";
   // Only same-site paths: never redirect to another origin after login.
   const nextUrl = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/profile";
-  const { lang, setAuthSession, user } = useApp();
+  const { lang, setAuthSession, user, blockedNotice, clearBlockedNotice } = useApp();
 
   const [tab, setTab] = useState<LoginTab>("sms");
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +83,7 @@ function LoginContent() {
 
   async function run(action: () => Promise<void>) {
     setError(null);
+    clearBlockedNotice();
     setBusy(true);
     try {
       await action();
@@ -200,9 +201,9 @@ function LoginContent() {
           })}
         </div>
 
-        {error && (
+        {(error || blockedNotice) && (
           <div role="alert" className="rounded-lg border border-yak-danger/40 bg-yak-danger-bg p-3 text-base font-medium text-yak-danger">
-            {error}
+            {error || blockedNotice}
           </div>
         )}
 

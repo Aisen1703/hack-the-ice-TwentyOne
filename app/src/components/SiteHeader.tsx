@@ -8,7 +8,7 @@ import { AccessibilityButton } from "@/components/accessibility/AccessibilityPan
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useApp } from "@/providers/AppProvider";
 import { useAccessibility } from "@/providers/AccessibilityProvider";
-import { t } from "@/lib/i18n";
+import { t, tf } from "@/lib/i18n";
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -29,6 +29,9 @@ export function SiteHeader() {
   const isActive = (href: string) => pathname === href || pathname?.startsWith(`${href}/`);
   const cabinetHref = user?.is_moderator ? "/moderator" : "/profile";
   const cabinetLabel = user?.is_moderator ? t(lang, "navModerator") : `${t(lang, "navProfile")} (${user?.points ?? 0})`;
+  const unreadCount = user && !user.is_moderator ? (user.unread_decisions_count ?? 0) : 0;
+  const cabinetAriaLabel =
+    unreadCount > 0 ? `${cabinetLabel}. ${tf(lang, "headerUnreadAria", { n: unreadCount })}` : undefined;
 
   function handleLogout() {
     setMenuOpen(false);
@@ -106,9 +109,21 @@ export function SiteHeader() {
             </Link>
             {user ? (
               <>
-                <Link href={cabinetHref} className="yak-button yak-button--secondary">
+                <Link
+                  href={cabinetHref}
+                  aria-label={cabinetAriaLabel}
+                  className="yak-button yak-button--secondary"
+                >
                   {user.is_moderator ? <ShieldCheck size={18} aria-hidden /> : <User size={18} aria-hidden />}
                   <span>{cabinetLabel}</span>
+                  {unreadCount > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex min-w-6 items-center justify-center rounded-full border border-yak-danger bg-yak-danger px-1.5 py-0.5 text-xs font-bold leading-none text-white"
+                    >
+                      {unreadCount}
+                    </span>
+                  )}
                 </Link>
                 <button
                   type="button"
@@ -176,9 +191,22 @@ export function SiteHeader() {
             </Link>
             {user ? (
               <>
-                <Link href={cabinetHref} onClick={() => setMenuOpen(false)} className="yak-button yak-button--secondary w-full">
+                <Link
+                  href={cabinetHref}
+                  onClick={() => setMenuOpen(false)}
+                  aria-label={cabinetAriaLabel}
+                  className="yak-button yak-button--secondary w-full"
+                >
                   <User size={18} aria-hidden />
                   <span>{cabinetLabel}</span>
+                  {unreadCount > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex min-w-6 items-center justify-center rounded-full border border-yak-danger bg-yak-danger px-1.5 py-0.5 text-xs font-bold leading-none text-white"
+                    >
+                      {unreadCount}
+                    </span>
+                  )}
                 </Link>
                 <button type="button" onClick={handleLogout} className="yak-button yak-button--ghost w-full">
                   <LogOut size={18} aria-hidden />

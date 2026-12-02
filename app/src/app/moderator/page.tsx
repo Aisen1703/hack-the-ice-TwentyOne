@@ -9,8 +9,11 @@ import {
   Lock,
   MessageSquareWarning,
   RefreshCw,
+  Search,
   ShieldCheck,
   Trash2,
+  UserCheck,
+  UserX,
   Vote,
 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
@@ -20,6 +23,7 @@ import {
   deleteSurvey,
   fetchDistricts,
   fetchIdeas,
+  fetchModeratorUsers,
   fetchPendingComments,
   fetchPendingIdeas,
   fetchSurveyAudit,
@@ -31,10 +35,12 @@ import {
   postOfficialReply,
   publishIdea,
   rejectIdea,
+  setModeratorUserBlocked,
   updateSurvey,
   type CommentOut,
   type DistrictOut,
   type IdeaOut,
+  type ModeratorUserOut,
   type SurveyAuditOut,
   type SurveyOut,
 } from "@/lib/api";
@@ -43,7 +49,7 @@ import { CATEGORIES, categoryLabel, implLabel, pickLang, t, tf } from "@/lib/i18
 import { formatUserError } from "@/lib/errors";
 import { formatYakutskDate } from "@/lib/voting-dates";
 
-type ModTab = "queue" | "surveys" | "comments" | "audit";
+type ModTab = "queue" | "surveys" | "comments" | "audit" | "users";
 
 export default function ModeratorPage() {
   const { lang, token, user, setAuthSession } = useApp();
@@ -63,6 +69,13 @@ export default function ModeratorPage() {
   const [districts, setDistricts] = useState<DistrictOut[]>([]);
   const [auditSurveyId, setAuditSurveyId] = useState<number>(1);
   const [audit, setAudit] = useState<SurveyAuditOut | null>(null);
+  const [modUsers, setModUsers] = useState<ModeratorUserOut[]>([]);
+  const [modUsersTotal, setModUsersTotal] = useState<number>(0);
+  const [userQuery, setUserQuery] = useState("");
+  const [userStatusFilter, setUserStatusFilter] = useState<"all" | "active" | "blocked">("all");
+  const [userRoleFilter, setUserRoleFilter] = useState<"all" | "resident" | "moderator">("all");
+  const [blockReasons, setBlockReasons] = useState<Record<number, string>>({});
+  const [userBusyId, setUserBusyId] = useState<number | null>(null);
 
   // Per-idea form states
   const [catEdits, setCatEdits] = useState<Record<number, string>>({});
@@ -184,12 +197,61 @@ export default function ModeratorPage() {
     [isMod, lang]
   );
 
+  const loadUsers = useCallback(async () => {
+    if (!isMod) return;
+    try {
+      const rows = await fetchModeratorUsers({
+        q: userQuery || undefined,
+        status: userStatusFilter,
+        role: userRoleFilter,
+      });
+      setModUsers(rows);
+      if (!userQuery.trim() && userStatusFilter === "all" && userRoleFilter === "all") {
+        setModUsersTotal(rows.length);
+      }
+    } catch (err) {
+      setError(formatUserError(err, lang, "moderator"));
+    }
+  }, [isMod, lang, userQuery, userStatusFilter, userRoleFilter]);
+
   useEffect(() => {
     if (isMod) {
       loadAll();
       loadAudit(auditSurveyId);
     }
   }, [isMod, loadAll, loadAudit, auditSurveyId]);
+
+  useEffect(() => {
+    if (!isMod) return;
+    const timer = setTimeout(() => {
+      void loadUsers();
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [isMod, loadUsers]);
+
+  async function handleToggleUserBlock(target: ModeratorUserOut, nextBlocked: boolean) {
+    setNotice(null);
+    setError(null);
+    setUserBusyId(target.id);
+    try {
+      const updated = await setModeratorUserBlocked(
+        target.id,
+        nextBlocked,
+        nextBlocked ? blockReasons[target.id] : undefined
+      );
+      setModUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      setNotice(
+        tf(lang, nextBlocked ? "modUserBlockedNotice" : "modUserUnblockedNotice", {
+          name: updated.full_name,
+        })
+      );
+      await loadUsers();
+    } catch (err) {
+      setError(formatUserError(err, lang, "moderator"));
+    } finally {
+      setUserBusyId(null);
+    }
+  }
 
   async function handleModLogin(u: string, p: string) {
     setLoginError(null);
@@ -444,6 +506,7 @@ export default function ModeratorPage() {
                 onClick={() => {
                   loadAll();
                   loadAudit(auditSurveyId);
+                  loadUsers();
                 }}
                 className="yak-button border border-yak-border bg-yak-surface text-sm gap-1.5"
               >
@@ -452,8 +515,8 @@ export default function ModeratorPage() {
               </button>
             </div>
 
-            {/* 4 Tabs */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 bg-yak-surface p-2 rounded-xl border border-yak-border">
+            {/* 5 Tabs */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 bg-yak-surface p-2 rounded-xl border border-yak-border">
               {[
                 {
                   id: "queue" as const,
@@ -474,6 +537,11 @@ export default function ModeratorPage() {
                   id: "audit" as const,
                   label: t(lang, "modTabAudit"),
                   icon: Database,
+                },
+                {
+                  id: "users" as const,
+                  label: tf(lang, "modTabUsers", { n: modUsersTotal }),
+                  icon: UserCheck,
                 },
               ].map((item) => {
                 const Icon = item.icon;
@@ -1323,6 +1391,175 @@ export default function ModeratorPage() {
                       )}
                     </div>
                   </>
+                )}
+              </section>
+            )}
+
+            {/* TAB 5: Users management (search, filter, block/unblock with self/mod protection) */}
+            {tab === "users" && (
+              <section className="space-y-4">
+                <div className="yak-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
+                  <div className="relative">
+                    <Search
+                      size={18}
+                      aria-hidden
+                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-yak-text-2"
+                    />
+                    <input
+                      type="search"
+                      value={userQuery}
+                      onChange={(e) => setUserQuery(e.target.value)}
+                      placeholder={t(lang, "modUsersSearchPlaceholder")}
+                      aria-label={t(lang, "modUsersSearchPlaceholder")}
+                      className="yak-field pl-11 text-sm"
+                    />
+                  </div>
+
+                  <select
+                    aria-label={t(lang, "filterStatus")}
+                    className="yak-field text-sm"
+                    value={userStatusFilter}
+                    onChange={(e) =>
+                      setUserStatusFilter(e.target.value as "all" | "active" | "blocked")
+                    }
+                  >
+                    <option value="all">{t(lang, "modUsersStatusAll")}</option>
+                    <option value="active">{t(lang, "modUsersStatusActive")}</option>
+                    <option value="blocked">{t(lang, "modUsersStatusBlocked")}</option>
+                  </select>
+
+                  <select
+                    aria-label={t(lang, "modUsersRoleAll")}
+                    className="yak-field text-sm"
+                    value={userRoleFilter}
+                    onChange={(e) =>
+                      setUserRoleFilter(e.target.value as "all" | "resident" | "moderator")
+                    }
+                  >
+                    <option value="all">{t(lang, "modUsersRoleAll")}</option>
+                    <option value="resident">{t(lang, "modUsersRoleResident")}</option>
+                    <option value="moderator">{t(lang, "modUsersRoleModerator")}</option>
+                  </select>
+                </div>
+
+                {modUsers.length === 0 ? (
+                  <div className="yak-card space-y-3 p-8 text-center">
+                    <p className="text-sm text-yak-text-2">{t(lang, "modUsersEmpty")}</p>
+                    {(userQuery || userStatusFilter !== "all" || userRoleFilter !== "all") && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserQuery("");
+                          setUserStatusFilter("all");
+                          setUserRoleFilter("all");
+                        }}
+                        className="yak-button yak-button--secondary text-sm"
+                      >
+                        {t(lang, "resetFilters")}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {modUsers.map((u) => {
+                      const isSelf = u.id === user?.id;
+                      const isProtected = isSelf || u.is_moderator;
+                      return (
+                        <article key={u.id} className="yak-card space-y-3 p-5">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h2 className="text-base font-bold text-yak-text break-words">
+                                  #{u.id} · {u.full_name}
+                                </h2>
+                                <span
+                                  className={`yak-badge ${
+                                    u.is_moderator
+                                      ? "bg-yak-primary-50 text-yak-primary-dark"
+                                      : "bg-yak-bg text-yak-text-2"
+                                  }`}
+                                >
+                                  {t(lang, u.is_moderator ? "modUserRoleMod" : "modUserRoleResident")}
+                                </span>
+                                <span
+                                  className={`yak-badge ${
+                                    u.is_blocked
+                                      ? "bg-yak-danger-bg text-yak-danger"
+                                      : "bg-yak-success-bg text-yak-success"
+                                  }`}
+                                >
+                                  {t(lang, u.is_blocked ? "modUserBlocked" : "modUserActive")}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-yak-text-2">
+                                <span className="font-mono">{u.masked_phone}</span>
+                                <span>
+                                  {t(lang, u.auth_method === "esia" ? "authEsia" : "authPhone")}
+                                  {u.masked_esia_oid ? ` (${u.masked_esia_oid})` : ""}
+                                </span>
+                                <span>
+                                  {u.points} {t(lang, "pointsUnit")}
+                                </span>
+                                <span>{tf(lang, "modUserIdeasCount", { n: u.ideas_count })}</span>
+                                <span>{tf(lang, "modUserVotesCount", { n: u.votes_count })}</span>
+                              </div>
+                            </div>
+                            <span className="text-xs text-yak-text-2">
+                              {formatYakutskDate(u.created_at)}
+                            </span>
+                          </div>
+
+                          {u.is_blocked && u.blocked_reason && (
+                            <div className="rounded-lg border border-yak-danger/40 bg-yak-danger-bg p-3 text-sm text-yak-danger break-words">
+                              <strong>{t(lang, "modUserReasonLabel")}:</strong> {u.blocked_reason}
+                            </div>
+                          )}
+
+                          <div className="flex flex-wrap items-center gap-2.5 border-t border-yak-border pt-3">
+                            {isProtected ? (
+                              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-yak-text-2">
+                                <Lock size={15} aria-hidden />
+                                {t(lang, isSelf ? "modUserProtectedSelf" : "modUserProtectedMod")}
+                              </span>
+                            ) : u.is_blocked ? (
+                              <button
+                                type="button"
+                                disabled={userBusyId === u.id}
+                                onClick={() => handleToggleUserBlock(u, false)}
+                                className="yak-button yak-button--secondary text-sm"
+                              >
+                                <UserCheck size={16} aria-hidden />
+                                <span>{t(lang, "modUserUnblockBtn")}</span>
+                              </button>
+                            ) : (
+                              <>
+                                <input
+                                  type="text"
+                                  maxLength={300}
+                                  className="yak-field text-sm sm:max-w-sm"
+                                  value={blockReasons[u.id] || ""}
+                                  onChange={(e) =>
+                                    setBlockReasons({ ...blockReasons, [u.id]: e.target.value })
+                                  }
+                                  placeholder={t(lang, "modUserReasonPlaceholder")}
+                                  aria-label={t(lang, "modUserReasonPlaceholder")}
+                                />
+                                <button
+                                  type="button"
+                                  disabled={userBusyId === u.id}
+                                  onClick={() => handleToggleUserBlock(u, true)}
+                                  className="yak-button bg-yak-danger text-white text-sm hover:opacity-90"
+                                >
+                                  <UserX size={16} aria-hidden />
+                                  <span>{t(lang, "modUserBlockBtn")}</span>
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
                 )}
               </section>
             )}

@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth_adapter import auth_adapter
 from app.config import settings
 from app.db import get_db
-from app.models import User
+from app.models import Idea, User
 from app.rate_limit import enforce_ip_rate_limit
 from app.schemas import (
     AuthTokenOut,
@@ -20,6 +20,7 @@ from app.schemas import (
 )
 from app.security import (
     create_access_token,
+    ensure_user_not_blocked,
     get_current_user,
     mask_phone,
     normalize_phone,
@@ -28,7 +29,29 @@ from app.security import (
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-def user_to_out(user: User) -> UserOut:
+async def count_unread_decisions(db: AsyncSession, user: User) -> int:
+    if user.is_blocked:
+        return 0
+    cnt = (
+        await db.execute(
+            select(func.count(Idea.id)).where(
+                or_(
+                    Idea.author_user_id == user.id,
+                    Idea.author_phone == user.phone_normalized,
+                ),
+                Idea.decision_at.is_not(None),
+                or_(
+                    Idea.author_seen_at.is_(None),
+                    Idea.author_seen_at < Idea.decision_at,
+                ),
+            )
+        )
+    ).scalar_one()
+    return int(cnt or 0)
+
+
+async def user_to_out(db: AsyncSession, user: User) -> UserOut:
+    unread = await count_unread_decisions(db, user)
     return UserOut(
         id=user.id,
         full_name=user.full_name,
@@ -38,6 +61,8 @@ def user_to_out(user: User) -> UserOut:
         auth_method=user.auth_method,
         points=user.points or 0,
         is_moderator=user.is_moderator,
+        is_blocked=bool(user.is_blocked),
+        unread_decisions_count=unread,
     )
 
 
@@ -58,8 +83,9 @@ async def verify_sms_code(payload: SmsVerifyIn, db: AsyncSession = Depends(get_d
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     user = await auth_adapter.upsert_sms_user(db, phone_norm, payload.full_name)
+    ensure_user_not_blocked(user)
     token = create_access_token(user)
-    return AuthTokenOut(access_token=token, user=user_to_out(user))
+    return AuthTokenOut(access_token=token, user=await user_to_out(db, user))
 
 
 @router.get("/esia/authorize", response_model=EsiaAuthorizeOut, dependencies=[Depends(enforce_ip_rate_limit)])
@@ -80,7 +106,8 @@ async def esia_callback_get(
         raw_esia_oid=entry["esia_oid"],
         full_name=entry["full_name"],
     )
-    return AuthTokenOut(access_token=create_access_token(user), user=user_to_out(user))
+    ensure_user_not_blocked(user)
+    return AuthTokenOut(access_token=create_access_token(user), user=await user_to_out(db, user))
 
 
 @router.post("/esia/callback", response_model=AuthTokenOut, dependencies=[Depends(enforce_ip_rate_limit)])
@@ -107,7 +134,8 @@ async def esia_callback_post(payload: EsiaCallbackIn, db: AsyncSession = Depends
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
-    return AuthTokenOut(access_token=create_access_token(user), user=user_to_out(user))
+    ensure_user_not_blocked(user)
+    return AuthTokenOut(access_token=create_access_token(user), user=await user_to_out(db, user))
 
 
 @router.post("/esia/login", response_model=AuthTokenOut, dependencies=[Depends(enforce_ip_rate_limit)])
@@ -123,7 +151,8 @@ async def esia_direct_login(payload: EsiaLoginIn, db: AsyncSession = Depends(get
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
-    return AuthTokenOut(access_token=create_access_token(user), user=user_to_out(user))
+    ensure_user_not_blocked(user)
+    return AuthTokenOut(access_token=create_access_token(user), user=await user_to_out(db, user))
 
 
 @router.post("/moderator/login", response_model=AuthTokenOut, dependencies=[Depends(enforce_ip_rate_limit)])
@@ -149,9 +178,12 @@ async def moderator_login(payload: ModeratorLoginIn, db: AsyncSession = Depends(
         await db.commit()
         await db.refresh(mod)
 
-    return AuthTokenOut(access_token=create_access_token(mod), user=user_to_out(mod))
+    return AuthTokenOut(access_token=create_access_token(mod), user=await user_to_out(db, mod))
 
 
 @router.get("/me", response_model=UserOut)
-async def get_me(user: User = Depends(get_current_user)):
-    return user_to_out(user)
+async def get_me(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await user_to_out(db, user)

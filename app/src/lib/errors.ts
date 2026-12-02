@@ -13,6 +13,8 @@ const MESSAGES = {
     authConflict: "Этот профиль уже привязан к другой учётной записи.",
     unauthorized: "Пожалуйста, войдите в аккаунт, чтобы продолжить.",
     authInvalid: "Неверный логин или пароль.",
+    accountBlocked:
+      "Доступ к учётной записи ограничен модератором. Ранее поданные идеи и голоса сохранены.",
     forbidden: "Это действие сейчас недоступно.",
     forbiddenProtectedSurvey: "Этот опрос защищён от закрытия и удаления.",
     notFound: "Запрашиваемая страница или запись не найдена.",
@@ -32,6 +34,8 @@ const MESSAGES = {
     authConflict: "Бу профиль атын аккауҥҥа номнуо сыһыарыллыбыт.",
     unauthorized: "Салгыыргар аккаунккар киир, баһаалыста.",
     authInvalid: "Логин эбэтэр киирии тыл сыыһа.",
+    accountBlocked:
+      "Модератор эн аккауҥҥар киириини хааччахтаата. Урут киллэрбит идеяларыҥ уонна куоластарыҥ оннунан хааллылар.",
     forbidden: "Бу дьайыы билигин кыаллыбат.",
     forbiddenProtectedSurvey: "Бу куоластааһын сабартан уонна сотортон харыстаммыт.",
     notFound: "Көрдүүр сирэйиҥ эбэтэр суругуҥ көстүбэтэ.",
@@ -98,6 +102,11 @@ export function sanitizeServerDetail(raw: string): string | null {
   return cleaned;
 }
 
+export function isBlockedError(err: unknown): boolean {
+  const { status, text } = extractStatusAndText(err);
+  return status === 403 && /ограничен\s+модератор|доступ\s+к\s+порталу\s+ограничен/i.test(text);
+}
+
 /** Convert any API, network, or runtime error into a citizen-friendly RU/SAH message without HTTP codes or tech terms. */
 export function formatUserError(
   err: unknown,
@@ -131,6 +140,9 @@ export function formatUserError(
     }
 
     if (status === 403) {
+      if (/ограничен\s+модератор|доступ\s+к\s+порталу\s+ограничен/i.test(text)) {
+        return dict.accountBlocked;
+      }
       if (
         context === "moderator" ||
         /защищ[её]н\s+от\s+(?:закрытия|удаления)|обязательный\s+опрос/i.test(text)

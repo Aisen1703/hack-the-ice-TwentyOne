@@ -77,4 +77,31 @@ assert.equal(
   "Проверьте, пожалуйста, правильно ли заполнены все поля."
 );
 
+// T006: Blocked user 403 must return a clean citizen-friendly RU/SAH message without HTTP codes or tech terms
+for (const lang of langs) {
+  const blocked403 = formatUserError(
+    new ApiError(403, "403 Forbidden: Доступ к порталу ограничен модератором."),
+    lang,
+    "auth"
+  );
+  assertCleanUserMessage(blocked403, `Blocked403-auth lang=${lang}`);
+  assert.notEqual(blocked403, formatUserError(new ApiError(403, "403 Forbidden: protected"), lang, "moderator"));
+
+  const blockedDefault = formatUserError(
+    new ApiError(403, "Доступ к порталу ограничен модератором."),
+    lang,
+    "default"
+  );
+  assertCleanUserMessage(blockedDefault, `Blocked403-default lang=${lang}`);
+  assert.equal(blockedDefault, blocked403);
+}
+assert.match(
+  formatUserError(new ApiError(403, "Доступ к порталу ограничен модератором."), "ru"),
+  /ограничен/i
+);
+assert.notEqual(
+  formatUserError(new ApiError(403, "Доступ к порталу ограничен модератором."), "sah"),
+  formatUserError(new ApiError(403, "Доступ к порталу ограничен модератором."), "ru")
+);
+
 console.log("errors self-check passed (all RU/SAH assertions ok)");
