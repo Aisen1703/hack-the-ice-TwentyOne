@@ -46,6 +46,7 @@ from app.schemas import (
 from app.security import (
     MAX_PHOTOS_PER_IDEA,
     ensure_user_not_blocked,
+    generate_receipt_code,
     get_current_user,
     get_optional_user,
     hash_ip,
@@ -183,6 +184,18 @@ async def build_idea_out(
     )
 
 
+def compute_percents(counts: list[int]) -> list[float]:
+    total = sum(counts)
+    if total <= 0:
+        return [0.0 for _ in counts]
+    percents = [round((cnt / total) * 100.0, 1) for cnt in counts]
+    diff = round(100.0 - sum(percents), 1)
+    if diff != 0.0 and counts:
+        max_idx = max(range(len(counts)), key=lambda i: counts[i])
+        percents[max_idx] = round(percents[max_idx] + diff, 1)
+    return percents
+
+
 async def build_survey_out(
     db: AsyncSession, survey: Survey, current_user: User | None = None
 ) -> SurveyOut:
@@ -205,14 +218,7 @@ async def build_survey_out(
         user_voted_option_id = (await db.execute(stmt)).scalars().first()
 
     raw_counts = [counts_map.get(opt.id, 0) for opt in survey.options]
-    if total_votes > 0:
-        percents = [round((cnt / total_votes) * 100.0, 1) for cnt in raw_counts]
-        diff = round(100.0 - sum(percents), 1)
-        if diff != 0.0 and raw_counts:
-            max_idx = max(range(len(raw_counts)), key=lambda i: raw_counts[i])
-            percents[max_idx] = round(percents[max_idx] + diff, 1)
-    else:
-        percents = [0.0 for _ in survey.options]
+    percents = compute_percents(raw_counts)
 
     options_out = [
         SurveyOptionOut(
@@ -654,24 +660,31 @@ async def cast_vote(
         raise HTTPException(status_code=400, detail="Выбран неверный вариант ответа.")
 
     ip_digest = hash_ip(request)
+    # Snapshot user scalar fields before any potential rollback (which expires ORM objects)
+    user_id = current_user.id
+    user_phone_norm = current_user.phone_normalized
+    user_masked_phone = current_user.masked_phone
+    user_esia_oid = current_user.esia_oid
+    user_masked_esia_oid = current_user.masked_esia_oid
+    user_district_id = current_user.district_id
 
     # Pre-check for accurate audit reason (DB UNIQUE constraints still enforce race-condition safety)
     dup_phone = (
         await db.execute(
             select(Vote.id).where(
                 Vote.survey_id == survey_id,
-                Vote.phone_normalized == current_user.phone_normalized,
+                Vote.phone_normalized == user_phone_norm,
             )
         )
     ).scalar_one_or_none()
 
     dup_esia = None
-    if current_user.esia_oid:
+    if user_esia_oid:
         dup_esia = (
             await db.execute(
                 select(Vote.id).where(
                     Vote.survey_id == survey_id,
-                    Vote.esia_oid == current_user.esia_oid,
+                    Vote.esia_oid == user_esia_oid,
                 )
             )
         ).scalar_one_or_none()
@@ -681,8 +694,8 @@ async def cast_vote(
         db.add(
             VoteAuditAttempt(
                 survey_id=survey_id,
-                masked_phone=current_user.masked_phone,
-                masked_esia_oid=current_user.masked_esia_oid,
+                masked_phone=user_masked_phone,
+                masked_esia_oid=user_masked_esia_oid,
                 reason=reason,
                 ip_hash=ip_digest,
             )
@@ -695,40 +708,69 @@ async def cast_vote(
         )
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=msg)
 
-    vote = Vote(
-        survey_id=survey_id,
-        option_id=payload.option_id,
-        user_id=current_user.id,
-        phone_normalized=current_user.phone_normalized,
-        masked_phone=current_user.masked_phone,
-        esia_oid=current_user.esia_oid,
-        masked_esia_oid=current_user.masked_esia_oid,
-        ip_hash=ip_digest,
-    )
-    db.add(vote)
-    try:
-        await db.flush()
-    except IntegrityError as exc:
-        await db.rollback()
-        err_text = str(exc).lower()
-        reason = "duplicate_esia_oid" if "esia_oid" in err_text else "duplicate_phone"
-        db.add(
-            VoteAuditAttempt(
-                survey_id=survey_id,
-                masked_phone=current_user.masked_phone,
-                masked_esia_oid=current_user.masked_esia_oid,
-                reason=reason,
-                ip_hash=ip_digest,
+    vote: Vote | None = None
+    rolled_back = False
+    for attempt in range(5):
+        candidate_code = generate_receipt_code(survey_id)
+        vote = Vote(
+            survey_id=survey_id,
+            option_id=payload.option_id,
+            user_id=user_id,
+            district_id=user_district_id,
+            receipt_code=candidate_code,
+            phone_normalized=user_phone_norm,
+            masked_phone=user_masked_phone,
+            esia_oid=user_esia_oid,
+            masked_esia_oid=user_masked_esia_oid,
+            ip_hash=ip_digest,
+        )
+        db.add(vote)
+        try:
+            await db.flush()
+            break
+        except IntegrityError as exc:
+            await db.rollback()
+            rolled_back = True
+            err_text = str(exc).lower()
+            if "receipt_code" in err_text and attempt < 4:
+                continue
+            reason = "duplicate_esia_oid" if "esia_oid" in err_text else "duplicate_phone"
+            db.add(
+                VoteAuditAttempt(
+                    survey_id=survey_id,
+                    masked_phone=user_masked_phone,
+                    masked_esia_oid=user_masked_esia_oid,
+                    reason=reason,
+                    ip_hash=ip_digest,
+                )
             )
-        )
-        await db.commit()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Повторное голосование заблокировано системой защиты.",
-        )
+            await db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Повторное голосование заблокировано системой защиты.",
+            )
 
-    points_awarded = await award_points(db, current_user.id, "vote_cast", survey_id)
+    assert vote is not None
+    receipt_code = vote.receipt_code
+    voted_at = vote.created_at
+    points_awarded = await award_points(db, user_id, "vote_cast", survey_id)
     await db.commit()
+
+    if rolled_back:
+        survey = (
+            await db.execute(
+                select(Survey)
+                .options(selectinload(Survey.options), selectinload(Survey.district))
+                .where(Survey.id == survey_id)
+            )
+        ).scalar_one()
+        current_user = (await db.execute(select(User).where(User.id == user_id))).scalar_one()
+
+    district = None
+    if user_district_id is not None:
+        district = (
+            await db.execute(select(District).where(District.id == user_district_id))
+        ).scalar_one_or_none()
 
     updated = await build_survey_out(db, survey, current_user)
     return VoteOut(
@@ -736,6 +778,11 @@ async def cast_vote(
         option_id=payload.option_id,
         points_awarded=points_awarded,
         message="Ваш голос учтён!",
+        receipt_code=receipt_code,
+        voted_at=voted_at,
+        district_id=district.id if district else None,
+        district_label=district.label if district else None,
+        district_label_sah=district.label_sah if district else None,
         survey=updated,
     )
 
@@ -877,9 +924,10 @@ async def get_cabinet(
 
     votes_rows = (
         await db.execute(
-            select(Vote, Survey, SurveyOption)
+            select(Vote, Survey, SurveyOption, District)
             .join(Survey, Vote.survey_id == Survey.id)
             .join(SurveyOption, Vote.option_id == SurveyOption.id)
+            .outerjoin(District, Vote.district_id == District.id)
             .where(vote_cond)
             .order_by(Vote.created_at.desc())
         )
@@ -895,8 +943,12 @@ async def get_cabinet(
             "chosen_option": opt.text,
             "chosen_option_sah": opt.text_sah,
             "voted_at": vote.created_at.isoformat(),
+            "receipt_code": vote.receipt_code,
+            "district_id": vote.district_id,
+            "district_label": district.label if district else None,
+            "district_label_sah": district.label_sah if district else None,
         }
-        for vote, survey, opt in votes_rows
+        for vote, survey, opt, district in votes_rows
     ]
 
     events = (

@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth_adapter import auth_adapter
 from app.config import settings
 from app.db import get_db
-from app.models import Idea, User
+from app.models import District, Idea, User
 from app.rate_limit import enforce_ip_rate_limit
 from app.schemas import (
     AuthTokenOut,
@@ -16,6 +16,7 @@ from app.schemas import (
     SmsRequestIn,
     SmsRequestOut,
     SmsVerifyIn,
+    UserDistrictIn,
     UserOut,
 )
 from app.security import (
@@ -52,6 +53,11 @@ async def count_unread_decisions(db: AsyncSession, user: User) -> int:
 
 async def user_to_out(db: AsyncSession, user: User) -> UserOut:
     unread = await count_unread_decisions(db, user)
+    district = None
+    if user.district_id is not None:
+        district = (
+            await db.execute(select(District).where(District.id == user.district_id))
+        ).scalar_one_or_none()
     return UserOut(
         id=user.id,
         full_name=user.full_name,
@@ -63,6 +69,9 @@ async def user_to_out(db: AsyncSession, user: User) -> UserOut:
         is_moderator=user.is_moderator,
         is_blocked=bool(user.is_blocked),
         unread_decisions_count=unread,
+        district_id=district.id if district else None,
+        district_label=district.label if district else None,
+        district_label_sah=district.label_sah if district else None,
     )
 
 
@@ -186,4 +195,22 @@ async def get_me(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    return await user_to_out(db, user)
+
+
+@router.patch("/me/district", response_model=UserOut)
+async def update_my_district(
+    payload: UserDistrictIn,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if payload.district_id is not None:
+        district = (
+            await db.execute(select(District).where(District.id == payload.district_id))
+        ).scalar_one_or_none()
+        if district is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Округ не найден.")
+    user.district_id = payload.district_id
+    await db.commit()
+    await db.refresh(user)
     return await user_to_out(db, user)

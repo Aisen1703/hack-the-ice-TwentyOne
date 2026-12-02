@@ -17,7 +17,7 @@ from app.models import (
     Vote,
     VoteAuditAttempt,
 )
-from app.security import mask_esia_oid, mask_phone, normalize_phone
+from app.security import generate_receipt_code, mask_esia_oid, mask_phone, normalize_phone
 
 DISTRICT_SAH_MAP: dict[str, str] = {
     "avtodorozhny": "Автодорожнай уокурук",
@@ -714,6 +714,7 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
                     survey_id=1,
                     option_id=1,
                     user_id=2,
+                    receipt_code=generate_receipt_code(1),
                     phone_normalized=normalize_phone("+79141110001"),
                     masked_phone=mask_phone("+79141110001"),
                     esia_oid=oid1,
@@ -724,6 +725,7 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
                     survey_id=1,
                     option_id=1,
                     user_id=3,
+                    receipt_code=generate_receipt_code(1),
                     phone_normalized=normalize_phone("+79141110002"),
                     masked_phone=mask_phone("+79141110002"),
                     created_at=now - timedelta(days=1, hours=5),
@@ -731,6 +733,7 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
                 Vote(
                     survey_id=1,
                     option_id=2,
+                    receipt_code=generate_receipt_code(1),
                     phone_normalized=normalize_phone("+79141110004"),
                     masked_phone=mask_phone("+79141110004"),
                     created_at=now - timedelta(hours=18),
@@ -739,6 +742,7 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
                     survey_id=1,
                     option_id=1,
                     user_id=4,
+                    receipt_code=generate_receipt_code(1),
                     phone_normalized=normalize_phone("+79141110003"),
                     masked_phone=mask_phone("+79141110003"),
                     esia_oid=oid3,
@@ -749,6 +753,7 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
                     survey_id=4,
                     option_id=s4_opts[0].id,
                     user_id=2,
+                    receipt_code=generate_receipt_code(4),
                     phone_normalized=normalize_phone("+79141110001"),
                     masked_phone=mask_phone("+79141110001"),
                     esia_oid=oid1,
@@ -759,6 +764,7 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
                     survey_id=4,
                     option_id=s4_opts[0].id,
                     user_id=3,
+                    receipt_code=generate_receipt_code(4),
                     phone_normalized=normalize_phone("+79141110002"),
                     masked_phone=mask_phone("+79141110002"),
                     created_at=now - timedelta(days=14),
@@ -766,6 +772,7 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
                 Vote(
                     survey_id=4,
                     option_id=s4_opts[0].id,
+                    receipt_code=generate_receipt_code(4),
                     phone_normalized=normalize_phone("+79141110005"),
                     masked_phone=mask_phone("+79141110005"),
                     created_at=now - timedelta(days=12),
@@ -773,6 +780,7 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
                 Vote(
                     survey_id=4,
                     option_id=s4_opts[2].id,
+                    receipt_code=generate_receipt_code(4),
                     phone_normalized=normalize_phone("+79141110006"),
                     masked_phone=mask_phone("+79141110006"),
                     created_at=now - timedelta(days=10),
@@ -781,6 +789,7 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
                     survey_id=5,
                     option_id=s5_opts[0].id,
                     user_id=5,
+                    receipt_code=generate_receipt_code(5),
                     phone_normalized=normalize_phone("+79141110007"),
                     masked_phone=mask_phone("+79141110007"),
                     esia_oid=oid4,
@@ -791,6 +800,7 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
                     survey_id=5,
                     option_id=s5_opts[0].id,
                     user_id=4,
+                    receipt_code=generate_receipt_code(5),
                     phone_normalized=normalize_phone("+79141110003"),
                     masked_phone=mask_phone("+79141110003"),
                     esia_oid=oid3,

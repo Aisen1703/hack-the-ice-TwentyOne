@@ -3,14 +3,22 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CheckCircle2, Lock, MessageSquare, ShieldAlert } from "lucide-react";
+import { Check, CheckCircle2, Copy, Lock, MessageSquare, Receipt, ShieldAlert } from "lucide-react";
 import { ApiError, castVote, type SurveyOut } from "@/lib/api";
 import { formatUserError } from "@/lib/errors";
 import { categoryLabel, pickLang, t, tf } from "@/lib/i18n";
+import { copyTextToClipboard } from "@/lib/utils";
 import { formatYakutskDate, remainingDaysFromIso } from "@/lib/voting-dates";
+import { ShareButton } from "@/components/ShareButton";
 import { useApp } from "@/providers/AppProvider";
 
 type Feedback = { type: "ok" | "conflict" | "error"; text: string };
+type VoteReceipt = {
+  code: string;
+  votedAt: string;
+  districtLabel?: string | null;
+  districtLabelSah?: string | null;
+};
 
 /** Official survey: options with live % scales, one vote per resident (the server enforces it). */
 export function SurveyCard({
@@ -29,9 +37,19 @@ export function SurveyCard({
   const [choice, setChoice] = useState<number | null>(s.user_voted_option_id);
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [receipt, setReceipt] = useState<VoteReceipt | null>(null);
+  const [receiptCopied, setReceiptCopied] = useState(false);
 
   const active = s.status === "active";
   const canVote = active && !s.already_voted && Boolean(user);
+
+  async function handleCopyReceipt(code: string) {
+    const ok = await copyTextToClipboard(code);
+    if (ok) {
+      setReceiptCopied(true);
+      setTimeout(() => setReceiptCopied(false), 2500);
+    }
+  }
 
   async function handleVote(e: React.FormEvent) {
     e.preventDefault();
@@ -41,6 +59,14 @@ export function SurveyCard({
     try {
       const res = await castVote(s.id, choice);
       onUpdated?.(res.survey);
+      if (res.receipt_code) {
+        setReceipt({
+          code: res.receipt_code,
+          votedAt: res.voted_at || new Date().toISOString(),
+          districtLabel: res.district_label,
+          districtLabelSah: res.district_label_sah,
+        });
+      }
       const points = res.points_awarded > 0 ? ` ${tf(lang, "surveyPoints", { n: res.points_awarded })}` : "";
       setFeedback({ type: "ok", text: `${t(lang, "surveyVoteOk")}${points}` });
       await refreshUser();
@@ -101,6 +127,47 @@ export function SurveyCard({
             <ShieldAlert size={20} aria-hidden className="mt-0.5 shrink-0" />
           )}
           <span>{feedback.text}</span>
+        </div>
+      )}
+
+      {receipt && (
+        <div
+          role="status"
+          className="space-y-2 rounded-xl border border-yak-primary/40 bg-yak-primary-50 p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-base font-bold text-yak-primary-dark">
+              <Receipt size={18} aria-hidden className="shrink-0" />
+              <span>{t(lang, "receiptTitle")}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleCopyReceipt(receipt.code)}
+              className="yak-button yak-button--secondary min-h-12 text-sm"
+            >
+              {receiptCopied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+              <span>{receiptCopied ? t(lang, "receiptCopied") : t(lang, "receiptCopyBtn")}</span>
+            </button>
+          </div>
+          <div className="rounded-lg border border-yak-border bg-yak-surface px-3 py-2">
+            <p className="text-xs font-semibold text-yak-text-2">{t(lang, "receiptCodeLabel")}</p>
+            <p className="font-mono text-xl font-extrabold tracking-wide text-yak-text break-all">
+              {receipt.code}
+            </p>
+          </div>
+          <p className="text-sm text-yak-text-2">
+            {t(lang, "receiptTimeLabel")}:{" "}
+            <strong className="text-yak-text">{formatYakutskDate(receipt.votedAt)}</strong>
+          </p>
+          <p className="text-sm text-yak-text-2">
+            {t(lang, "receiptDistrictLabel")}:{" "}
+            <strong className="text-yak-text">
+              {receipt.districtLabel
+                ? pickLang(lang, receipt.districtLabel, receipt.districtLabelSah)
+                : t(lang, "receiptDistrictUnspecified")}
+            </strong>
+          </p>
+          <p className="text-sm text-yak-text-2">{t(lang, "receiptNote")}</p>
         </div>
       )}
 
@@ -182,12 +249,17 @@ export function SurveyCard({
             <button
               type="button"
               onClick={() => onOpenIdea(s.idea_id!)}
-              className="inline-flex min-h-10 items-center gap-1 font-semibold text-yak-primary underline"
+              className="inline-flex min-h-12 items-center gap-1 font-semibold text-yak-primary underline"
             >
               <MessageSquare size={16} aria-hidden />
               {t(lang, "surveyDiscuss")}
             </button>
           )}
+          <ShareButton
+            path={`/votes/${s.id}`}
+            title={pickLang(lang, s.question, s.question_sah)}
+            text={pickLang(lang, s.description, s.description_sah).slice(0, 140)}
+          />
         </span>
       </div>
     </article>

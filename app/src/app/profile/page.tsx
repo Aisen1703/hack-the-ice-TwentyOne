@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Award, CheckCircle2, LogOut, MapPin, Phone, Vote } from "lucide-react";
+import { Award, Check, CheckCircle2, Copy, LogOut, MapPin, Phone, Receipt, Vote } from "lucide-react";
 import { DecisionNoticeBanner } from "@/components/DecisionNoticeBanner";
 import { IdeaDetailDialog } from "@/components/IdeaDetailDialog";
 import { PageShell } from "@/components/PageShell";
@@ -12,6 +12,7 @@ import { fetchCabinet, fetchDistricts, type CabinetOut, type DistrictOut } from 
 import { formatUserError, isBlockedError } from "@/lib/errors";
 import { useApp } from "@/providers/AppProvider";
 import { categoryLabel, pickLang, t, tf, type DictKey } from "@/lib/i18n";
+import { copyTextToClipboard } from "@/lib/utils";
 import { formatYakutskDate } from "@/lib/voting-dates";
 
 // Same wording as the /rating legend: +10 / +2 / +25 / +50.
@@ -39,6 +40,8 @@ export default function ProfilePage() {
   const [cabinet, setCabinet] = useState<CabinetOut | null>(null);
   const [districts, setDistricts] = useState<DistrictOut[]>([]);
   const [districtSaved, setDistrictSaved] = useState(false);
+  const [districtError, setDistrictError] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("ideas");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -70,10 +73,28 @@ export default function ProfilePage() {
   }, [authReady, user, load]);
 
   async function handleDistrictChange(val: string) {
-    const fresh = await refreshUser();
-    if (!fresh) return;
-    setMyDistrictId(val === "all" ? null : Number(val));
-    setDistrictSaved(true);
+    setDistrictSaved(false);
+    setDistrictError(null);
+    try {
+      await setMyDistrictId(val === "all" ? null : Number(val));
+      setDistrictSaved(true);
+    } catch (err) {
+      if (isBlockedError(err)) {
+        notifyBlockedSession(err);
+        return;
+      }
+      setDistrictError(formatUserError(err, lang));
+    }
+  }
+
+  async function handleCopyReceipt(code: string) {
+    const ok = await copyTextToClipboard(code);
+    if (ok) {
+      setCopiedCode(code);
+      setTimeout(() => {
+        setCopiedCode((prev) => (prev === code ? null : prev));
+      }, 2500);
+    }
   }
 
   const tabs: { id: Tab; label: string }[] = [
@@ -188,6 +209,11 @@ export default function ProfilePage() {
                   <p role="status" aria-live="polite" className="inline-flex items-center gap-1.5 text-sm font-semibold text-yak-success">
                     <CheckCircle2 size={15} aria-hidden />
                     <span>{t(lang, "myDistrictSaved")}</span>
+                  </p>
+                )}
+                {districtError && (
+                  <p role="alert" className="text-sm font-semibold text-yak-danger">
+                    {districtError}
                   </p>
                 )}
               </div>
@@ -337,6 +363,41 @@ export default function ProfilePage() {
                             </span>
                             {v.implementation_status && <StatusBadge status={v.implementation_status} />}
                           </div>
+                          {v.receipt_code && (
+                            <div className="mt-2 flex flex-col gap-2 rounded-xl border border-yak-primary/30 bg-yak-primary-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+                              <div className="min-w-0 space-y-0.5">
+                                <p className="inline-flex items-center gap-1.5 text-sm font-bold text-yak-primary-dark">
+                                  <Receipt size={16} aria-hidden className="shrink-0" />
+                                  <span>{t(lang, "receiptTitle")}</span>
+                                </p>
+                                <p className="font-mono text-base font-extrabold text-yak-text break-all">
+                                  {v.receipt_code}
+                                </p>
+                                <p className="text-sm text-yak-text-2">
+                                  {t(lang, "receiptTimeLabel")}: {formatYakutskDate(v.voted_at)} ·{" "}
+                                  {v.district_label
+                                    ? pickLang(lang, v.district_label, v.district_label_sah)
+                                    : t(lang, "receiptDistrictUnspecified")}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyReceipt(v.receipt_code)}
+                                className="yak-button yak-button--secondary min-h-12 shrink-0 text-sm"
+                              >
+                                {copiedCode === v.receipt_code ? (
+                                  <Check size={16} aria-hidden />
+                                ) : (
+                                  <Copy size={16} aria-hidden />
+                                )}
+                                <span>
+                                  {copiedCode === v.receipt_code
+                                    ? t(lang, "receiptCopied")
+                                    : t(lang, "receiptCopyBtn")}
+                                </span>
+                              </button>
+                            </div>
+                          )}
                         </article>
                       ))
                     )}

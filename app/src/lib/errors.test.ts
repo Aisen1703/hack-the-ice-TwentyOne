@@ -6,7 +6,7 @@ import type { Lang } from "./i18n";
 const FORBIDDEN_IN_USER_TEXT = [
   /\b(400|401|403|404|409|413|422|429|500|502|503|504)\b/,
   /\b(Conflict|Forbidden|Unauthorized|Internal Server Error)\b/i,
-  /\b(Аудит\s+БД|БД|API|JWT|HTTP|fetch|Failed to fetch|NetworkError|esia_oid|rate-limit|UNIQUE|EXIF|ONNX|ruBERT|DeepSeek|CORS)\b/i,
+  /\b(Аудит\s+БД|БД|API|JWT|HTTP|fetch|Failed to fetch|NetworkError|esia_oid|rate-limit|UNIQUE|EXIF|ONNX|ruBERT|DeepSeek|CORS|receipt_code|хеш)\b/i,
 ];
 
 function assertCleanUserMessage(msg: string, label: string) {
@@ -103,5 +103,13 @@ assert.notEqual(
   formatUserError(new ApiError(403, "Доступ к порталу ограничен модератором."), "sah"),
   formatUserError(new ApiError(403, "Доступ к порталу ограничен модератором."), "ru")
 );
+
+// Track B (004): receipt_code / rate-limit / 404 leaks are always sanitized for residents
+for (const lang of langs) {
+  const msg429 = formatUserError(new ApiError(429, "429 rate-limit exceeded"), lang, "vote");
+  assertCleanUserMessage(msg429, `429-vote lang=${lang}`);
+  const msg404 = formatUserError(new ApiError(404, "404 receipt_code not found"), lang, "default");
+  assertCleanUserMessage(msg404, `404-receipt lang=${lang}`);
+}
 
 console.log("errors self-check passed (all RU/SAH assertions ok)");

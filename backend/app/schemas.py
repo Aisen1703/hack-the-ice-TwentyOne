@@ -24,6 +24,13 @@ class UserOut(BaseModel):
     is_moderator: bool = False
     is_blocked: bool = False
     unread_decisions_count: int = 0
+    district_id: int | None = None
+    district_label: str | None = None
+    district_label_sah: str | None = None
+
+
+class UserDistrictIn(BaseModel):
+    district_id: int | None = None
 
 
 class SmsRequestIn(BaseModel):
@@ -209,6 +216,11 @@ class VoteOut(BaseModel):
     option_id: int
     points_awarded: int = 0
     message: str
+    receipt_code: str
+    voted_at: datetime
+    district_id: int | None = None
+    district_label: str | None = None
+    district_label_sah: str | None = None
     survey: SurveyOut
 
 
@@ -299,9 +311,13 @@ class SurveyUpdateIn(BaseModel):
 
 class AuditVoteRow(BaseModel):
     id: int
+    receipt_code: str
+    auth_method: str
     masked_phone: str
     masked_esia_oid: str | None = None
     option_text: str
+    district_label: str | None = None
+    district_label_sah: str | None = None
     created_at: datetime
 
 
@@ -352,3 +368,109 @@ class MarkDecisionsSeenIn(BaseModel):
 class MarkDecisionsSeenOut(BaseModel):
     marked_count: int
     unread_decisions_count: int
+
+
+class ReceiptTraceOut(BaseModel):
+    receipt_code: str
+    survey_id: int
+    survey_question: str
+    voted_at: datetime
+    auth_method: str
+    district_id: int | None = None
+    district_label: str | None = None
+    district_label_sah: str | None = None
+    masked_phone: str
+    masked_esia_oid: str | None = None
+    related_attempts: list[AuditAttemptRow] = []
+
+
+class ProtocolDistrictRow(BaseModel):
+    district_id: int | None = None
+    district_label: str
+    district_label_sah: str
+    votes_count: int
+    percent: float
+
+
+class ProtocolBlockedReasonRow(BaseModel):
+    reason: str
+    label_ru: str
+    count: int
+
+
+class SurveyProtocolOut(BaseModel):
+    survey_id: int
+    question: str
+    question_sah: str = ""
+    status: str
+    is_protected: bool = False
+    starts_at: datetime
+    ends_at: datetime
+    generated_at: datetime
+    total_votes: int
+    unique_voters: int
+    blocked_attempts_total: int
+    options: list[SurveyOptionOut]
+    district_breakdown: list[ProtocolDistrictRow]
+    blocked_by_reason: list[ProtocolBlockedReasonRow]
+
+
+class AnalyticsDistrictRow(BaseModel):
+    district_id: int
+    label: str
+    label_sah: str
+    ideas_count: int
+    votes_count: int
+
+
+class AnalyticsCategoryRow(BaseModel):
+    code: str
+    label_ru: str
+    label_sah: str
+    ideas_count: int
+
+
+class ModerationFunnelOut(BaseModel):
+    clean_approved: int
+    flagged_by_local_ai: int
+    flagged_toxicity: int
+    flagged_nsfw: int
+    flagged_duplicates: int
+    flagged_rules: int
+    rejected_by_moderator: int
+    merged_by_moderator: int
+    pending_moderation: int
+
+
+class ModeratorAnalyticsOut(BaseModel):
+    total_ideas: int
+    total_votes: int
+    total_surveys: int
+    total_blocked_attempts: int
+    unspecified_district_votes: int
+    by_district: list[AnalyticsDistrictRow]
+    by_category: list[AnalyticsCategoryRow]
+    moderation_funnel: ModerationFunnelOut
+
+
+class AiSettingsIn(BaseModel):
+    local_only: bool
+
+
+class AiSettingsOut(BaseModel):
+    local_only: bool
+    external_configured: bool
+    effective_layer3_mode: Literal["local_only", "external_cloud"]
+    updated_at: datetime
+
+
+class BenchCleanupIn(BaseModel):
+    survey_ids: list[int] | None = None
+    idea_ids: list[int] | None = None
+    test_phones: list[str] | None = None
+
+
+class BenchCleanupOut(BaseModel):
+    deleted_surveys: int
+    deleted_ideas: int
+    deleted_users: int

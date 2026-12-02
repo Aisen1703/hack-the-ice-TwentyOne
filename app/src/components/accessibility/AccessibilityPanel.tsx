@@ -43,7 +43,11 @@ export function AccessibilityPanel() {
   ];
 
   return (
-    <section aria-label={t(lang, "a11yTitle")} className="yak-access-panel text-yak-text">
+    <section
+      aria-label={t(lang, "a11yTitle")}
+      data-no-print="true"
+      className="yak-access-panel text-yak-text"
+    >
       <div className="yak-container flex flex-wrap items-center gap-4 py-3 text-base">
         <strong>{t(lang, "a11yTitle")}</strong>
 

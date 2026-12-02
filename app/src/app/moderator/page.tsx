@@ -3,11 +3,16 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
+  BarChart3,
   CheckCircle2,
+  Cpu,
   Database,
+  Download,
   GitMerge,
   Lock,
   MessageSquareWarning,
+  Printer,
+  Receipt,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -17,16 +22,23 @@ import {
   Vote,
 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
+import { ProtocolPrintView } from "@/components/ProtocolPrintView";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
+  ApiError,
   createSurvey,
   deleteSurvey,
+  downloadSurveyProtocolCsv,
   fetchDistricts,
   fetchIdeas,
+  fetchModeratorAiSettings,
+  fetchModeratorAnalytics,
   fetchModeratorUsers,
   fetchPendingComments,
   fetchPendingIdeas,
+  fetchReceiptTrace,
   fetchSurveyAudit,
+  fetchSurveyProtocol,
   fetchSurveys,
   mediaUrl,
   mergeIdea,
@@ -36,20 +48,25 @@ import {
   publishIdea,
   rejectIdea,
   setModeratorUserBlocked,
+  updateModeratorAiSettings,
   updateSurvey,
+  type AiSettingsOut,
   type CommentOut,
   type DistrictOut,
   type IdeaOut,
+  type ModeratorAnalyticsOut,
   type ModeratorUserOut,
+  type ReceiptTraceOut,
   type SurveyAuditOut,
   type SurveyOut,
+  type SurveyProtocolOut,
 } from "@/lib/api";
 import { useApp } from "@/providers/AppProvider";
 import { CATEGORIES, categoryLabel, implLabel, pickLang, t, tf } from "@/lib/i18n";
 import { formatUserError } from "@/lib/errors";
 import { formatYakutskDate } from "@/lib/voting-dates";
 
-type ModTab = "queue" | "surveys" | "comments" | "audit" | "users";
+type ModTab = "queue" | "surveys" | "comments" | "audit" | "users" | "analytics";
 
 export default function ModeratorPage() {
   const { lang, token, user, setAuthSession } = useApp();
@@ -69,6 +86,15 @@ export default function ModeratorPage() {
   const [districts, setDistricts] = useState<DistrictOut[]>([]);
   const [auditSurveyId, setAuditSurveyId] = useState<number>(1);
   const [audit, setAudit] = useState<SurveyAuditOut | null>(null);
+  const [auditQuery, setAuditQuery] = useState("");
+  const [receiptTrace, setReceiptTrace] = useState<ReceiptTraceOut | null>(null);
+  const [receiptNotFound, setReceiptNotFound] = useState(false);
+  const [traceBusy, setTraceBusy] = useState(false);
+  const [activeProtocol, setActiveProtocol] = useState<SurveyProtocolOut | null>(null);
+  const [protocolBusyId, setProtocolBusyId] = useState<number | null>(null);
+  const [analytics, setAnalytics] = useState<ModeratorAnalyticsOut | null>(null);
+  const [aiSettings, setAiSettings] = useState<AiSettingsOut | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
   const [modUsers, setModUsers] = useState<ModeratorUserOut[]>([]);
   const [modUsersTotal, setModUsersTotal] = useState<number>(0);
   const [userQuery, setUserQuery] = useState("");
@@ -127,18 +153,23 @@ export default function ModeratorPage() {
     if (!isMod) return;
     setError(null);
     try {
-      const [pIdeas, pubIdeas, pComments, allSurveys, allDistricts] = await Promise.all([
-        fetchPendingIdeas(),
-        fetchIdeas(),
-        fetchPendingComments(),
-        fetchSurveys(),
-        fetchDistricts(),
-      ]);
+      const [pIdeas, pubIdeas, pComments, allSurveys, allDistricts, nextAnalytics, nextAiSettings] =
+        await Promise.all([
+          fetchPendingIdeas(),
+          fetchIdeas(),
+          fetchPendingComments(),
+          fetchSurveys(),
+          fetchDistricts(),
+          fetchModeratorAnalytics(),
+          fetchModeratorAiSettings(),
+        ]);
       setPendingIdeas(pIdeas);
       setPublishedIdeas(pubIdeas);
       setPendingComments(pComments);
       setSurveys(allSurveys);
       setDistricts(allDistricts);
+      setAnalytics(nextAnalytics);
+      setAiSettings(nextAiSettings);
 
       const nextCats: Record<number, string> = {};
       const nextDrafts: typeof surveyDrafts = {};
@@ -185,10 +216,10 @@ export default function ModeratorPage() {
   }, [isMod, lang]);
 
   const loadAudit = useCallback(
-    async (sid: number) => {
+    async (sid: number, queryText?: string) => {
       if (!isMod) return;
       try {
-        const data = await fetchSurveyAudit(sid);
+        const data = await fetchSurveyAudit(sid, queryText);
         setAudit(data);
       } catch (err) {
         setError(formatUserError(err, lang, "moderator"));
@@ -196,6 +227,77 @@ export default function ModeratorPage() {
     },
     [isMod, lang]
   );
+
+  async function handleTraceReceipt(codeToFind?: string) {
+    const query = (codeToFind ?? auditQuery).trim().toUpperCase();
+    if (!query) {
+      setReceiptTrace(null);
+      setReceiptNotFound(false);
+      await loadAudit(auditSurveyId);
+      return;
+    }
+    setAuditQuery(query);
+    setTraceBusy(true);
+    setError(null);
+    setReceiptNotFound(false);
+    try {
+      const [trace] = await Promise.all([
+        fetchReceiptTrace(query),
+        loadAudit(auditSurveyId, query),
+      ]);
+      setReceiptTrace(trace);
+    } catch (err) {
+      setReceiptTrace(null);
+      if (err instanceof ApiError && err.status === 404) {
+        setReceiptNotFound(true);
+      } else {
+        setError(formatUserError(err, lang, "moderator"));
+      }
+    } finally {
+      setTraceBusy(false);
+    }
+  }
+
+  async function handleToggleAiLocalOnly() {
+    if (!aiSettings || aiBusy) return;
+    setAiBusy(true);
+    setNotice(null);
+    setError(null);
+    try {
+      const updated = await updateModeratorAiSettings(!aiSettings.local_only);
+      setAiSettings(updated);
+      setNotice(t(lang, "modAiSaved"));
+    } catch (err) {
+      setError(formatUserError(err, lang, "moderator"));
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  async function handleDownloadCsv(surveyId: number) {
+    setProtocolBusyId(surveyId);
+    setError(null);
+    try {
+      await downloadSurveyProtocolCsv(surveyId);
+    } catch (err) {
+      setError(formatUserError(err, lang, "moderator"));
+    } finally {
+      setProtocolBusyId(null);
+    }
+  }
+
+  async function handleOpenProtocolPrint(surveyId: number) {
+    setProtocolBusyId(surveyId);
+    setError(null);
+    try {
+      const data = await fetchSurveyProtocol(surveyId);
+      setActiveProtocol(data);
+    } catch (err) {
+      setError(formatUserError(err, lang, "moderator"));
+    } finally {
+      setProtocolBusyId(null);
+    }
+  }
 
   const loadUsers = useCallback(async () => {
     if (!isMod) return;
@@ -496,7 +598,10 @@ export default function ModeratorPage() {
           </div>
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              data-no-print={activeProtocol ? "true" : undefined}
+              className="flex flex-wrap items-center justify-between gap-3"
+            >
               <h1 className="text-2xl sm:text-3xl font-bold text-yak-text flex items-center gap-2">
                 <ShieldCheck className="text-yak-primary" size={28} />
                 <span>{t(lang, "moderatorTitle")}</span>
@@ -505,7 +610,7 @@ export default function ModeratorPage() {
                 type="button"
                 onClick={() => {
                   loadAll();
-                  loadAudit(auditSurveyId);
+                  loadAudit(auditSurveyId, auditQuery);
                   loadUsers();
                 }}
                 className="yak-button border border-yak-border bg-yak-surface text-sm gap-1.5"
@@ -515,8 +620,11 @@ export default function ModeratorPage() {
               </button>
             </div>
 
-            {/* 5 Tabs */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 bg-yak-surface p-2 rounded-xl border border-yak-border">
+            {/* 6 Tabs */}
+            <div
+              data-no-print={activeProtocol ? "true" : undefined}
+              className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 bg-yak-surface p-2 rounded-xl border border-yak-border"
+            >
               {[
                 {
                   id: "queue" as const,
@@ -543,13 +651,21 @@ export default function ModeratorPage() {
                   label: tf(lang, "modTabUsers", { n: modUsersTotal }),
                   icon: UserCheck,
                 },
+                {
+                  id: "analytics" as const,
+                  label: t(lang, "modTabAnalytics"),
+                  icon: BarChart3,
+                },
               ].map((item) => {
                 const Icon = item.icon;
                 return (
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setTab(item.id)}
+                    onClick={() => {
+                      setTab(item.id);
+                      if (item.id !== "surveys") setActiveProtocol(null);
+                    }}
                     className={`yak-button text-sm gap-2 ${
                       tab === item.id
                         ? "yak-button--primary"
@@ -566,6 +682,7 @@ export default function ModeratorPage() {
             {notice && (
               <div
                 role="status"
+                data-no-print={activeProtocol ? "true" : undefined}
                 className="p-4 rounded-xl bg-yak-success-bg border border-yak-success/40 text-yak-success text-sm font-semibold"
               >
                 {notice}
@@ -574,6 +691,7 @@ export default function ModeratorPage() {
             {error && (
               <div
                 role="alert"
+                data-no-print={activeProtocol ? "true" : undefined}
                 className="p-4 rounded-xl bg-yak-danger-bg border-2 border-yak-danger/40 text-yak-danger text-sm font-semibold"
               >
                 {error}
@@ -583,6 +701,50 @@ export default function ModeratorPage() {
             {/* TAB 1: Queue with 3-layer AI + Merge */}
             {tab === "queue" && (
               <section className="space-y-4">
+                {aiSettings && (
+                  <div className="yak-card flex flex-col gap-3 border-yak-primary/30 bg-yak-primary-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Cpu size={18} aria-hidden className="shrink-0 text-yak-primary" />
+                        <span className="text-base font-bold text-yak-text">
+                          {t(lang, "modAiModeTitle")}
+                        </span>
+                        <span
+                          className={`yak-badge ${
+                            aiSettings.local_only
+                              ? "bg-yak-success-bg text-yak-success"
+                              : "bg-yak-warning-bg text-yak-warning"
+                          }`}
+                        >
+                          {t(
+                            lang,
+                            aiSettings.local_only ? "modAiModeLocalOnly" : "modAiModeExternal"
+                          )}
+                        </span>
+                      </div>
+                      <p className="text-sm text-yak-text-2 break-words">
+                        {aiSettings.local_only
+                          ? t(lang, "modAiModeLocalDesc")
+                          : aiSettings.external_configured
+                            ? t(lang, "modAiModeExternalDesc")
+                            : t(lang, "modAiModeNotConfigured")}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={aiBusy}
+                      aria-pressed={aiSettings.local_only}
+                      onClick={() => void handleToggleAiLocalOnly()}
+                      className="yak-button yak-button--secondary min-h-12 shrink-0 text-sm"
+                    >
+                      {t(
+                        lang,
+                        aiSettings.local_only ? "modAiToggleToExternal" : "modAiToggleToLocal"
+                      )}
+                    </button>
+                  </div>
+                )}
+
                 {pendingIdeas.length === 0 ? (
                   <div className="yak-card p-8 text-center text-sm text-yak-text-2">
                     {t(lang, "modQueueEmpty")}
@@ -645,9 +807,14 @@ export default function ModeratorPage() {
                             </div>
 
                             <div className="grid gap-2 md:grid-cols-3 text-xs">
-                              <div className="p-2.5 rounded-lg bg-yak-surface border border-yak-border">
-                                <div className="font-bold text-yak-text">
-                                  {t(lang, "modCheckRules")}
+                              <div className="p-2.5 rounded-lg bg-yak-surface border border-yak-border space-y-1">
+                                <div className="flex flex-wrap items-center justify-between gap-1">
+                                  <span className="font-bold text-yak-text">
+                                    {t(lang, "modCheckLayer1Title")}
+                                  </span>
+                                  <span className="yak-badge bg-yak-success-bg text-yak-success">
+                                    {t(lang, "modCheckLocalBadge")}
+                                  </span>
                                 </div>
                                 <div className="text-yak-text-2 mt-0.5">
                                   {t(lang, "modCheckText")}:{" "}
@@ -661,9 +828,14 @@ export default function ModeratorPage() {
                                 </div>
                               </div>
 
-                              <div className="p-2.5 rounded-lg bg-yak-surface border border-yak-border">
-                                <div className="font-bold text-yak-text">
-                                  {t(lang, "modCheckToneTitle")}
+                              <div className="p-2.5 rounded-lg bg-yak-surface border border-yak-border space-y-1">
+                                <div className="flex flex-wrap items-center justify-between gap-1">
+                                  <span className="font-bold text-yak-text">
+                                    {t(lang, "modCheckLayer2Title")}
+                                  </span>
+                                  <span className="yak-badge bg-yak-success-bg text-yak-success">
+                                    {t(lang, "modCheckLocalBadge")}
+                                  </span>
                                 </div>
                                 <div className="text-yak-text-2 mt-0.5">
                                   {t(lang, "modCheckTone")}:{" "}
@@ -685,9 +857,25 @@ export default function ModeratorPage() {
                                 </div>
                               </div>
 
-                              <div className="p-2.5 rounded-lg bg-yak-surface border border-yak-border">
-                                <div className="font-bold text-yak-text">
-                                  {t(lang, "modCheckAssistant")}
+                              <div className="p-2.5 rounded-lg bg-yak-surface border border-yak-border space-y-1">
+                                <div className="flex flex-wrap items-center justify-between gap-1">
+                                  <span className="font-bold text-yak-text">
+                                    {t(lang, "modCheckLayer3Title")}
+                                  </span>
+                                  <span
+                                    className={`yak-badge ${
+                                      l3?.external_used || l3?.mode === "external_cloud"
+                                        ? "bg-yak-warning-bg text-yak-warning"
+                                        : "bg-yak-success-bg text-yak-success"
+                                    }`}
+                                  >
+                                    {t(
+                                      lang,
+                                      l3?.external_used || l3?.mode === "external_cloud"
+                                        ? "modAiModeExternal"
+                                        : "modCheckLocalBadge"
+                                    )}
+                                  </span>
                                 </div>
                                 <div className="mt-1">
                                   {t(lang, "modCheckVerdict")}:{" "}
@@ -708,6 +896,13 @@ export default function ModeratorPage() {
                                     {t(lang, "modCheckCategory")}: <strong>{categoryLabel(lang, l3.suggested_category)}</strong>
                                   </div>
                                 )}
+                                <p className="text-yak-text-2 pt-0.5">
+                                  {l3?.external_used || l3?.mode === "external_cloud"
+                                    ? t(lang, "modCheckLayer3ExternalNote")
+                                    : l3?.mode === "local_fallback"
+                                      ? t(lang, "modCheckLayer3BackupNote")
+                                      : t(lang, "modCheckLayer3LocalNote")}
+                                </p>
                               </div>
                             </div>
 
@@ -919,6 +1114,17 @@ export default function ModeratorPage() {
             {/* TAB 2: Surveys, Statuses, Official Reply, Before/After & Protected #1 */}
             {tab === "surveys" && (
               <section className="space-y-6">
+                {activeProtocol && (
+                  <ProtocolPrintView
+                    protocol={activeProtocol}
+                    onClose={() => setActiveProtocol(null)}
+                  />
+                )}
+
+                <div
+                  data-no-print={activeProtocol ? "true" : undefined}
+                  className={`space-y-6 ${activeProtocol ? "print:hidden" : ""}`}
+                >
                 <div className="grid gap-6 lg:grid-cols-2">
                   {/* Create Survey */}
                   <div className="yak-card p-5 space-y-3">
@@ -1183,10 +1389,33 @@ export default function ModeratorPage() {
                             {s.is_protected ? <Lock size={14} /> : <Trash2 size={14} />}
                             <span>Удалить</span>
                           </button>
+                          <button
+                            type="button"
+                            disabled={protocolBusyId === s.id}
+                            onClick={() => void handleDownloadCsv(s.id)}
+                            className="yak-button yak-button--secondary text-sm gap-1.5"
+                          >
+                            <Download size={15} aria-hidden />
+                            <span>
+                              {protocolBusyId === s.id
+                                ? t(lang, "modProtocolLoading")
+                                : t(lang, "modProtocolCsvBtn")}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={protocolBusyId === s.id}
+                            onClick={() => void handleOpenProtocolPrint(s.id)}
+                            className="yak-button yak-button--ghost text-sm gap-1.5"
+                          >
+                            <Printer size={15} aria-hidden />
+                            <span>{t(lang, "modProtocolPrintBtn")}</span>
+                          </button>
                         </div>
                       </article>
                     );
                   })}
+                </div>
                 </div>
               </section>
             )}
@@ -1241,7 +1470,7 @@ export default function ModeratorPage() {
               </section>
             )}
 
-            {/* TAB 4: DB Audit & Anti-Fraud */}
+            {/* TAB 4: Audit & Anti-Fraud */}
             {tab === "audit" && (
               <section className="space-y-5">
                 <div className="yak-card flex flex-wrap items-center justify-between gap-3">
@@ -1250,7 +1479,11 @@ export default function ModeratorPage() {
                     <select
                       className="yak-field max-w-md text-sm"
                       value={auditSurveyId}
-                      onChange={(e) => setAuditSurveyId(Number(e.target.value))}
+                      onChange={(e) => {
+                        const nextId = Number(e.target.value);
+                        setAuditSurveyId(nextId);
+                        void loadAudit(nextId, auditQuery);
+                      }}
                     >
                       {surveys.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -1261,13 +1494,155 @@ export default function ModeratorPage() {
                   </label>
                   <button
                     type="button"
-                    onClick={() => loadAudit(auditSurveyId)}
+                    onClick={() => void loadAudit(auditSurveyId, auditQuery)}
                     className="yak-button border border-yak-primary text-yak-primary text-sm gap-1.5"
                   >
                     <RefreshCw size={15} />
                     <span>Обновить аудит</span>
                   </button>
                 </div>
+
+                {/* Search and trace by receipt code */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleTraceReceipt();
+                  }}
+                  className="yak-card space-y-3 p-4"
+                >
+                  <label
+                    htmlFor="mod-audit-receipt-search"
+                    className="flex items-center gap-2 text-sm font-bold text-yak-text"
+                  >
+                    <Receipt size={17} aria-hidden className="text-yak-primary" />
+                    <span>{t(lang, "modAuditSearchLabel")}</span>
+                  </label>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <div className="relative flex-1">
+                      <Search
+                        size={18}
+                        aria-hidden
+                        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-yak-text-2"
+                      />
+                      <input
+                        id="mod-audit-receipt-search"
+                        type="search"
+                        value={auditQuery}
+                        onChange={(e) => setAuditQuery(e.target.value)}
+                        placeholder={t(lang, "modAuditSearchPlaceholder")}
+                        className="yak-field pl-11 font-mono text-sm"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={traceBusy}
+                      className="yak-button yak-button--primary min-h-12 shrink-0 text-sm"
+                    >
+                      {t(lang, "modAuditFindReceiptBtn")}
+                    </button>
+                    {(auditQuery || receiptTrace || receiptNotFound) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuditQuery("");
+                          setReceiptTrace(null);
+                          setReceiptNotFound(false);
+                          void loadAudit(auditSurveyId);
+                        }}
+                        className="yak-button yak-button--ghost min-h-12 shrink-0 text-sm"
+                      >
+                        {t(lang, "modAuditClearSearch")}
+                      </button>
+                    )}
+                  </div>
+                </form>
+
+                {receiptNotFound && (
+                  <div
+                    role="status"
+                    className="yak-card border-yak-warning/40 bg-yak-warning-bg p-4 text-sm font-semibold text-yak-warning"
+                  >
+                    {t(lang, "modAuditReceiptNotFound")}
+                  </div>
+                )}
+
+                {receiptTrace && (
+                  <article className="yak-card space-y-4 border-2 border-yak-primary p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="flex items-center gap-2 text-lg font-bold text-yak-text">
+                        <Receipt size={20} aria-hidden className="text-yak-primary" />
+                        <span>{t(lang, "modAuditTraceTitle")}</span>
+                      </h2>
+                      <span className="yak-badge bg-yak-primary text-white font-mono">
+                        {receiptTrace.receipt_code}
+                      </span>
+                    </div>
+
+                    <p className="text-base font-semibold text-yak-text break-words">
+                      #{receiptTrace.survey_id} · {receiptTrace.survey_question}
+                    </p>
+
+                    <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="rounded-lg border border-yak-border bg-yak-bg p-3">
+                        <p className="text-xs text-yak-text-2">{t(lang, "receiptTimeLabel")}</p>
+                        <p className="font-semibold text-yak-text">
+                          {formatYakutskDate(receiptTrace.voted_at)}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-yak-border bg-yak-bg p-3">
+                        <p className="text-xs text-yak-text-2">{t(lang, "ratingColAuth")}</p>
+                        <p className="font-semibold text-yak-text">
+                          {t(lang, receiptTrace.auth_method === "esia" ? "authEsia" : "authPhone")}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-yak-border bg-yak-bg p-3">
+                        <p className="text-xs text-yak-text-2">{t(lang, "modAuditDistrictCol")}</p>
+                        <p className="font-semibold text-yak-text">
+                          {receiptTrace.district_label
+                            ? pickLang(lang, receiptTrace.district_label, receiptTrace.district_label_sah)
+                            : t(lang, "receiptDistrictUnspecified")}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-yak-border bg-yak-bg p-3">
+                        <p className="text-xs text-yak-text-2">{t(lang, "loginPhone")}</p>
+                        <p className="font-mono font-semibold text-yak-text">
+                          {receiptTrace.masked_phone}
+                          {receiptTrace.masked_esia_oid ? ` · ${receiptTrace.masked_esia_oid}` : ""}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-yak-success/40 bg-yak-success-bg p-3 text-sm font-semibold text-yak-success">
+                      {t(lang, "modAuditTraceSecrecy")}
+                    </div>
+
+                    <div className="space-y-2">
+                      <h3 className="text-sm font-bold text-yak-text">
+                        {t(lang, "modAuditTraceRelated")} ({receiptTrace.related_attempts.length})
+                      </h3>
+                      {receiptTrace.related_attempts.length === 0 ? (
+                        <p className="text-sm text-yak-text-2">
+                          {t(lang, "modAuditTraceNoRelated")}
+                        </p>
+                      ) : (
+                        <ul className="space-y-2">
+                          {receiptTrace.related_attempts.map((a) => (
+                            <li
+                              key={a.id}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-yak-danger/40 bg-yak-danger-bg p-2.5 text-xs text-yak-danger"
+                            >
+                              <span className="font-mono font-bold">
+                                #{a.id} · {a.masked_phone}
+                                {a.masked_esia_oid ? ` · ${a.masked_esia_oid}` : ""} · {a.reason}
+                              </span>
+                              <span>{formatYakutskDate(a.created_at)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </article>
+                )}
 
                 {audit && (
                   <>
@@ -1311,9 +1686,11 @@ export default function ModeratorPage() {
                           <thead>
                             <tr className="border-b border-yak-border text-yak-text-2">
                               <th className="py-2 pr-3">ID</th>
+                              <th className="py-2 pr-3">{t(lang, "modAuditReceiptCol")}</th>
                               <th className="py-2 pr-3">Телефон (маска)</th>
                               <th className="py-2 pr-3">{t(lang, "modAuditEsia")}</th>
                               <th className="py-2 pr-3">Метод</th>
+                              <th className="py-2 pr-3">{t(lang, "modAuditDistrictCol")}</th>
                               <th className="py-2 pr-3">Выбор</th>
                               <th className="py-2">Время (ЯКТ)</th>
                             </tr>
@@ -1322,6 +1699,19 @@ export default function ModeratorPage() {
                             {audit.votes.map((v) => (
                               <tr key={v.id} className="border-b border-yak-border">
                                 <td className="py-2 pr-3">#{v.id}</td>
+                                <td className="py-2 pr-3 font-mono">
+                                  {v.receipt_code ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleTraceReceipt(v.receipt_code)}
+                                      className="font-bold text-yak-primary underline hover:opacity-80"
+                                    >
+                                      {v.receipt_code}
+                                    </button>
+                                  ) : (
+                                    "—"
+                                  )}
+                                </td>
                                 <td className="py-2 pr-3 font-mono">{v.masked_phone}</td>
                                 <td className="py-2 pr-3 font-mono text-xs">
                                   {v.masked_esia_oid || "—"}
@@ -1329,13 +1719,18 @@ export default function ModeratorPage() {
                                 <td className="py-2 pr-3">
                                   <span
                                     className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-                                      v.masked_esia_oid
+                                      v.auth_method === "esia" || v.masked_esia_oid
                                         ? "bg-yak-success-bg text-yak-success"
                                         : "bg-yak-bg text-yak-text"
                                     }`}
                                   >
-                                    {t(lang, v.masked_esia_oid ? "authEsia" : "authPhone")}
+                                    {t(lang, v.auth_method === "esia" || v.masked_esia_oid ? "authEsia" : "authPhone")}
                                   </span>
+                                </td>
+                                <td className="py-2 pr-3 text-xs text-yak-text-2">
+                                  {v.district_label
+                                    ? pickLang(lang, v.district_label, v.district_label_sah)
+                                    : t(lang, "receiptDistrictUnspecified")}
                                 </td>
                                 <td className="py-2 pr-3 font-medium">{v.option_text}</td>
                                 <td className="py-2 text-xs text-yak-text-2">
@@ -1561,6 +1956,204 @@ export default function ModeratorPage() {
                     })}
                   </div>
                 )}
+              </section>
+            )}
+
+            {/* TAB 6: Citywide Analytics & 3-Layer Moderation Funnel */}
+            {tab === "analytics" && !analytics && (
+              <div className="space-y-4">
+                <div className="yak-skeleton h-28" />
+                <div className="yak-skeleton h-64" />
+              </div>
+            )}
+            {tab === "analytics" && analytics && (
+              <section className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-xl font-bold text-yak-text">{t(lang, "modAnalyticsTitle")}</h2>
+                  {aiSettings && (
+                    <span
+                      className={`yak-badge ${
+                        aiSettings.local_only
+                          ? "bg-yak-success-bg text-yak-success"
+                          : "bg-yak-warning-bg text-yak-warning"
+                      }`}
+                    >
+                      <Cpu size={14} aria-hidden />
+                      <span>
+                        {t(
+                          lang,
+                          aiSettings.local_only ? "modAiModeLocalOnly" : "modAiModeExternal"
+                        )}
+                      </span>
+                    </span>
+                  )}
+                </div>
+
+                {/* 4 KPI cards */}
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                  <div className="yak-card p-5 text-center">
+                    <div className="text-3xl font-extrabold text-yak-primary">
+                      {analytics.total_ideas}
+                    </div>
+                    <div className="mt-1 text-xs font-semibold text-yak-text-2">
+                      {t(lang, "modAnalyticsTotalIdeas")}
+                    </div>
+                  </div>
+                  <div className="yak-card p-5 text-center">
+                    <div className="text-3xl font-extrabold text-yak-success">
+                      {analytics.total_votes}
+                    </div>
+                    <div className="mt-1 text-xs font-semibold text-yak-text-2">
+                      {t(lang, "modAnalyticsTotalVotes")}
+                    </div>
+                  </div>
+                  <div className="yak-card p-5 text-center">
+                    <div className="text-3xl font-extrabold text-yak-text">
+                      {analytics.total_surveys}
+                    </div>
+                    <div className="mt-1 text-xs font-semibold text-yak-text-2">
+                      {t(lang, "modAnalyticsTotalSurveys")}
+                    </div>
+                  </div>
+                  <div className="yak-card border-yak-danger/40 bg-yak-danger-bg p-5 text-center">
+                    <div className="text-3xl font-extrabold text-yak-danger">
+                      {analytics.total_blocked_attempts}
+                    </div>
+                    <div className="mt-1 text-xs font-semibold text-yak-danger">
+                      {t(lang, "modAnalyticsBlocked")}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 6 categories + 3-layer moderation funnel */}
+                <div className="grid gap-6 lg:grid-cols-2">
+                  <div className="yak-card space-y-4 p-5">
+                    <h3 className="text-lg font-bold text-yak-text">
+                      {t(lang, "modAnalyticsByCategory")}
+                    </h3>
+                    <div className="space-y-3">
+                      {(() => {
+                        const maxCat = Math.max(
+                          1,
+                          ...analytics.by_category.map((c) => c.ideas_count)
+                        );
+                        return analytics.by_category.map((row) => (
+                          <div key={row.code} className="space-y-1">
+                            <div className="flex items-center justify-between gap-2 text-sm">
+                              <span className="font-semibold text-yak-text">
+                                {pickLang(lang, row.label_ru, row.label_sah)}
+                              </span>
+                              <span className="font-bold text-yak-primary">{row.ideas_count}</span>
+                            </div>
+                            <div className="yak-bar" aria-hidden>
+                              <div
+                                className="yak-bar-fill"
+                                style={{ width: `${Math.round((row.ideas_count / maxCat) * 100)}%` }}
+                              />
+                            </div>
+                          </div>
+                        ));
+                      })()}
+                    </div>
+                  </div>
+
+                  <div className="yak-card space-y-4 p-5">
+                    <h3 className="text-lg font-bold text-yak-text">
+                      {t(lang, "modAnalyticsFunnelTitle")}
+                    </h3>
+                    {(() => {
+                      const f = analytics.moderation_funnel;
+                      const maxF = Math.max(1, analytics.total_ideas);
+                      const rows = [
+                        { label: t(lang, "modFunnelClean"), count: f.clean_approved },
+                        { label: t(lang, "modFunnelLocalFlagged"), count: f.flagged_by_local_ai },
+                        { label: t(lang, "modFunnelToxicity"), count: f.flagged_toxicity },
+                        { label: t(lang, "modFunnelNsfw"), count: f.flagged_nsfw },
+                        { label: t(lang, "modFunnelDuplicates"), count: f.flagged_duplicates },
+                        { label: t(lang, "modFunnelRules"), count: f.flagged_rules },
+                        { label: t(lang, "modFunnelRejected"), count: f.rejected_by_moderator },
+                        { label: t(lang, "modFunnelMerged"), count: f.merged_by_moderator },
+                        { label: t(lang, "modFunnelPending"), count: f.pending_moderation },
+                      ];
+                      return (
+                        <div className="space-y-2.5">
+                          {rows.map((item) => (
+                            <div key={item.label} className="space-y-1">
+                              <div className="flex items-center justify-between gap-2 text-sm">
+                                <span className="text-yak-text">{item.label}</span>
+                                <span className="font-bold text-yak-primary">{item.count}</span>
+                              </div>
+                              <div className="yak-bar" aria-hidden>
+                                <div
+                                  className="yak-bar-fill"
+                                  style={{ width: `${Math.min(100, Math.round((item.count / maxF) * 100))}%` }}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+
+                {/* 15 districts breakdown */}
+                <div className="yak-card space-y-4 p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-lg font-bold text-yak-text">
+                      {t(lang, "modAnalyticsByDistrict")}
+                    </h3>
+                    <span className="yak-chip">
+                      {tf(lang, "modAnalyticsUnspecifiedVotes", {
+                        n: analytics.unspecified_district_votes,
+                      })}
+                    </span>
+                  </div>
+                  {(() => {
+                    const maxVal = Math.max(
+                      1,
+                      ...analytics.by_district.map((d) => Math.max(d.ideas_count, d.votes_count))
+                    );
+                    return (
+                      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                        {analytics.by_district.map((d) => (
+                          <div
+                            key={d.district_id}
+                            className="space-y-2 rounded-xl border border-yak-border bg-yak-bg p-3"
+                          >
+                            <p className="text-sm font-bold text-yak-text break-words">
+                              {d.district_id}. {pickLang(lang, d.label, d.label_sah)}
+                            </p>
+                            <div className="space-y-1">
+                              <div className="flex justify-between text-xs text-yak-text-2">
+                                <span>{t(lang, "modAnalyticsDistrictIdeas")}</span>
+                                <strong className="text-yak-text">{d.ideas_count}</strong>
+                              </div>
+                              <div className="yak-bar" aria-hidden>
+                                <div
+                                  className="yak-bar-fill"
+                                  style={{ width: `${Math.round((d.ideas_count / maxVal) * 100)}%` }}
+                                />
+                              </div>
+                            </div>
+                            <div className="space-y-1">
+                              <div className="flex justify-between text-xs text-yak-text-2">
+                                <span>{t(lang, "modAnalyticsDistrictVotes")}</span>
+                                <strong className="text-yak-text">{d.votes_count}</strong>
+                              </div>
+                              <div className="yak-bar" aria-hidden>
+                                <div
+                                  className="yak-bar-fill"
+                                  style={{ width: `${Math.round((d.votes_count / maxVal) * 100)}%` }}
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
               </section>
             )}
           </>

@@ -1,6 +1,7 @@
 import hashlib
 import io
 import re
+import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -27,6 +28,13 @@ ALLOWED_IMAGE_TYPES = {
 ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_PHOTO_SIZE = 5 * 1024 * 1024  # 5 MB
 MAX_PHOTOS_PER_IDEA = 3
+RECEIPT_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+
+
+def generate_receipt_code(survey_id: int) -> str:
+    """Generate short depersonalized vote receipt code YKT-XX-XXXXXX."""
+    suffix = "".join(secrets.choice(RECEIPT_ALPHABET) for _ in range(6))
+    return f"YKT-{survey_id:02d}-{suffix}"
 
 
 def normalize_phone(raw: str) -> str:

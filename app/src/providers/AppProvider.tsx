@@ -12,6 +12,7 @@ import {
   ApiError,
   fetchMe,
   TOKEN_STORAGE_KEY,
+  updateMyDistrict,
   USER_STORAGE_KEY,
   type UserOut,
 } from "@/lib/api";
@@ -32,7 +33,7 @@ interface AppContextValue {
   setLang: (next: Lang) => void;
   toggleLang: () => void;
   myDistrictId: number | null;
-  setMyDistrictId: (next: number | null) => void;
+  setMyDistrictId: (next: number | null) => Promise<void>;
   token: string | null;
   user: UserOut | null;
   authReady: boolean;
@@ -54,22 +55,77 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [sessionBlocked, setSessionBlocked] = useState(false);
 
-  const setMyDistrictId = useCallback(
-    (next: number | null) => {
-      if (sessionBlocked) return;
-      const valid = next !== null && Number.isInteger(next) && next >= 1 && next <= 15 ? next : null;
-      setMyDistrictIdState(valid);
-      try {
-        if (valid === null) {
-          localStorage.removeItem(MY_DISTRICT_STORAGE_KEY);
-        } else {
-          localStorage.setItem(MY_DISTRICT_STORAGE_KEY, String(valid));
-        }
-      } catch {
-        // ignore storage errors
+  const applyDistrictLocal = useCallback((next: number | null) => {
+    const valid = next !== null && Number.isInteger(next) && next >= 1 && next <= 15 ? next : null;
+    setMyDistrictIdState(valid);
+    try {
+      if (valid === null) {
+        localStorage.removeItem(MY_DISTRICT_STORAGE_KEY);
+      } else {
+        localStorage.setItem(MY_DISTRICT_STORAGE_KEY, String(valid));
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return valid;
+  }, []);
+
+  const syncDistrictFromUser = useCallback(
+    (nextUser: UserOut) => {
+      if (nextUser.district_id !== undefined) {
+        applyDistrictLocal(nextUser.district_id ?? null);
       }
     },
-    [sessionBlocked]
+    [applyDistrictLocal]
+  );
+
+  const logout = useCallback(() => {
+    setToken(null);
+    setUser(null);
+    applyDistrictLocal(null);
+    try {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      localStorage.removeItem(USER_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  }, [applyDistrictLocal]);
+
+  const clearBlockedNotice = useCallback(() => {
+    setSessionBlocked(false);
+  }, []);
+
+  const notifyBlockedSession = useCallback(() => {
+    setSessionBlocked(true);
+    logout();
+  }, [logout]);
+
+  const setMyDistrictId = useCallback(
+    async (next: number | null) => {
+      if (sessionBlocked) return;
+      const valid = applyDistrictLocal(next);
+      const activeToken =
+        token ||
+        (typeof window !== "undefined" ? localStorage.getItem(TOKEN_STORAGE_KEY) : null);
+      if (!activeToken) return;
+      try {
+        const updated = await updateMyDistrict(valid);
+        setUser(updated);
+        syncDistrictFromUser(updated);
+        try {
+          localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updated));
+        } catch {
+          // ignore
+        }
+      } catch (err) {
+        if (isBlockedError(err)) {
+          notifyBlockedSession();
+          return;
+        }
+        throw err;
+      }
+    },
+    [sessionBlocked, applyDistrictLocal, token, syncDistrictFromUser, notifyBlockedSession]
   );
 
   const setLang = useCallback((next: Lang) => {
@@ -88,37 +144,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setLang(lang === "ru" ? "sah" : "ru");
   }, [lang, setLang]);
 
-  const setAuthSession = useCallback((nextToken: string, nextUser: UserOut) => {
-    setSessionBlocked(false);
-    setToken(nextToken);
-    setUser(nextUser);
-    try {
-      localStorage.setItem(TOKEN_STORAGE_KEY, nextToken);
-      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  const logout = useCallback(() => {
-    setToken(null);
-    setUser(null);
-    try {
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-      localStorage.removeItem(USER_STORAGE_KEY);
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  const clearBlockedNotice = useCallback(() => {
-    setSessionBlocked(false);
-  }, []);
-
-  const notifyBlockedSession = useCallback(() => {
-    setSessionBlocked(true);
-    logout();
-  }, [logout]);
+  const setAuthSession = useCallback(
+    (nextToken: string, nextUser: UserOut) => {
+      setSessionBlocked(false);
+      setToken(nextToken);
+      setUser(nextUser);
+      syncDistrictFromUser(nextUser);
+      try {
+        localStorage.setItem(TOKEN_STORAGE_KEY, nextToken);
+        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
+      } catch {
+        // ignore
+      }
+    },
+    [syncDistrictFromUser]
+  );
 
   const refreshUser = useCallback(async () => {
     const storedToken =
@@ -130,6 +170,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setSessionBlocked(false);
       setToken(storedToken);
       setUser(fresh);
+      syncDistrictFromUser(fresh);
       localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(fresh));
       return fresh;
     } catch (err) {
@@ -140,7 +181,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       return null;
     }
-  }, [token, logout, notifyBlockedSession]);
+  }, [token, logout, notifyBlockedSession, syncDistrictFromUser]);
 
   useEffect(() => {
     let active = true;
@@ -159,7 +200,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setToken(savedToken);
         if (savedUserRaw) {
           try {
-            setUser(JSON.parse(savedUserRaw) as UserOut);
+            const parsedUser = JSON.parse(savedUserRaw) as UserOut;
+            setUser(parsedUser);
+            if (parsedUser.district_id !== undefined) {
+              setMyDistrictIdState(
+                parsedUser.district_id && parsedUser.district_id >= 1 && parsedUser.district_id <= 15
+                  ? parsedUser.district_id
+                  : null
+              );
+            }
           } catch {
             // ignore corrupted cache
           }
@@ -169,6 +218,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             if (!active) return;
             setSessionBlocked(false);
             setUser(fresh);
+            syncDistrictFromUser(fresh);
             localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(fresh));
           })
           .catch((err) => {
@@ -193,7 +243,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [logout, notifyBlockedSession]);
+  }, [logout, notifyBlockedSession, syncDistrictFromUser]);
 
   const blockedNotice = sessionBlocked
     ? formatUserError(new ApiError(403, "Доступ к порталу ограничен модератором."), lang, "auth")

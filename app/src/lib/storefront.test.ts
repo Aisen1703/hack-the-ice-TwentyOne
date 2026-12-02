@@ -63,6 +63,28 @@ check(!dict.ru.ideaMergedTitle.includes("отклонения"), "ideaMergedTitl
 check(Boolean(dict.ru.decisionsBannerTitle && dict.sah.decisionsBannerTitle), "DICT needs decisionsBannerTitle");
 check(Boolean(dict.ru.headerUnreadAria && dict.sah.headerUnreadAria), "DICT needs headerUnreadAria");
 check(Boolean(dict.ru.votesMineGuestTitle && dict.sah.votesMineGuestTitle), "DICT needs votesMineGuestTitle");
+for (const reqKey of [
+  "receiptTitle",
+  "receiptCopyBtn",
+  "receiptCopied",
+  "shareButton",
+  "shareCopied",
+  "modProtocolCsvBtn",
+  "modProtocolPrintBtn",
+  "protocolOrgTitle",
+  "protocolDocTitle",
+  "modAuditSearchLabel",
+  "modAuditTraceTitle",
+  "modAuditTraceSecrecy",
+  "modTabAnalytics",
+  "modAnalyticsTitle",
+  "modAnalyticsFunnelTitle",
+  "modAiModeTitle",
+  "modAiModeLocalOnly",
+  "modCheckLocalBadge",
+]) {
+  check(Boolean(dict.ru[reqKey] && dict.sah[reqKey]), `DICT needs RU/SAH key ${reqKey}`);
+}
 
 // (2) All resident screens (Phase 1-3): no Cyrillic literals outside comments, all text goes through i18n.ts.
 const I18N_SCREENS = [
@@ -80,6 +102,8 @@ const I18N_SCREENS = [
   "components/DecisionNoticeBanner.tsx",
   "components/IdeaVoteCard.tsx",
   "components/IdeaDetailDialog.tsx",
+  "components/DirectDetailViews.tsx",
+  "components/ShareButton.tsx",
   "components/SurveyCard.tsx",
   "components/DistrictMap.tsx",
   "components/StatusBadge.tsx",
@@ -88,7 +112,13 @@ const I18N_SCREENS = [
 ];
 // (3) Resident screens + /moderator (Q1 light alignment): no dev tokens in visible text, text attributes
 // or human-readable string literals; colours only via yak-* tokens so the 3 a11y schemes repaint everything.
-const ALIGNED_SCREENS = [...I18N_SCREENS, "app/moderator/page.tsx"];
+const ALIGNED_SCREENS = [
+  ...I18N_SCREENS,
+  "app/ideas/[id]/page.tsx",
+  "app/votes/[id]/page.tsx",
+  "components/ProtocolPrintView.tsx",
+  "app/moderator/page.tsx",
+];
 
 const stripComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
@@ -113,7 +143,10 @@ const RAW_COLOUR =
   /\b(?:bg|text|border|accent|ring|fill|stroke|from|to|via|divide|outline)-(?:\[#|(?:red|emerald|amber|green|blue|slate|gray|zinc|neutral|sky|yellow|orange|rose|lime|teal|indigo)-\d)/;
 for (const rel of ALIGNED_SCREENS) {
   const file = path.join(SRC, rel);
-  if (!existsSync(file)) continue;
+  if (!existsSync(file)) {
+    if (!I18N_SCREENS.includes(rel)) fails.push(`${rel} is missing`);
+    continue;
+  }
   const src = stripComments(readFileSync(file, "utf8"));
   for (const m of src.matchAll(VISIBLE_TEXT)) {
     const text = (m[1] ?? m[2] ?? "").trim();

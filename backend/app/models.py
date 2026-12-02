@@ -56,7 +56,12 @@ class User(Base):
     is_blocked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     blocked_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     blocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    district_id: Mapped[int | None] = mapped_column(
+        ForeignKey("districts.id", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    district: Mapped[District | None] = relationship("District")
 
 
 class Idea(Base):
@@ -222,12 +227,18 @@ class Vote(Base):
         ForeignKey("survey_options.id", ondelete="CASCADE"), nullable=False
     )
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    district_id: Mapped[int | None] = mapped_column(
+        ForeignKey("districts.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    receipt_code: Mapped[str] = mapped_column(String(24), unique=True, nullable=False)
     phone_normalized: Mapped[str] = mapped_column(String(16), nullable=False)
     masked_phone: Mapped[str] = mapped_column(String(32), nullable=False)
     esia_oid: Mapped[str | None] = mapped_column(String(128), nullable=True)
     masked_esia_oid: Mapped[str | None] = mapped_column(String(64), nullable=True)
     ip_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    district: Mapped[District | None] = relationship("District")
 
 
 class VoteAuditAttempt(Base):
@@ -259,3 +270,11 @@ class PointEvent(Base):
     points: Mapped[int] = mapped_column(Integer, nullable=False)
     entity_id: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class SystemSetting(Base):
+    __tablename__ = "system_settings"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(String(255), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

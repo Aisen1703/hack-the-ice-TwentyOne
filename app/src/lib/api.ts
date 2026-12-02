@@ -33,6 +33,9 @@ export interface UserOut {
   is_moderator: boolean;
   is_blocked: boolean;
   unread_decisions_count: number;
+  district_id?: number | null;
+  district_label?: string | null;
+  district_label_sah?: string | null;
 }
 
 export interface AuthTokenOut {
@@ -118,6 +121,8 @@ export interface ModerationReport {
   };
   layer3?: {
     engine?: string;
+    mode?: "local_only" | "external_cloud" | "local_fallback" | string;
+    external_used?: boolean;
     ai_draft_unavailable?: boolean;
     suggested_category?: string;
     summary?: string;
@@ -225,6 +230,11 @@ export interface VoteOut {
   option_id: number;
   points_awarded: number;
   message: string;
+  receipt_code: string;
+  voted_at: string;
+  district_id?: number | null;
+  district_label?: string | null;
+  district_label_sah?: string | null;
   survey: SurveyOut;
 }
 
@@ -256,7 +266,13 @@ export interface CabinetVoteItem {
   chosen_option: string;
   chosen_option_sah: string;
   voted_at: string;
+  receipt_code: string;
+  district_id?: number | null;
+  district_label?: string | null;
+  district_label_sah?: string | null;
 }
+
+export type CabinetVoteRow = CabinetVoteItem;
 
 export interface CabinetOut {
   user: UserOut;
@@ -275,6 +291,10 @@ export interface ModeratorMergeOut {
 
 export interface AuditVoteRow {
   id: number;
+  receipt_code: string;
+  auth_method: string;
+  district_label: string | null;
+  district_label_sah: string | null;
   masked_phone: string;
   masked_esia_oid: string | null;
   option_text: string;
@@ -297,6 +317,96 @@ export interface SurveyAuditOut {
   blocked_attempts: number;
   votes: AuditVoteRow[];
   attempts: AuditAttemptRow[];
+}
+
+export interface ReceiptTraceOut {
+  receipt_code: string;
+  survey_id: number;
+  survey_question: string;
+  voted_at: string;
+  auth_method: string;
+  district_id: number | null;
+  district_label: string | null;
+  district_label_sah: string | null;
+  masked_phone: string;
+  masked_esia_oid: string | null;
+  related_attempts: AuditAttemptRow[];
+}
+
+export interface ProtocolDistrictRow {
+  district_id: number | null;
+  district_label: string;
+  district_label_sah: string;
+  votes_count: number;
+  percent: number;
+}
+
+export interface ProtocolBlockedReasonRow {
+  reason: string;
+  label_ru: string;
+  count: number;
+}
+
+export interface SurveyProtocolOut {
+  survey_id: number;
+  question: string;
+  question_sah: string;
+  status: string;
+  is_protected: boolean;
+  starts_at: string;
+  ends_at: string;
+  generated_at: string;
+  total_votes: number;
+  unique_voters: number;
+  blocked_attempts_total: number;
+  options: SurveyOptionOut[];
+  district_breakdown: ProtocolDistrictRow[];
+  blocked_by_reason: ProtocolBlockedReasonRow[];
+}
+
+export interface AnalyticsDistrictRow {
+  district_id: number;
+  label: string;
+  label_sah: string;
+  ideas_count: number;
+  votes_count: number;
+}
+
+export interface AnalyticsCategoryRow {
+  code: string;
+  label_ru: string;
+  label_sah: string;
+  ideas_count: number;
+}
+
+export interface ModerationFunnelOut {
+  clean_approved: number;
+  flagged_by_local_ai: number;
+  flagged_toxicity: number;
+  flagged_nsfw: number;
+  flagged_duplicates: number;
+  flagged_rules: number;
+  rejected_by_moderator: number;
+  merged_by_moderator: number;
+  pending_moderation: number;
+}
+
+export interface ModeratorAnalyticsOut {
+  total_ideas: number;
+  total_votes: number;
+  total_surveys: number;
+  total_blocked_attempts: number;
+  unspecified_district_votes: number;
+  by_district: AnalyticsDistrictRow[];
+  by_category: AnalyticsCategoryRow[];
+  moderation_funnel: ModerationFunnelOut;
+}
+
+export interface AiSettingsOut {
+  local_only: boolean;
+  external_configured: boolean;
+  effective_layer3_mode: "local_only" | "external_cloud" | string;
+  updated_at: string;
 }
 
 export interface ModeratorUserOut {
@@ -459,6 +569,13 @@ export function moderatorLogin(username: string, password: string) {
 
 export function fetchMe(token?: string | null) {
   return apiFetch<UserOut>("/api/auth/me", { token });
+}
+
+export function updateMyDistrict(districtId: number | null) {
+  return apiFetch<UserOut>("/api/auth/me/district", {
+    method: "PATCH",
+    body: JSON.stringify({ district_id: districtId }),
+  });
 }
 
 // --- Public / Citizen ---
@@ -666,8 +783,61 @@ export function deleteSurvey(surveyId: number) {
   });
 }
 
-export function fetchSurveyAudit(surveyId: number) {
-  return apiFetch<SurveyAuditOut>(`/api/moderator/audit/${surveyId}`);
+export function fetchSurveyAudit(surveyId: number, q?: string) {
+  const qs = new URLSearchParams();
+  if (q && q.trim()) qs.set("q", q.trim());
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiFetch<SurveyAuditOut>(`/api/moderator/audit/${surveyId}${suffix}`);
+}
+
+export function fetchReceiptTrace(receiptCode: string) {
+  const normalized = receiptCode.trim().toUpperCase();
+  return apiFetch<ReceiptTraceOut>(`/api/moderator/audit/receipt/${encodeURIComponent(normalized)}`);
+}
+
+export function fetchSurveyProtocol(surveyId: number) {
+  return apiFetch<SurveyProtocolOut>(`/api/moderator/surveys/${surveyId}/protocol`);
+}
+
+export async function downloadSurveyProtocolCsv(surveyId: number): Promise<void> {
+  const authToken = getStoredToken();
+  const headers = new Headers();
+  if (authToken) {
+    headers.set("Authorization", `Bearer ${authToken}`);
+  }
+  const res = await fetch(`${API_BASE}/api/moderator/surveys/${surveyId}/protocol.csv`, {
+    method: "GET",
+    headers,
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "Ошибка загрузки протокола");
+    throw new ApiError(res.status, text || "Ошибка загрузки протокола");
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `protocol_survey_${surveyId}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function fetchModeratorAnalytics() {
+  return apiFetch<ModeratorAnalyticsOut>("/api/moderator/analytics");
+}
+
+export function fetchModeratorAiSettings() {
+  return apiFetch<AiSettingsOut>("/api/moderator/ai-settings");
+}
+
+export function updateModeratorAiSettings(localOnly: boolean) {
+  return apiFetch<AiSettingsOut>("/api/moderator/ai-settings", {
+    method: "PUT",
+    body: JSON.stringify({ local_only: localOnly }),
+  });
 }
 
 export function fetchModeratorUsers(params?: {

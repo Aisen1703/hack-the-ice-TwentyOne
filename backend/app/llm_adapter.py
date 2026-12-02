@@ -122,6 +122,7 @@ class LLMAdapter:
         l2: dict[str, Any],
         duplicates: list[dict[str, Any]],
         ai_draft_unavailable: bool = True,
+        mode: str = "local_fallback",
     ) -> dict[str, Any]:
         suggested = infer_category(title, description, selected_category)
         if l2.get("is_toxic") or l2.get("is_nsfw_flagged") or not l1.get("passed", True):
@@ -148,6 +149,8 @@ class LLMAdapter:
         clean_title = title.strip().rstrip(".!?")
         return {
             "engine": "local-fallback",
+            "mode": mode,
+            "external_used": False,
             "ai_draft_unavailable": ai_draft_unavailable,
             "suggested_category": suggested,
             "summary": _make_local_summary(title, description),
@@ -169,10 +172,18 @@ class LLMAdapter:
         l1: dict[str, Any],
         l2: dict[str, Any],
         duplicates: list[dict[str, Any]],
+        local_only: bool = False,
     ) -> dict[str, Any]:
-        if not settings.llm_api_key:
+        if local_only or not settings.llm_api_key:
             return self.local_fallback(
-                title, description, selected_category, l1, l2, duplicates, ai_draft_unavailable=True
+                title,
+                description,
+                selected_category,
+                l1,
+                l2,
+                duplicates,
+                ai_draft_unavailable=True,
+                mode="local_only",
             )
 
         system_prompt = (
@@ -231,6 +242,8 @@ class LLMAdapter:
                 clean_title = title.strip().rstrip(".!?")
                 return {
                     "engine": settings.llm_model,
+                    "mode": "external_cloud",
+                    "external_used": True,
                     "ai_draft_unavailable": False,
                     "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
                     "suggested_category": suggested,
@@ -250,7 +263,14 @@ class LLMAdapter:
                 }
         except Exception:
             return self.local_fallback(
-                title, description, selected_category, l1, l2, duplicates, ai_draft_unavailable=True
+                title,
+                description,
+                selected_category,
+                l1,
+                l2,
+                duplicates,
+                ai_draft_unavailable=True,
+                mode="local_fallback",
             )
 
 

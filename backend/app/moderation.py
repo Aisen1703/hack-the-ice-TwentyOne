@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.llm_adapter import CANONICAL_CATEGORIES, llm_adapter, normalize_category
-from app.models import Idea
+from app.models import Idea, SystemSetting
 
 VALID_CATEGORIES = set(CANONICAL_CATEGORIES)
 
@@ -373,6 +373,16 @@ rubert_adapter = RubertToxicityAdapter()
 nsfw_adapter = NsfwImageAdapter()
 
 
+async def get_ai_local_only(db: AsyncSession) -> bool:
+    """Read ai_local_only from system_settings; defaults to True when unset."""
+    row = (
+        await db.execute(select(SystemSetting.value).where(SystemSetting.key == "ai_local_only"))
+    ).scalar_one_or_none()
+    if row is None:
+        return True
+    return str(row).strip().lower() != "false"
+
+
 async def moderate_idea(
     db: AsyncSession,
     district_id: int,
@@ -410,7 +420,10 @@ async def moderate_idea(
         "photos_checked": len(checked_photos),
     }
 
-    l3 = await llm_adapter.analyze(title, description, norm_cat, l1, l2, duplicates)
+    local_only = await get_ai_local_only(db)
+    l3 = await llm_adapter.analyze(
+        title, description, norm_cat, l1, l2, duplicates, local_only=local_only
+    )
     return {
         "layer1": {
             **l1,

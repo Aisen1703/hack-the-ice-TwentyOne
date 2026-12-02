@@ -8,6 +8,7 @@ import { useApp } from "@/providers/AppProvider";
 import { categoryLabel, pickLang, t, tf } from "@/lib/i18n";
 import { formatYakutskDate } from "@/lib/voting-dates";
 import { StatusBadge } from "@/components/StatusBadge";
+import { ShareButton } from "@/components/ShareButton";
 
 export function IdeaVoteCard({
   idea,
@@ -131,6 +132,13 @@ export function IdeaVoteCard({
                 {idea.supported_by_me ? t(lang, "supportedBtn") : t(lang, "supportBtn")} · {idea.support_count}
               </span>
             </button>
+          )}
+          {!isClosedOrPending && (
+            <ShareButton
+              path={`/ideas/${idea.id}`}
+              title={title}
+              text={desc.slice(0, 140)}
+            />
           )}
           <button
             type="button"

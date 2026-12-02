@@ -468,3 +468,40 @@ html[data-hide-images="true"] img:not([data-keep-visible="true"]),
 html[data-hide-images="true"] :is([data-decorative-media="true"], .yak-ornament, .yak-ornament-band) {
   display: none !important;
 }
+
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 11pt !important;
+    line-height: 1.45 !important;
+  }
+
+  header,
+  footer,
+  [data-decorative-media="true"],
+  [data-no-print="true"] {
+    display: none !important;
+  }
+
+  [data-protocol-sheet="true"] {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  [data-protocol-sheet="true"] table {
+    page-break-inside: avoid;
+  }
+}
