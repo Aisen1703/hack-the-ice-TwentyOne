@@ -58,8 +58,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "СХЕМА БД «ЯКУТСК РЕШАЕТ» («ГОЛОС ГОРОЖАНИНА») — ВСЕ 11 ТАБЛИЦ",
-      "originalText": "СХЕМА БД «ЯКУТСК РЕШАЕТ» («ГОЛОС ГОРОЖАНИНА») — ВСЕ 11 ТАБЛИЦ",
+      "text": "СХЕМА БД «ЯКУТСК РЕШАЕТ» («ГОЛОС ГОРОЖАНИНА») — ВСЕ 12 ТАБЛИЦ",
+      "originalText": "СХЕМА БД «ЯКУТСК РЕШАЕТ» («ГОЛОС ГОРОЖАНИНА») — ВСЕ 12 ТАБЛИЦ",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -94,8 +94,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "main @ af33ab6 · backend/app/models.py + Alembic 0001_initial · PostgreSQL 16 (pg_trgm) / SQLite · синхронизировано с Мастер-доской",
-      "originalText": "main @ af33ab6 · backend/app/models.py + Alembic 0001_initial · PostgreSQL 16 (pg_trgm) / SQLite · синхронизировано с Мастер-доской",
+      "text": "main · backend/app/models.py + Alembic 0001–0003 · PostgreSQL 16 (pg_trgm) · 152-ФЗ без СНИЛС",
+      "originalText": "main · backend/app/models.py + Alembic 0001–0003 · PostgreSQL 16 (pg_trgm) · 152-ФЗ без СНИЛС",
       "fontSize": 13,
       "fontFamily": 2,
       "textAlign": "left",
@@ -159,8 +159,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "ЛЕГЕНДА ER-СХЕМЫ (backend/app/models.py @ af33ab6 · 11 таблиц)",
-      "originalText": "ЛЕГЕНДА ER-СХЕМЫ (backend/app/models.py @ af33ab6 · 11 таблиц)",
+      "text": "ЛЕГЕНДА ER-СХЕМЫ (backend/app/models.py · 12 таблиц · миграции 0001–0003)",
+      "originalText": "ЛЕГЕНДА ER-СХЕМЫ (backend/app/models.py · 12 таблиц · миграции 0001–0003)",
       "fontSize": 13,
       "fontFamily": 2,
       "textAlign": "left",
@@ -321,7 +321,7 @@
       "x": 435.0,
       "y": 204.0,
       "width": 395,
-      "height": 216,
+      "height": 262,
       "angle": 0,
       "strokeColor": "#0052CC",
       "backgroundColor": "#F4F8FF",
@@ -403,7 +403,7 @@
       "x": 449.0,
       "y": 240.75,
       "width": 279.28,
-      "height": 168.96,
+      "height": 215,
       "angle": 0,
       "strokeColor": "#111827",
       "backgroundColor": "transparent",
@@ -423,8 +423,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "id               INT PK\nfull_name        VARCHAR(128)\nphone_normalized VARCHAR(16) UQ idx\nmasked_phone     VARCHAR(32)\nesia_oid         VARCHAR(128)? UQ*\nmasked_esia_oid  VARCHAR(64)?\nis_esia_verified BOOL\nauth_method      VARCHAR(16) sms|esia\npoints           INT (default 0)\nis_moderator     BOOL\ncreated_at       TIMESTAMPTZ",
-      "originalText": "id               INT PK\nfull_name        VARCHAR(128)\nphone_normalized VARCHAR(16) UQ idx\nmasked_phone     VARCHAR(32)\nesia_oid         VARCHAR(128)? UQ*\nmasked_esia_oid  VARCHAR(64)?\nis_esia_verified BOOL\nauth_method      VARCHAR(16) sms|esia\npoints           INT (default 0)\nis_moderator     BOOL\ncreated_at       TIMESTAMPTZ",
+      "text": "id               INT PK\nfull_name        VARCHAR(128)\nphone_normalized VARCHAR(16) UQ idx\nmasked_phone     VARCHAR(32)\nesia_oid         VARCHAR(128)? UQ*\nmasked_esia_oid  VARCHAR(64)?\nis_esia_verified BOOL\nauth_method      VARCHAR(16) sms|esia\npoints           INT (default 0)\nis_moderator     BOOL\nis_blocked       BOOL + reason/at?\ndistrict_id      INT? FK->districts\ncreated_at       TIMESTAMPTZ",
+      "originalText": "id               INT PK\nfull_name        VARCHAR(128)\nphone_normalized VARCHAR(16) UQ idx\nmasked_phone     VARCHAR(32)\nesia_oid         VARCHAR(128)? UQ*\nmasked_esia_oid  VARCHAR(64)?\nis_esia_verified BOOL\nauth_method      VARCHAR(16) sms|esia\npoints           INT (default 0)\nis_moderator     BOOL\nis_blocked       BOOL + reason/at?\ndistrict_id      INT? FK->districts\ncreated_at       TIMESTAMPTZ",
       "fontSize": 12,
       "fontFamily": 3,
       "textAlign": "left",
@@ -651,7 +651,7 @@
       "x": 85.0,
       "y": 495.0,
       "width": 445,
-      "height": 293,
+      "height": 308,
       "angle": 0,
       "strokeColor": "#0052CC",
       "backgroundColor": "#FFFFFF",
@@ -749,7 +749,7 @@
       "x": 99.0,
       "y": 531.75,
       "width": 331.36,
-      "height": 245.76,
+      "height": 262,
       "angle": 0,
       "strokeColor": "#111827",
       "backgroundColor": "transparent",
@@ -769,8 +769,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "id                  INT PK\nauthor_user_id      INT? FK->users.id\nauthor_phone        VARCHAR(32)\ndistrict_id         INT FK->districts.id idx\ncategory            VARCHAR(32) idx\ntitle, title_sah    VARCHAR(200)\ndescription, _sah   TEXT\nlatitude, longitude NUMERIC(9,6)? idx_geo\nstatus              VARCHAR(32) idx\nduplicate_of_id     INT? FK->ideas SET NULL\nrejection_reason    TEXT?\nofficial_reply,_sah TEXT? + _at TIMESTAMPTZ?\nbefore/after_photo  VARCHAR(512)?\nmoderation_report   JSON? (L1/L2/L3)\nsupport_count       INT\ncreated_at          TIMESTAMPTZ",
-      "originalText": "id                  INT PK\nauthor_user_id      INT? FK->users.id\nauthor_phone        VARCHAR(32)\ndistrict_id         INT FK->districts.id idx\ncategory            VARCHAR(32) idx\ntitle, title_sah    VARCHAR(200)\ndescription, _sah   TEXT\nlatitude, longitude NUMERIC(9,6)? idx_geo\nstatus              VARCHAR(32) idx\nduplicate_of_id     INT? FK->ideas SET NULL\nrejection_reason    TEXT?\nofficial_reply,_sah TEXT? + _at TIMESTAMPTZ?\nbefore/after_photo  VARCHAR(512)?\nmoderation_report   JSON? (L1/L2/L3)\nsupport_count       INT\ncreated_at          TIMESTAMPTZ",
+      "text": "id                  INT PK\nauthor_user_id      INT? FK->users.id\nauthor_phone        VARCHAR(32)\ndistrict_id         INT FK->districts.id idx\ncategory            VARCHAR(32) idx\ntitle, title_sah    VARCHAR(200)\ndescription, _sah   TEXT\nlatitude, longitude NUMERIC(9,6)? idx_geo\nstatus              VARCHAR(32) idx\nduplicate_of_id     INT? FK->ideas SET NULL\nrejection_reason    TEXT?\nofficial_reply,_sah TEXT? + _at TIMESTAMPTZ?\ndecision_at, seen   TIMESTAMPTZ? idx_dec\nbefore/after_photo  VARCHAR(512)?\nmoderation_report   JSON? (L1/L2/L3)\nsupport_count       INT\ncreated_at          TIMESTAMPTZ",
+      "originalText": "id                  INT PK\nauthor_user_id      INT? FK->users.id\nauthor_phone        VARCHAR(32)\ndistrict_id         INT FK->districts.id idx\ncategory            VARCHAR(32) idx\ntitle, title_sah    VARCHAR(200)\ndescription, _sah   TEXT\nlatitude, longitude NUMERIC(9,6)? idx_geo\nstatus              VARCHAR(32) idx\nduplicate_of_id     INT? FK->ideas SET NULL\nrejection_reason    TEXT?\nofficial_reply,_sah TEXT? + _at TIMESTAMPTZ?\ndecision_at, seen   TIMESTAMPTZ? idx_dec\nbefore/after_photo  VARCHAR(512)?\nmoderation_report   JSON? (L1/L2/L3)\nsupport_count       INT\ncreated_at          TIMESTAMPTZ",
       "fontSize": 12,
       "fontFamily": 3,
       "textAlign": "left",
@@ -907,7 +907,7 @@
       "x": 1125.0,
       "y": 495.0,
       "width": 455,
-      "height": 232,
+      "height": 264,
       "angle": 0,
       "strokeColor": "#177A3D",
       "backgroundColor": "#EAF7EF",
@@ -985,7 +985,7 @@
       "x": 1139.0,
       "y": 531.75,
       "width": 338.8,
-      "height": 184.32,
+      "height": 216,
       "angle": 0,
       "strokeColor": "#111827",
       "backgroundColor": "transparent",
@@ -1005,8 +1005,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "id               INT PK\nsurvey_id        INT FK->surveys CASC UQ1 UQ*\noption_id        INT FK->survey_options CASC\nuser_id          INT? FK->users.id\nphone_normalized VARCHAR(16) UQ1\nmasked_phone     VARCHAR(32)\nesia_oid         VARCHAR(128)? UQ*\nmasked_esia_oid  VARCHAR(64)?\nip_hash          VARCHAR(64)?\ncreated_at       TIMESTAMPTZ\n-- UQ1(survey_id, phone_normalized)\n-- UQ*(survey_id, esia_oid) NOT NULL",
-      "originalText": "id               INT PK\nsurvey_id        INT FK->surveys CASC UQ1 UQ*\noption_id        INT FK->survey_options CASC\nuser_id          INT? FK->users.id\nphone_normalized VARCHAR(16) UQ1\nmasked_phone     VARCHAR(32)\nesia_oid         VARCHAR(128)? UQ*\nmasked_esia_oid  VARCHAR(64)?\nip_hash          VARCHAR(64)?\ncreated_at       TIMESTAMPTZ\n-- UQ1(survey_id, phone_normalized)\n-- UQ*(survey_id, esia_oid) NOT NULL",
+      "text": "id               INT PK\nsurvey_id        INT FK->surveys CASC UQ1 UQ*\noption_id        INT FK->survey_options CASC\nuser_id          INT? FK->users.id\ndistrict_id      INT? FK->districts idx\nreceipt_code     VARCHAR(24) UQ (YKT-XX-...)\nphone_normalized VARCHAR(16) UQ1\nmasked_phone     VARCHAR(32)\nesia_oid         VARCHAR(128)? UQ*\nmasked_esia_oid  VARCHAR(64)?\nip_hash          VARCHAR(64)?\ncreated_at       TIMESTAMPTZ\n-- UQ1(survey_id, phone_normalized)\n-- UQ*(survey_id, esia_oid) NOT NULL",
+      "originalText": "id               INT PK\nsurvey_id        INT FK->surveys CASC UQ1 UQ*\noption_id        INT FK->survey_options CASC\nuser_id          INT? FK->users.id\ndistrict_id      INT? FK->districts idx\nreceipt_code     VARCHAR(24) UQ (YKT-XX-...)\nphone_normalized VARCHAR(16) UQ1\nmasked_phone     VARCHAR(32)\nesia_oid         VARCHAR(128)? UQ*\nmasked_esia_oid  VARCHAR(64)?\nip_hash          VARCHAR(64)?\ncreated_at       TIMESTAMPTZ\n-- UQ1(survey_id, phone_normalized)\n-- UQ*(survey_id, esia_oid) NOT NULL",
       "fontSize": 12,
       "fontFamily": 3,
       "textAlign": "left",
@@ -1559,7 +1559,7 @@
       "id": "fk_users_ideas",
       "type": "arrow",
       "x": 485.0,
-      "y": 420.0,
+      "y": 466.0,
       "width": 40.0,
       "height": 75.0,
       "angle": 0,
@@ -1588,15 +1588,15 @@
         ],
         [
           0.0,
-          41.0
+          14.0
         ],
         [
           -40.0,
-          41.0
+          14.0
         ],
         [
           -40.0,
-          75.0
+          29.0
         ]
       ],
       "startBinding": {
@@ -1667,7 +1667,7 @@
       "id": "fk_users_votes",
       "type": "arrow",
       "x": 775.0,
-      "y": 420.0,
+      "y": 466.0,
       "width": 440.0,
       "height": 75.0,
       "angle": 0,
@@ -1696,15 +1696,15 @@
         ],
         [
           0.0,
-          41.0
+          14.0
         ],
         [
           440.0,
-          41.0
+          14.0
         ],
         [
           440.0,
-          75.0
+          29.0
         ]
       ],
       "startBinding": {
@@ -1725,7 +1725,7 @@
       "id": "fk_users_comments",
       "type": "arrow",
       "x": 565.0,
-      "y": 420.0,
+      "y": 466.0,
       "width": 455.0,
       "height": 443.0,
       "angle": 0,
@@ -1754,15 +1754,15 @@
         ],
         [
           0.0,
-          409.0
+          363.0
         ],
         [
           455.0,
-          409.0
+          363.0
         ],
         [
           455.0,
-          443.0
+          397.0
         ]
       ],
       "startBinding": {
@@ -1891,7 +1891,7 @@
       "id": "fk_ideas_photos",
       "type": "arrow",
       "x": 195.0,
-      "y": 788.0,
+      "y": 803.0,
       "width": 0.0,
       "height": 75.0,
       "angle": 0,
@@ -1920,7 +1920,7 @@
         ],
         [
           0.0,
-          75.0
+          60.0
         ]
       ],
       "startBinding": {
@@ -1941,7 +1941,7 @@
       "id": "fk_ideas_supports",
       "type": "arrow",
       "x": 395.0,
-      "y": 788.0,
+      "y": 803.0,
       "width": 160.0,
       "height": 75.0,
       "angle": 0,
@@ -1970,15 +1970,15 @@
         ],
         [
           0.0,
-          23.0
+          18.0
         ],
         [
           160.0,
-          23.0
+          18.0
         ],
         [
           160.0,
-          75.0
+          60.0
         ]
       ],
       "startBinding": {
@@ -1999,7 +1999,7 @@
       "id": "fk_ideas_comments",
       "type": "arrow",
       "x": 495.0,
-      "y": 788.0,
+      "y": 803.0,
       "width": 405.0,
       "height": 75.0,
       "angle": 0,
@@ -2028,15 +2028,15 @@
         ],
         [
           0.0,
-          57.0
+          42.0
         ],
         [
           405.0,
-          57.0
+          42.0
         ],
         [
           405.0,
-          75.0
+          60.0
         ]
       ],
       "startBinding": {
@@ -2273,7 +2273,7 @@
       "id": "s2_statuses",
       "type": "rectangle",
       "x": 60.0,
-      "y": 1076.0,
+      "y": 1124.0,
       "width": 1520.0,
       "height": 109,
       "angle": 0,
@@ -2302,7 +2302,7 @@
       "id": "s2_statuses_title",
       "type": "text",
       "x": 76.0,
-      "y": 1088.0,
+      "y": 1136.0,
       "width": 424.42,
       "height": 16.25,
       "angle": 0,
@@ -2324,8 +2324,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "АКТУАЛЬНЫЕ СТАТУСЫ, БАЛЛЫ И 152-ФЗ (models.py @ af33ab6)",
-      "originalText": "АКТУАЛЬНЫЕ СТАТУСЫ, БАЛЛЫ И 152-ФЗ (models.py @ af33ab6)",
+      "text": "АКТУАЛЬНЫЕ СТАТУСЫ, КВИТАНЦИИ, БАЛЛЫ И 152-ФЗ (models.py · 0001–0003)",
+      "originalText": "АКТУАЛЬНЫЕ СТАТУСЫ, КВИТАНЦИИ, БАЛЛЫ И 152-ФЗ (models.py · 0001–0003)",
       "fontSize": 13,
       "fontFamily": 2,
       "textAlign": "left",
@@ -2338,7 +2338,7 @@
       "id": "s2_statuses_body",
       "type": "text",
       "x": 76.0,
-      "y": 1111.25,
+      "y": 1159.25,
       "width": 1172.08,
       "height": 61.44,
       "angle": 0,
@@ -2360,8 +2360,109 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "ideas.status: pending_moderation | published | voting | planned | in_progress | completed | rejected | merged\nsurveys.status: active | closed   ·   implementation_status: planned | in_progress | completed   ·   comments.status: published | pending_moderation | hidden\npoint_events.event_type: idea_approved (+10) | vote_cast (+2, кап 50/сут Asia/Yakutsk) | idea_planned (+25) | idea_completed (+50)\n152-ФЗ: СНИЛС не запрашивается и не хранится; хранятся только phone_normalized, masked_phone и обезличенный esia_oid (urn:esia:sbj_id:...).",
-      "originalText": "ideas.status: pending_moderation | published | voting | planned | in_progress | completed | rejected | merged\nsurveys.status: active | closed   ·   implementation_status: planned | in_progress | completed   ·   comments.status: published | pending_moderation | hidden\npoint_events.event_type: idea_approved (+10) | vote_cast (+2, кап 50/сут Asia/Yakutsk) | idea_planned (+25) | idea_completed (+50)\n152-ФЗ: СНИЛС не запрашивается и не хранится; хранятся только phone_normalized, masked_phone и обезличенный esia_oid (urn:esia:sbj_id:...).",
+      "text": "ideas.status: pending_moderation | published | voting | planned | in_progress | completed | rejected | merged\nsurveys.status: active | closed   ·   votes.receipt_code: YKT-XX-XXXXXX (трассировка без option_id)   ·   system_settings: ai_local_only = true\npoint_events.event_type: idea_approved (+10) | vote_cast (+2, кап 50/сут Asia/Yakutsk) | idea_planned (+25) | idea_completed (+50)\n152-ФЗ: СНИЛС не запрашивается; хранятся phone_normalized, masked_phone и обезличенный esia_oid (urn:esia:sbj_id:...); is_blocked сохраняет историю.",
+      "originalText": "ideas.status: pending_moderation | published | voting | planned | in_progress | completed | rejected | merged\nsurveys.status: active | closed   ·   votes.receipt_code: YKT-XX-XXXXXX (трассировка без option_id)   ·   system_settings: ai_local_only = true\npoint_events.event_type: idea_approved (+10) | vote_cast (+2, кап 50/сут Asia/Yakutsk) | idea_planned (+25) | idea_completed (+50)\n152-ФЗ: СНИЛС не запрашивается; хранятся phone_normalized, masked_phone и обезличенный esia_oid (urn:esia:sbj_id:...); is_blocked сохраняет историю.",
+      "fontSize": 12,
+      "fontFamily": 3,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "baseline": 10.8,
+      "containerId": null,
+      "lineHeight": 1.28
+    },
+    {
+      "id": "t_system_settings",
+      "type": "rectangle",
+      "x": 1230.0,
+      "y": 994.0,
+      "width": 350,
+      "height": 102,
+      "angle": 0,
+      "strokeColor": "#0F766E",
+      "backgroundColor": "#ECFEFF",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 301,
+      "version": 1,
+      "versionNonce": 302,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "t_system_settings_title",
+      "type": "text",
+      "x": 1244.0,
+      "y": 1004.0,
+      "width": 290.0,
+      "height": 18.75,
+      "angle": 0,
+      "strokeColor": "#115E59",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 303,
+      "version": 1,
+      "versionNonce": 304,
+      "isDeleted": false,
+      "boundElements": null,
+      "updated": 1,
+      "link": null,
+      "locked": false,
+      "text": "system_settings (режим ИИ)",
+      "originalText": "system_settings (режим ИИ)",
+      "fontSize": 15,
+      "fontFamily": 3,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "baseline": 13.5,
+      "containerId": null,
+      "lineHeight": 1.25
+    },
+    {
+      "id": "t_system_settings_body",
+      "type": "text",
+      "x": 1244.0,
+      "y": 1030.75,
+      "width": 310.0,
+      "height": 46.0,
+      "angle": 0,
+      "strokeColor": "#111827",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 305,
+      "version": 1,
+      "versionNonce": 306,
+      "isDeleted": false,
+      "boundElements": null,
+      "updated": 1,
+      "link": null,
+      "locked": false,
+      "text": "key        VARCHAR(64) PK ('ai_local_only')\nvalue      VARCHAR(255) ('true')\nupdated_at TIMESTAMPTZ",
+      "originalText": "key        VARCHAR(64) PK ('ai_local_only')\nvalue      VARCHAR(255) ('true')\nupdated_at TIMESTAMPTZ",
       "fontSize": 12,
       "fontFamily": 3,
       "textAlign": "left",

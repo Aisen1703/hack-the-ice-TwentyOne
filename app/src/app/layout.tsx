@@ -14,7 +14,9 @@ const manrope = Manrope({
 });
 
 function resolveMetadataBase(): URL {
-  const raw = (process.env.NEXT_PUBLIC_SITE_URL || "http://127.0.0.1:3000").trim();
+  // Bracket lookup keeps NEXT_PUBLIC_SITE_URL dynamic at runtime on force-dynamic pages.
+  const siteUrlKey = "NEXT_PUBLIC_SITE_URL";
+  const raw = (process.env[siteUrlKey] || "http://127.0.0.1:3000").trim();
   try {
     return new URL(raw);
   } catch {
@@ -22,11 +24,13 @@ function resolveMetadataBase(): URL {
   }
 }
 
-export const metadata: Metadata = {
-  metadataBase: resolveMetadataBase(),
-  title: "Якутск Решает — Голос горожанина",
-  description: "Официальная платформа городских инициатив и голосований для 15 округов Якутска",
-};
+export function generateMetadata(): Metadata {
+  return {
+    metadataBase: resolveMetadataBase(),
+    title: "Якутск Решает — Голос горожанина",
+    description: "Официальная платформа городских инициатив и голосований для 15 округов Якутска",
+  };
+}
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -94,8 +94,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "Трек №3 ОА г. Якутска · Команда TwentyOne · origin/main @ af33ab6 · Prod VPS 87.239.110.171 (https://87-239-110-171.sslip.io)",
-      "originalText": "Трек №3 ОА г. Якутска · Команда TwentyOne · origin/main @ af33ab6 · Prod VPS 87.239.110.171 (https://87-239-110-171.sslip.io)",
+      "text": "Трек №3 ОА г. Якутска · Команда TwentyOne · origin/main · Prod VPS 87.239.110.171 (https://87-239-110-171.sslip.io)",
+      "originalText": "Трек №3 ОА г. Якутска · Команда TwentyOne · origin/main · Prod VPS 87.239.110.171 (https://87-239-110-171.sslip.io)",
       "fontSize": 14,
       "fontFamily": 2,
       "textAlign": "left",
@@ -159,8 +159,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "1. АРХИТЕКТУРА ПРОДАКШНА (VPS 87.239.110.171 · Docker Compose: 5 сервисов · main @ af33ab6)",
-      "originalText": "1. АРХИТЕКТУРА ПРОДАКШНА (VPS 87.239.110.171 · Docker Compose: 5 сервисов · main @ af33ab6)",
+      "text": "1. АРХИТЕКТУРА ПРОДАКШНА (VPS 87.239.110.171 · Docker Compose: 5 сервисов · 12 таблиц · 44 API · 38 тестов)",
+      "originalText": "1. АРХИТЕКТУРА ПРОДАКШНА (VPS 87.239.110.171 · Docker Compose: 5 сервисов · 12 таблиц · 44 API · 38 тестов)",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -529,8 +529,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "• Дизайн-система 002-ui-redesign (Tailwind v4)\n• 9 экранов: /, /votes, /propose, /map,\n  /results, /rating, /profile, /login, /moderator\n• Yandex Maps JS API 2.1 (ymaps.ts) +\n  SVG-fallback на схему 15 округов (DistrictMap)",
-      "originalText": "• Дизайн-система 002-ui-redesign (Tailwind v4)\n• 9 экранов: /, /votes, /propose, /map,\n  /results, /rating, /profile, /login, /moderator\n• Yandex Maps JS API 2.1 (ymaps.ts) +\n  SVG-fallback на схему 15 округов (DistrictMap)",
+      "text": "• Дизайн-система 002-ui-redesign (Tailwind v4)\n• 11 маршрутов: 9 экранов + OG /ideas/[id], /votes/[id]\n• 6 вкладок /moderator + ProtocolPrintView (PDF)\n• Yandex Maps JS API 2.1 (ymaps.ts) + SVG DistrictMap",
+      "originalText": "• Дизайн-система 002-ui-redesign (Tailwind v4)\n• 11 маршрутов: 9 экранов + OG /ideas/[id], /votes/[id]\n• 6 вкладок /moderator + ProtocolPrintView (PDF)\n• Yandex Maps JS API 2.1 (ymaps.ts) + SVG DistrictMap",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
@@ -655,8 +655,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "• Python 3.12 + SQLAlchemy 2.0 (asyncpg)\n• Alembic (0001_initial, 11 таблиц)\n• ProxyHeadersMiddleware (HTTPS scheme)\n• RBAC /api/moderator/* (401 / 403)\n• Pillow EXIF-strip + проверка <=5 МБ",
-      "originalText": "• Python 3.12 + SQLAlchemy 2.0 (asyncpg)\n• Alembic (0001_initial, 11 таблиц)\n• ProxyHeadersMiddleware (HTTPS scheme)\n• RBAC /api/moderator/* (401 / 403)\n• Pillow EXIF-strip + проверка <=5 МБ",
+      "text": "• Python 3.12 + SQLAlchemy 2.0 (asyncpg)\n• Alembic (0001–0003, 12 таблиц)\n• ProxyHeadersMiddleware (HTTPS scheme)\n• RBAC /api/moderator/* (401 / 403)\n• Pillow EXIF-strip + проверка <=5 МБ",
+      "originalText": "• Python 3.12 + SQLAlchemy 2.0 (asyncpg)\n• Alembic (0001–0003, 12 таблиц)\n• ProxyHeadersMiddleware (HTTPS scheme)\n• RBAC /api/moderator/* (401 / 403)\n• Pillow EXIF-strip + проверка <=5 МБ",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
@@ -761,8 +761,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "• Read-Only статика (без /file-content.json)\n• 443 узла · 955 рёбер · 9 слоёв · 10 шагов\n• 0 МБ лишней RAM на сервере",
-      "originalText": "• Read-Only статика (без /file-content.json)\n• 443 узла · 955 рёбер · 9 слоёв · 10 шагов\n• 0 МБ лишней RAM на сервере",
+      "text": "• Read-Only статика (без /file-content.json)\n• 584 узла · 1185 рёбер · 9 слоёв · 10 шагов\n• 0 МБ лишней RAM на сервере",
+      "originalText": "• Read-Only статика (без /file-content.json)\n• 584 узла · 1185 рёбер · 9 слоёв · 10 шагов\n• 0 МБ лишней RAM на сервере",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
@@ -867,8 +867,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "• 11 таблиц (models.py @ af33ab6)\n• UNIQUE-замки: phone + partial esia_oid\n• sync_postgres_sequences после сидинга",
-      "originalText": "• 11 таблиц (models.py @ af33ab6)\n• UNIQUE-замки: phone + partial esia_oid\n• sync_postgres_sequences после сидинга",
+      "text": "• 12 таблиц (models.py · 0001–0003)\n• UNIQUE: phone + partial esia_oid + receipt_code\n• system_settings (ai_local_only = true) + sequences",
+      "originalText": "• 12 таблиц (models.py · 0001–0003)\n• UNIQUE: phone + partial esia_oid + receipt_code\n• system_settings (ai_local_only = true) + sequences",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
@@ -1079,8 +1079,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "• ruBERT-tiny2-toxic (3.77 мс warm CPU)\n• NSFW ONNX (0.009 на штатном фото)\n• 100% локально на VPS без внешних API",
-      "originalText": "• ruBERT-tiny2-toxic (3.77 мс warm CPU)\n• NSFW ONNX (0.009 на штатном фото)\n• 100% локально на VPS без внешних API",
+      "text": "• ruBERT-tiny2-toxic (4.19 мс ср., 3.45–5.05 CPU VPS)\n• NSFW ONNX (0.006–0.009 на штатном фото)\n• 100% локально на VPS без внешних API",
+      "originalText": "• ruBERT-tiny2-toxic (4.19 мс ср., 3.45–5.05 CPU VPS)\n• NSFW ONNX (0.006–0.009 на штатном фото)\n• 100% локально на VPS без внешних API",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
@@ -1185,8 +1185,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "• Сейчас: polza.ai DeepSeek (3.61 с, timeout 5с)\n  + мгновенный local-fallback\n• 1 строка .env -> локальный Ollama / vLLM",
-      "originalText": "• Сейчас: polza.ai DeepSeek (3.61 с, timeout 5с)\n  + мгновенный local-fallback\n• 1 строка .env -> локальный Ollama / vLLM",
+      "text": "• По умолчанию local_only=true (external_used=false)\n• Тумблер в /moderator («Аналитика») + local-fallback\n• 1 строка .env -> локальный Ollama / vLLM",
+      "originalText": "• По умолчанию local_only=true (external_used=false)\n• Тумблер в /moderator («Аналитика») + local-fallback\n• 1 строка .env -> локальный Ollama / vLLM",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
@@ -1865,8 +1865,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "2. СХЕМА БАЗЫ ДАННЫХ (ВСЕ 11 ТАБЛИЦ · backend/app/models.py @ af33ab6)",
-      "originalText": "2. СХЕМА БАЗЫ ДАННЫХ (ВСЕ 11 ТАБЛИЦ · backend/app/models.py @ af33ab6)",
+      "text": "2. СХЕМА БАЗЫ ДАННЫХ (ВСЕ 12 ТАБЛИЦ · backend/app/models.py · миграции 0001–0003)",
+      "originalText": "2. СХЕМА БАЗЫ ДАННЫХ (ВСЕ 12 ТАБЛИЦ · backend/app/models.py · миграции 0001–0003)",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -1901,8 +1901,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "PostgreSQL 16 (pg_trgm) + Alembic 0001_initial · синхронизировано с db-schema.excalidraw",
-      "originalText": "PostgreSQL 16 (pg_trgm) + Alembic 0001_initial · синхронизировано с db-schema.excalidraw",
+      "text": "PostgreSQL 16 (pg_trgm) + Alembic 0001–0003 · синхронизировано с db-schema.excalidraw",
+      "originalText": "PostgreSQL 16 (pg_trgm) + Alembic 0001–0003 · синхронизировано с db-schema.excalidraw",
       "fontSize": 13,
       "fontFamily": 2,
       "textAlign": "left",
@@ -1966,8 +1966,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "ЛЕГЕНДА ER-СХЕМЫ (backend/app/models.py @ af33ab6 · 11 таблиц)",
-      "originalText": "ЛЕГЕНДА ER-СХЕМЫ (backend/app/models.py @ af33ab6 · 11 таблиц)",
+      "text": "ЛЕГЕНДА ER-СХЕМЫ (backend/app/models.py · 12 таблиц · 0001–0003)",
+      "originalText": "ЛЕГЕНДА ER-СХЕМЫ (backend/app/models.py · 12 таблиц · 0001–0003)",
       "fontSize": 13,
       "fontFamily": 2,
       "textAlign": "left",
@@ -2128,7 +2128,7 @@
       "x": 415.0,
       "y": 951,
       "width": 395,
-      "height": 216,
+      "height": 262,
       "angle": 0,
       "strokeColor": "#0052CC",
       "backgroundColor": "#F4F8FF",
@@ -2210,7 +2210,7 @@
       "x": 429.0,
       "y": 987.75,
       "width": 279.28,
-      "height": 168.96,
+      "height": 215,
       "angle": 0,
       "strokeColor": "#111827",
       "backgroundColor": "transparent",
@@ -2230,8 +2230,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "id               INT PK\nfull_name        VARCHAR(128)\nphone_normalized VARCHAR(16) UQ idx\nmasked_phone     VARCHAR(32)\nesia_oid         VARCHAR(128)? UQ*\nmasked_esia_oid  VARCHAR(64)?\nis_esia_verified BOOL\nauth_method      VARCHAR(16) sms|esia\npoints           INT (default 0)\nis_moderator     BOOL\ncreated_at       TIMESTAMPTZ",
-      "originalText": "id               INT PK\nfull_name        VARCHAR(128)\nphone_normalized VARCHAR(16) UQ idx\nmasked_phone     VARCHAR(32)\nesia_oid         VARCHAR(128)? UQ*\nmasked_esia_oid  VARCHAR(64)?\nis_esia_verified BOOL\nauth_method      VARCHAR(16) sms|esia\npoints           INT (default 0)\nis_moderator     BOOL\ncreated_at       TIMESTAMPTZ",
+      "text": "id               INT PK\nfull_name        VARCHAR(128)\nphone_normalized VARCHAR(16) UQ idx\nmasked_phone     VARCHAR(32)\nesia_oid         VARCHAR(128)? UQ*\nmasked_esia_oid  VARCHAR(64)?\nis_esia_verified BOOL\nauth_method      VARCHAR(16) sms|esia\npoints           INT (default 0)\nis_moderator     BOOL\nis_blocked       BOOL + reason/at?\ndistrict_id      INT? FK->districts\ncreated_at       TIMESTAMPTZ",
+      "originalText": "id               INT PK\nfull_name        VARCHAR(128)\nphone_normalized VARCHAR(16) UQ idx\nmasked_phone     VARCHAR(32)\nesia_oid         VARCHAR(128)? UQ*\nmasked_esia_oid  VARCHAR(64)?\nis_esia_verified BOOL\nauth_method      VARCHAR(16) sms|esia\npoints           INT (default 0)\nis_moderator     BOOL\nis_blocked       BOOL + reason/at?\ndistrict_id      INT? FK->districts\ncreated_at       TIMESTAMPTZ",
       "fontSize": 12,
       "fontFamily": 3,
       "textAlign": "left",
@@ -2458,7 +2458,7 @@
       "x": 65.0,
       "y": 1242,
       "width": 445,
-      "height": 293,
+      "height": 308,
       "angle": 0,
       "strokeColor": "#0052CC",
       "backgroundColor": "#FFFFFF",
@@ -2556,7 +2556,7 @@
       "x": 79.0,
       "y": 1278.75,
       "width": 331.36,
-      "height": 245.76,
+      "height": 262,
       "angle": 0,
       "strokeColor": "#111827",
       "backgroundColor": "transparent",
@@ -2576,8 +2576,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "id                  INT PK\nauthor_user_id      INT? FK->users.id\nauthor_phone        VARCHAR(32)\ndistrict_id         INT FK->districts.id idx\ncategory            VARCHAR(32) idx\ntitle, title_sah    VARCHAR(200)\ndescription, _sah   TEXT\nlatitude, longitude NUMERIC(9,6)? idx_geo\nstatus              VARCHAR(32) idx\nduplicate_of_id     INT? FK->ideas SET NULL\nrejection_reason    TEXT?\nofficial_reply,_sah TEXT? + _at TIMESTAMPTZ?\nbefore/after_photo  VARCHAR(512)?\nmoderation_report   JSON? (L1/L2/L3)\nsupport_count       INT\ncreated_at          TIMESTAMPTZ",
-      "originalText": "id                  INT PK\nauthor_user_id      INT? FK->users.id\nauthor_phone        VARCHAR(32)\ndistrict_id         INT FK->districts.id idx\ncategory            VARCHAR(32) idx\ntitle, title_sah    VARCHAR(200)\ndescription, _sah   TEXT\nlatitude, longitude NUMERIC(9,6)? idx_geo\nstatus              VARCHAR(32) idx\nduplicate_of_id     INT? FK->ideas SET NULL\nrejection_reason    TEXT?\nofficial_reply,_sah TEXT? + _at TIMESTAMPTZ?\nbefore/after_photo  VARCHAR(512)?\nmoderation_report   JSON? (L1/L2/L3)\nsupport_count       INT\ncreated_at          TIMESTAMPTZ",
+      "text": "id                  INT PK\nauthor_user_id      INT? FK->users.id\nauthor_phone        VARCHAR(32)\ndistrict_id         INT FK->districts.id idx\ncategory            VARCHAR(32) idx\ntitle, title_sah    VARCHAR(200)\ndescription, _sah   TEXT\nlatitude, longitude NUMERIC(9,6)? idx_geo\nstatus              VARCHAR(32) idx\nduplicate_of_id     INT? FK->ideas SET NULL\nrejection_reason    TEXT?\nofficial_reply,_sah TEXT? + _at TIMESTAMPTZ?\ndecision_at, seen   TIMESTAMPTZ? idx_dec\nbefore/after_photo  VARCHAR(512)?\nmoderation_report   JSON? (L1/L2/L3)\nsupport_count       INT\ncreated_at          TIMESTAMPTZ",
+      "originalText": "id                  INT PK\nauthor_user_id      INT? FK->users.id\nauthor_phone        VARCHAR(32)\ndistrict_id         INT FK->districts.id idx\ncategory            VARCHAR(32) idx\ntitle, title_sah    VARCHAR(200)\ndescription, _sah   TEXT\nlatitude, longitude NUMERIC(9,6)? idx_geo\nstatus              VARCHAR(32) idx\nduplicate_of_id     INT? FK->ideas SET NULL\nrejection_reason    TEXT?\nofficial_reply,_sah TEXT? + _at TIMESTAMPTZ?\ndecision_at, seen   TIMESTAMPTZ? idx_dec\nbefore/after_photo  VARCHAR(512)?\nmoderation_report   JSON? (L1/L2/L3)\nsupport_count       INT\ncreated_at          TIMESTAMPTZ",
       "fontSize": 12,
       "fontFamily": 3,
       "textAlign": "left",
@@ -2714,7 +2714,7 @@
       "x": 1105.0,
       "y": 1242,
       "width": 455,
-      "height": 232,
+      "height": 264,
       "angle": 0,
       "strokeColor": "#177A3D",
       "backgroundColor": "#EAF7EF",
@@ -2792,7 +2792,7 @@
       "x": 1119.0,
       "y": 1278.75,
       "width": 338.8,
-      "height": 184.32,
+      "height": 216,
       "angle": 0,
       "strokeColor": "#111827",
       "backgroundColor": "transparent",
@@ -2812,8 +2812,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "id               INT PK\nsurvey_id        INT FK->surveys CASC UQ1 UQ*\noption_id        INT FK->survey_options CASC\nuser_id          INT? FK->users.id\nphone_normalized VARCHAR(16) UQ1\nmasked_phone     VARCHAR(32)\nesia_oid         VARCHAR(128)? UQ*\nmasked_esia_oid  VARCHAR(64)?\nip_hash          VARCHAR(64)?\ncreated_at       TIMESTAMPTZ\n-- UQ1(survey_id, phone_normalized)\n-- UQ*(survey_id, esia_oid) NOT NULL",
-      "originalText": "id               INT PK\nsurvey_id        INT FK->surveys CASC UQ1 UQ*\noption_id        INT FK->survey_options CASC\nuser_id          INT? FK->users.id\nphone_normalized VARCHAR(16) UQ1\nmasked_phone     VARCHAR(32)\nesia_oid         VARCHAR(128)? UQ*\nmasked_esia_oid  VARCHAR(64)?\nip_hash          VARCHAR(64)?\ncreated_at       TIMESTAMPTZ\n-- UQ1(survey_id, phone_normalized)\n-- UQ*(survey_id, esia_oid) NOT NULL",
+      "text": "id               INT PK\nsurvey_id        INT FK->surveys CASC UQ1 UQ*\noption_id        INT FK->survey_options CASC\nuser_id          INT? FK->users.id\ndistrict_id      INT? FK->districts idx\nreceipt_code     VARCHAR(24) UQ (YKT-XX-...)\nphone_normalized VARCHAR(16) UQ1\nmasked_phone     VARCHAR(32)\nesia_oid         VARCHAR(128)? UQ*\nmasked_esia_oid  VARCHAR(64)?\nip_hash          VARCHAR(64)?\ncreated_at       TIMESTAMPTZ\n-- UQ1(survey_id, phone_normalized)\n-- UQ*(survey_id, esia_oid) NOT NULL",
+      "originalText": "id               INT PK\nsurvey_id        INT FK->surveys CASC UQ1 UQ*\noption_id        INT FK->survey_options CASC\nuser_id          INT? FK->users.id\ndistrict_id      INT? FK->districts idx\nreceipt_code     VARCHAR(24) UQ (YKT-XX-...)\nphone_normalized VARCHAR(16) UQ1\nmasked_phone     VARCHAR(32)\nesia_oid         VARCHAR(128)? UQ*\nmasked_esia_oid  VARCHAR(64)?\nip_hash          VARCHAR(64)?\ncreated_at       TIMESTAMPTZ\n-- UQ1(survey_id, phone_normalized)\n-- UQ*(survey_id, esia_oid) NOT NULL",
       "fontSize": 12,
       "fontFamily": 3,
       "textAlign": "left",
@@ -3366,7 +3366,7 @@
       "id": "fk_users_ideas",
       "type": "arrow",
       "x": 465.0,
-      "y": 1167,
+      "y": 1223.0,
       "width": 40.0,
       "height": 75,
       "angle": 0,
@@ -3391,19 +3391,19 @@
       "points": [
         [
           0.0,
-          0
+          0.0
         ],
         [
           0.0,
-          41
+          14.0
         ],
         [
           -40.0,
-          41
+          14.0
         ],
         [
           -40.0,
-          75
+          29.0
         ]
       ],
       "startBinding": {
@@ -3474,7 +3474,7 @@
       "id": "fk_users_votes",
       "type": "arrow",
       "x": 755.0,
-      "y": 1167,
+      "y": 1223.0,
       "width": 440.0,
       "height": 75,
       "angle": 0,
@@ -3499,19 +3499,19 @@
       "points": [
         [
           0.0,
-          0
+          0.0
         ],
         [
           0.0,
-          41
+          14.0
         ],
         [
           440.0,
-          41
+          14.0
         ],
         [
           440.0,
-          75
+          29.0
         ]
       ],
       "startBinding": {
@@ -3532,7 +3532,7 @@
       "id": "fk_users_comments",
       "type": "arrow",
       "x": 545.0,
-      "y": 1167,
+      "y": 1223.0,
       "width": 455.0,
       "height": 443,
       "angle": 0,
@@ -3557,19 +3557,19 @@
       "points": [
         [
           0.0,
-          0
+          0.0
         ],
         [
           0.0,
-          409
+          363.0
         ],
         [
           455.0,
-          409
+          363.0
         ],
         [
           455.0,
-          443
+          397.0
         ]
       ],
       "startBinding": {
@@ -3698,7 +3698,7 @@
       "id": "fk_ideas_photos",
       "type": "arrow",
       "x": 175.0,
-      "y": 1535,
+      "y": 1560.0,
       "width": 0.0,
       "height": 75,
       "angle": 0,
@@ -3723,11 +3723,11 @@
       "points": [
         [
           0.0,
-          0
+          0.0
         ],
         [
           0.0,
-          75
+          60.0
         ]
       ],
       "startBinding": {
@@ -3748,7 +3748,7 @@
       "id": "fk_ideas_supports",
       "type": "arrow",
       "x": 375.0,
-      "y": 1535,
+      "y": 1560.0,
       "width": 160.0,
       "height": 75,
       "angle": 0,
@@ -3773,19 +3773,19 @@
       "points": [
         [
           0.0,
-          0
+          0.0
         ],
         [
           0.0,
-          23
+          18.0
         ],
         [
           160.0,
-          23
+          18.0
         ],
         [
           160.0,
-          75
+          60.0
         ]
       ],
       "startBinding": {
@@ -3806,7 +3806,7 @@
       "id": "fk_ideas_comments",
       "type": "arrow",
       "x": 475.0,
-      "y": 1535,
+      "y": 1560.0,
       "width": 405.0,
       "height": 75,
       "angle": 0,
@@ -3831,19 +3831,19 @@
       "points": [
         [
           0.0,
-          0
+          0.0
         ],
         [
           0.0,
-          57
+          42.0
         ],
         [
           405.0,
-          57
+          42.0
         ],
         [
           405.0,
-          75
+          60.0
         ]
       ],
       "startBinding": {
@@ -4080,7 +4080,7 @@
       "id": "s2_statuses",
       "type": "rectangle",
       "x": 40.0,
-      "y": 1823,
+      "y": 1871.0,
       "width": 1520.0,
       "height": 109,
       "angle": 0,
@@ -4109,7 +4109,7 @@
       "id": "s2_statuses_title",
       "type": "text",
       "x": 56.0,
-      "y": 1835,
+      "y": 1883.0,
       "width": 424.42,
       "height": 16.25,
       "angle": 0,
@@ -4131,8 +4131,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "АКТУАЛЬНЫЕ СТАТУСЫ, БАЛЛЫ И 152-ФЗ (models.py @ af33ab6)",
-      "originalText": "АКТУАЛЬНЫЕ СТАТУСЫ, БАЛЛЫ И 152-ФЗ (models.py @ af33ab6)",
+      "text": "АКТУАЛЬНЫЕ СТАТУСЫ, КВИТАНЦИИ, БАЛЛЫ И 152-ФЗ (models.py · 0001–0003)",
+      "originalText": "АКТУАЛЬНЫЕ СТАТУСЫ, КВИТАНЦИИ, БАЛЛЫ И 152-ФЗ (models.py · 0001–0003)",
       "fontSize": 13,
       "fontFamily": 2,
       "textAlign": "left",
@@ -4145,7 +4145,7 @@
       "id": "s2_statuses_body",
       "type": "text",
       "x": 56.0,
-      "y": 1858.25,
+      "y": 1906.25,
       "width": 1172.08,
       "height": 61.44,
       "angle": 0,
@@ -4167,8 +4167,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "ideas.status: pending_moderation | published | voting | planned | in_progress | completed | rejected | merged\nsurveys.status: active | closed   ·   implementation_status: planned | in_progress | completed   ·   comments.status: published | pending_moderation | hidden\npoint_events.event_type: idea_approved (+10) | vote_cast (+2, кап 50/сут Asia/Yakutsk) | idea_planned (+25) | idea_completed (+50)\n152-ФЗ: СНИЛС не запрашивается и не хранится; хранятся только phone_normalized, masked_phone и обезличенный esia_oid (urn:esia:sbj_id:...).",
-      "originalText": "ideas.status: pending_moderation | published | voting | planned | in_progress | completed | rejected | merged\nsurveys.status: active | closed   ·   implementation_status: planned | in_progress | completed   ·   comments.status: published | pending_moderation | hidden\npoint_events.event_type: idea_approved (+10) | vote_cast (+2, кап 50/сут Asia/Yakutsk) | idea_planned (+25) | idea_completed (+50)\n152-ФЗ: СНИЛС не запрашивается и не хранится; хранятся только phone_normalized, masked_phone и обезличенный esia_oid (urn:esia:sbj_id:...).",
+      "text": "ideas.status: pending_moderation | published | voting | planned | in_progress | completed | rejected | merged\nsurveys.status: active | closed   ·   votes.receipt_code: YKT-XX-XXXXXX (трассировка без option_id)   ·   system_settings: ai_local_only = true\npoint_events.event_type: idea_approved (+10) | vote_cast (+2, кап 50/сут Asia/Yakutsk) | idea_planned (+25) | idea_completed (+50)\n152-ФЗ: СНИЛС не запрашивается; хранятся phone_normalized, masked_phone и обезличенный esia_oid (urn:esia:sbj_id:...); is_blocked сохраняет историю.",
+      "originalText": "ideas.status: pending_moderation | published | voting | planned | in_progress | completed | rejected | merged\nsurveys.status: active | closed   ·   votes.receipt_code: YKT-XX-XXXXXX (трассировка без option_id)   ·   system_settings: ai_local_only = true\npoint_events.event_type: idea_approved (+10) | vote_cast (+2, кап 50/сут Asia/Yakutsk) | idea_planned (+25) | idea_completed (+50)\n152-ФЗ: СНИЛС не запрашивается; хранятся phone_normalized, masked_phone и обезличенный esia_oid (urn:esia:sbj_id:...); is_blocked сохраняет историю.",
       "fontSize": 12,
       "fontFamily": 3,
       "textAlign": "left",
@@ -5161,8 +5161,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "1. INSERT INTO votes (masked_phone, masked_esia_oid, ip_hash -> видно в /moderator «Аудит БД»)\n2. point_events: award_points (+2 балла за vote_cast, суточный кап 50/день по Asia/Yakutsk)\n3. build_survey_out() пересчитывает проценты вариантов ровно к 100.0%\n4. Ответ 200 OK VoteOut -> мгновенное обновление полос % в SurveyCard.tsx и баллов (refreshUser)",
-      "originalText": "1. INSERT INTO votes (masked_phone, masked_esia_oid, ip_hash -> видно в /moderator «Аудит БД»)\n2. point_events: award_points (+2 балла за vote_cast, суточный кап 50/день по Asia/Yakutsk)\n3. build_survey_out() пересчитывает проценты вариантов ровно к 100.0%\n4. Ответ 200 OK VoteOut -> мгновенное обновление полос % в SurveyCard.tsx и баллов (refreshUser)",
+      "text": "1. INSERT INTO votes (receipt_code YKT-XX-XXXXXX, district_id, masked_phone, masked_esia_oid)\n2. point_events: award_points (+2 балла vote_cast, кап 50/сут Asia/Yakutsk) -> users.points\n3. 200 OK VoteOut -> квитанция в SurveyCard + /profile; трассировка в /moderator без option_id",
+      "originalText": "1. INSERT INTO votes (receipt_code YKT-XX-XXXXXX, district_id, masked_phone, masked_esia_oid)\n2. point_events: award_points (+2 балла vote_cast, кап 50/сут Asia/Yakutsk) -> users.points\n3. 200 OK VoteOut -> квитанция в SurveyCard + /profile; трассировка в /moderator без option_id",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
@@ -5915,8 +5915,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "• Задачи: резюме (2 предложения), категория и черновик опроса RU / Саха тыла\n• Сейчас на демо: polza.ai DeepSeek (3.61 с, timeout 5.0 с) + мгновенный local-fallback\n• В закрытом контуре мэрии: переключение 1 строкой .env (DEEPSEEK_BASE_URL) -> Ollama / vLLM",
-      "originalText": "• Задачи: резюме (2 предложения), категория и черновик опроса RU / Саха тыла\n• Сейчас на демо: polza.ai DeepSeek (3.61 с, timeout 5.0 с) + мгновенный local-fallback\n• В закрытом контуре мэрии: переключение 1 строкой .env (DEEPSEEK_BASE_URL) -> Ollama / vLLM",
+      "text": "• По умолчанию ai_local_only = true (system_settings): 0 запросов во внешние облака, local-fallback RU/Саха\n• Тумблер «Только локальный ИИ» на 6-й вкладке /moderator («Аналитика») + переключение .env на Ollama/vLLM",
+      "originalText": "• По умолчанию ai_local_only = true (system_settings): 0 запросов во внешние облака, local-fallback RU/Саха\n• Тумблер «Только локальный ИИ» на 6-й вкладке /moderator («Аналитика») + переключение .env на Ollama/vLLM",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
@@ -6420,8 +6420,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "5. КАРТА API (32 ЭНДПОИНТА /api/* + /health = 33 ОПЕРАЦИИ) · МАТРИЦА ТЕСТОВ (29/29) · СТАТУС",
-      "originalText": "5. КАРТА API (32 ЭНДПОИНТА /api/* + /health = 33 ОПЕРАЦИИ) · МАТРИЦА ТЕСТОВ (29/29) · СТАТУС",
+      "text": "5. КАРТА API (43 /api/* + /health = 44 ОПЕРАЦИИ) · МАТРИЦА ТЕСТОВ (38/38) · БЕНЧМАРК VPS",
+      "originalText": "5. КАРТА API (43 /api/* + /health = 44 ОПЕРАЦИИ) · МАТРИЦА ТЕСТОВ (38/38) · БЕНЧМАРК VPS",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -6456,8 +6456,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "Проверено по backend/app/routers/*.py + main.py @ af33ab6 · docs/TEST_MATRIX.md · боевой стенд https://87-239-110-171.sslip.io",
-      "originalText": "Проверено по backend/app/routers/*.py + main.py @ af33ab6 · docs/TEST_MATRIX.md · боевой стенд https://87-239-110-171.sslip.io",
+      "text": "Проверено по backend/app/routers/*.py + main.py · docs/TEST_MATRIX.md · боевой стенд https://87-239-110-171.sslip.io",
+      "originalText": "Проверено по backend/app/routers/*.py + main.py · docs/TEST_MATRIX.md · боевой стенд https://87-239-110-171.sslip.io",
       "fontSize": 13,
       "fontFamily": 2,
       "textAlign": "left",
@@ -6521,8 +6521,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "Вход и профиль (/api/auth — 8 операций)",
-      "originalText": "Вход и профиль (/api/auth — 8 операций)",
+      "text": "Вход и профиль (/api/auth — 9 операций)",
+      "originalText": "Вход и профиль (/api/auth — 9 операций)",
       "fontSize": 15,
       "fontFamily": 2,
       "textAlign": "left",
@@ -6557,8 +6557,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "POST /api/auth/sms/request         (демо-код 5 мин)\nPOST /api/auth/sms/verify          (JWT токен)\nGET  /api/auth/esia/authorize      (Mock OAuth2)\nGET  /api/auth/esia/callback       (обмен code)\nPOST /api/auth/esia/callback       (JSON callback)\nPOST /api/auth/esia/login          (без СНИЛС)\nPOST /api/auth/moderator/login     (вход ОА)\nGET  /api/auth/me                  (профиль JWT)",
-      "originalText": "POST /api/auth/sms/request         (демо-код 5 мин)\nPOST /api/auth/sms/verify          (JWT токен)\nGET  /api/auth/esia/authorize      (Mock OAuth2)\nGET  /api/auth/esia/callback       (обмен code)\nPOST /api/auth/esia/callback       (JSON callback)\nPOST /api/auth/esia/login          (без СНИЛС)\nPOST /api/auth/moderator/login     (вход ОА)\nGET  /api/auth/me                  (профиль JWT)",
+      "text": "POST  /api/auth/sms/request         (демо-код 5 мин)\nPOST  /api/auth/sms/verify          (JWT токен)\nGET   /api/auth/esia/authorize      (Mock OAuth2)\nGET   /api/auth/esia/callback       (обмен code)\nPOST  /api/auth/esia/callback       (JSON callback)\nPOST  /api/auth/esia/login          (без СНИЛС)\nPOST  /api/auth/moderator/login     (вход ОА)\nGET   /api/auth/me                  (профиль JWT)\nPATCH /api/auth/me/district         (мой округ)",
+      "originalText": "POST  /api/auth/sms/request         (демо-код 5 мин)\nPOST  /api/auth/sms/verify          (JWT токен)\nGET   /api/auth/esia/authorize      (Mock OAuth2)\nGET   /api/auth/esia/callback       (обмен code)\nPOST  /api/auth/esia/callback       (JSON callback)\nPOST  /api/auth/esia/login          (без СНИЛС)\nPOST  /api/auth/moderator/login     (вход ОА)\nGET   /api/auth/me                  (профиль JWT)\nPATCH /api/auth/me/district         (мой округ)",
       "fontSize": 11,
       "fontFamily": 3,
       "textAlign": "left",
@@ -6622,8 +6622,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "Житель и публичные (/api — 13 + /health)",
-      "originalText": "Житель и публичные (/api — 13 + /health)",
+      "text": "Житель и публичные (/api — 14 + /health)",
+      "originalText": "Житель и публичные (/api — 14 + /health)",
       "fontSize": 15,
       "fontFamily": 2,
       "textAlign": "left",
@@ -6658,8 +6658,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "GET  /api/districts                (15 округов)\nGET  /api/ideas · /map · /{id}     (лента, карта)\nPOST /api/ideas                    (фото + 3 слоя)\nPOST /api/ideas/{id}/support       (+1 поддержка)\nPOST /api/ideas/{id}/comments      (ruBERT ONNX)\nGET  /api/surveys · /{id}          (опросы, #1)\nPOST /api/surveys/{id}/vote        (UNIQUE + 409)\nGET  /api/results                  (Было / Стало)\nGET  /api/leaderboard · /cabinet   (рейтинг, баллы)\nGET  /health                       (сервис health)",
-      "originalText": "GET  /api/districts                (15 округов)\nGET  /api/ideas · /map · /{id}     (лента, карта)\nPOST /api/ideas                    (фото + 3 слоя)\nPOST /api/ideas/{id}/support       (+1 поддержка)\nPOST /api/ideas/{id}/comments      (ruBERT ONNX)\nGET  /api/surveys · /{id}          (опросы, #1)\nPOST /api/surveys/{id}/vote        (UNIQUE + 409)\nGET  /api/results                  (Было / Стало)\nGET  /api/leaderboard · /cabinet   (рейтинг, баллы)\nGET  /health                       (сервис health)",
+      "text": "GET  /api/districts                (15 округов)\nGET  /api/ideas · /map · /{id}     (лента, карта)\nPOST /api/ideas · /{id}/support    (идея, +1)\nPOST /api/ideas/{id}/comments      (ruBERT ONNX)\nPOST /api/ideas/decisions/mark-seen(уведомления)\nGET  /api/surveys · /{id}          (опросы, #1)\nPOST /api/surveys/{id}/vote        (YKT-* + 409)\nGET  /api/results                  (Было / Стало)\nGET  /api/leaderboard · /cabinet   (рейтинг, ЛК)\nGET  /health                       (сервис health)",
+      "originalText": "GET  /api/districts                (15 округов)\nGET  /api/ideas · /map · /{id}     (лента, карта)\nPOST /api/ideas · /{id}/support    (идея, +1)\nPOST /api/ideas/{id}/comments      (ruBERT ONNX)\nPOST /api/ideas/decisions/mark-seen(уведомления)\nGET  /api/surveys · /{id}          (опросы, #1)\nPOST /api/surveys/{id}/vote        (YKT-* + 409)\nGET  /api/results                  (Было / Стало)\nGET  /api/leaderboard · /cabinet   (рейтинг, ЛК)\nGET  /health                       (сервис health)",
       "fontSize": 11,
       "fontFamily": 3,
       "textAlign": "left",
@@ -6723,8 +6723,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "Модератор (/api/moderator — 11 опер., RBAC)",
-      "originalText": "Модератор (/api/moderator — 11 опер., RBAC)",
+      "text": "Модератор (/api/moderator — 20 опер., 6 вкладок)",
+      "originalText": "Модератор (/api/moderator — 20 опер., 6 вкладок)",
       "fontSize": 15,
       "fontFamily": 2,
       "textAlign": "left",
@@ -6759,8 +6759,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "GET  /api/moderator/ideas/pending\nPOST /api/moderator/ideas/{id}/publish   (+10)\nPOST /api/moderator/ideas/{id}/merge     (слияние)\nPOST /api/moderator/ideas/{id}/reject\nPOST /api/moderator/ideas/{id}/official-reply\nGET  /api/moderator/comments/pending\nPOST /api/moderator/comments/{id}/action\nPOST /api/moderator/surveys\nPATCH  /api/moderator/surveys/{id} (#1->403)\nDELETE /api/moderator/surveys/{id} (#1->403)\nGET  /api/moderator/audit/{survey_id}",
-      "originalText": "GET  /api/moderator/ideas/pending\nPOST /api/moderator/ideas/{id}/publish   (+10)\nPOST /api/moderator/ideas/{id}/merge     (слияние)\nPOST /api/moderator/ideas/{id}/reject\nPOST /api/moderator/ideas/{id}/official-reply\nGET  /api/moderator/comments/pending\nPOST /api/moderator/comments/{id}/action\nPOST /api/moderator/surveys\nPATCH  /api/moderator/surveys/{id} (#1->403)\nDELETE /api/moderator/surveys/{id} (#1->403)\nGET  /api/moderator/audit/{survey_id}",
+      "text": "GET/POST /ideas/pending, publish, merge, reject, reply\nGET/POST /comments/pending, /comments/{id}/action\nPOST/PATCH/DELETE /surveys · /{id} (#1 -> 403)\nGET  /surveys/{id}/protocol · protocol.csv (0 ПДн)\nGET  /audit/{survey_id}?q= · /audit/receipt/{code}\nGET/PATCH /users · /users/{id} (блок без потери)\nGET  /analytics (15 округов, 6 сфер, воронка ИИ)\nGET/PUT /ai-settings (тумблер «Только локальный ИИ»)\nPOST /bench/cleanup (чистка [BENCH] с защитой #1)",
+      "originalText": "GET/POST /ideas/pending, publish, merge, reject, reply\nGET/POST /comments/pending, /comments/{id}/action\nPOST/PATCH/DELETE /surveys · /{id} (#1 -> 403)\nGET  /surveys/{id}/protocol · protocol.csv (0 ПДн)\nGET  /audit/{survey_id}?q= · /audit/receipt/{code}\nGET/PATCH /users · /users/{id} (блок без потери)\nGET  /analytics (15 округов, 6 сфер, воронка ИИ)\nGET/PUT /ai-settings (тумблер «Только локальный ИИ»)\nPOST /bench/cleanup (чистка [BENCH] с защитой #1)",
       "fontSize": 11,
       "fontFamily": 3,
       "textAlign": "left",
@@ -6824,8 +6824,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "Матрица верификации: 29/29 GREEN + 6 живых E2E на HTTPS",
-      "originalText": "Матрица верификации: 29/29 GREEN + 6 живых E2E на HTTPS",
+      "text": "Матрица верификации: 38/38 GREEN + живой бенчмарк на VPS",
+      "originalText": "Матрица верификации: 38/38 GREEN + живой бенчмарк на VPS",
       "fontSize": 15,
       "fontFamily": 2,
       "textAlign": "left",
@@ -6860,8 +6860,8 @@
       "updated": 1,
       "link": null,
       "locked": false,
-      "text": "• 21/21 pytest (test_critical.py): антинакрутка 409, защита #1 (403), Haversine 300 м,\n  EXIF-strip + NSFW ONNX (NHWC), баллы +10/+2/+25/+50 (кап 50/сут), asyncpg fix,\n  sync_postgres_sequences, DEEPSEEK_*, RBAC 401/403, CORS, Nginx DDoS/headers, path traversal\n• 8/8 tsx (phone, errors, storefront, ymaps) + tsc --noEmit + next build\n• 6 E2E на боевом HTTPS: ruBERT 3.77 мс · NSFW 0.009 · гео-дубль 100.08 м · DeepSeek 3.61 с · 409 · 403",
-      "originalText": "• 21/21 pytest (test_critical.py): антинакрутка 409, защита #1 (403), Haversine 300 м,\n  EXIF-strip + NSFW ONNX (NHWC), баллы +10/+2/+25/+50 (кап 50/сут), asyncpg fix,\n  sync_postgres_sequences, DEEPSEEK_*, RBAC 401/403, CORS, Nginx DDoS/headers, path traversal\n• 8/8 tsx (phone, errors, storefront, ymaps) + tsc --noEmit + next build\n• 6 E2E на боевом HTTPS: ruBERT 3.77 мс · NSFW 0.009 · гео-дубль 100.08 м · DeepSeek 3.61 с · 409 · 403",
+      "text": "• 30/30 pytest (test_critical 21 + test_users_and_decisions 4 + test_transparency_and_qa 5)\n• 8/8 tsx (phone, errors, storefront, ymaps) + tsc --noEmit + next build + OG /ideas/[id], /votes/[id]\n• Живой VPS-бенчмарк (scripts/load_and_antifraud_bench.py): гонка 10->1 (4x409, 5x429),\n  burst 429 с 6-го запроса при 10/10 200 OK на чтении, ruBERT 4.19 мс ср., 0 [BENCH]-хвостов",
+      "originalText": "• 30/30 pytest (test_critical 21 + test_users_and_decisions 4 + test_transparency_and_qa 5)\n• 8/8 tsx (phone, errors, storefront, ymaps) + tsc --noEmit + next build + OG /ideas/[id], /votes/[id]\n• Живой VPS-бенчмарк (scripts/load_and_antifraud_bench.py): гонка 10->1 (4x409, 5x429),\n  burst 429 с 6-го запроса при 10/10 200 OK на чтении, ruBERT 4.19 мс ср., 0 [BENCH]-хвостов",
       "fontSize": 12,
       "fontFamily": 2,
       "textAlign": "left",
@@ -6965,6 +6965,107 @@
       "originalText": "• Мобильный адаптив 360px (0 горизонтального скролла, кнопки >=48px)\n• ГОСТ Р 52872-2019 (100/125/150%, 4 цветовые темы, скрытие фото) + RU / Саха тыла\n• Боевой HTTPS-портал: https://87-239-110-171.sslip.io\n• Карта кодовой базы:  https://87-239-110-171.sslip.io/understand/\n• Swagger / OpenAPI:   https://87-239-110-171.sslip.io/docs",
       "fontSize": 12,
       "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "baseline": 10.8,
+      "containerId": null,
+      "lineHeight": 1.28
+    },
+    {
+      "id": "t_system_settings",
+      "type": "rectangle",
+      "x": 1210.0,
+      "y": 1751.0,
+      "width": 350,
+      "height": 102,
+      "angle": 0,
+      "strokeColor": "#0F766E",
+      "backgroundColor": "#ECFEFF",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 401,
+      "version": 1,
+      "versionNonce": 402,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "t_system_settings_title",
+      "type": "text",
+      "x": 1224.0,
+      "y": 1761.0,
+      "width": 290.0,
+      "height": 18.75,
+      "angle": 0,
+      "strokeColor": "#115E59",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 403,
+      "version": 1,
+      "versionNonce": 404,
+      "isDeleted": false,
+      "boundElements": null,
+      "updated": 1,
+      "link": null,
+      "locked": false,
+      "text": "system_settings (режим ИИ)",
+      "originalText": "system_settings (режим ИИ)",
+      "fontSize": 15,
+      "fontFamily": 3,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "baseline": 13.5,
+      "containerId": null,
+      "lineHeight": 1.25
+    },
+    {
+      "id": "t_system_settings_body",
+      "type": "text",
+      "x": 1224.0,
+      "y": 1787.75,
+      "width": 310.0,
+      "height": 46.0,
+      "angle": 0,
+      "strokeColor": "#111827",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 405,
+      "version": 1,
+      "versionNonce": 406,
+      "isDeleted": false,
+      "boundElements": null,
+      "updated": 1,
+      "link": null,
+      "locked": false,
+      "text": "key        VARCHAR(64) PK ('ai_local_only')\nvalue      VARCHAR(255) ('true')\nupdated_at TIMESTAMPTZ",
+      "originalText": "key        VARCHAR(64) PK ('ai_local_only')\nvalue      VARCHAR(255) ('true')\nupdated_at TIMESTAMPTZ",
+      "fontSize": 12,
+      "fontFamily": 3,
       "textAlign": "left",
       "verticalAlign": "top",
       "baseline": 10.8,

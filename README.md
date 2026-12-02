@@ -7,10 +7,10 @@
 > **Навигация для жюри и разработчиков:**
 > - **Живой HTTPS-стенд:** [https://87-239-110-171.sslip.io](https://87-239-110-171.sslip.io) · страница обзора и проверки [`/understand/`](https://87-239-110-171.sslip.io/understand/)
 > - [Путеводитель по архитектуре и коду](docs/ARCHITECTURE_TOUR.md) (9 слоёв, карта ключевых файлов и hotspots)
-> - [Трассировка одного голоса](docs/VOTE_TRACE.md) (от клика в UI до `UNIQUE` в PostgreSQL, `point_events` и `vote_audit_attempts`)
-> - [Сводная матрица тестов](docs/TEST_MATRIX.md) (`29` автотестов: `21` Pytest + `8` Frontend `tsx` + `6` живых E2E на HTTPS-стенде)
-> - [Единая мастер-доска проекта в Excalidraw](docs/diagrams/backend-roadmap.excalidraw) (архитектура VPS, 11 таблиц БД, трассировка голоса, 3-слойный ИИ, ИБ/DDoS, 33 API и 29 тестов)
-> - [ER-схема 11 таблиц БД в Excalidraw](docs/diagrams/db-schema.excalidraw) *(файлы `.excalidraw` открываются в `excalidraw.com` или расширении Excalidraw)*
+> - [Трассировка одного голоса](docs/VOTE_TRACE.md) (квитанция `YKT-XX-XXXXXX`, `UNIQUE` в PostgreSQL, `point_events`, `vote_audit_attempts` и трассировка без раскрытия выбора)
+> - [Сводная матрица тестов](docs/TEST_MATRIX.md) (`38` автотестов: `30` Pytest + `8` Frontend `tsx`, живой E2E и нагрузочный бенчмарк на VPS)
+> - [Единая мастер-доска проекта в Excalidraw](docs/diagrams/backend-roadmap.excalidraw) (архитектура VPS, 12 таблиц БД, трассировка голоса, 3-слойный ИИ, ИБ/DDoS, 44 API, 6 вкладок модератора и 38 тестов)
+> - [ER-схема 12 таблиц БД в Excalidraw](docs/diagrams/db-schema.excalidraw) *(файлы `.excalidraw` открываются в `excalidraw.com` или расширении Excalidraw)*
 
 ---
 
@@ -28,20 +28,22 @@ flowchart LR
     API --> RL["Redis 7 (rate-limit + fallback)"]
     API --> L1["Слой 1 (правила + pg_trgm + 300 м)"]
     L1 --> L2["Слой 2 (ruBERT + NSFW ONNX + EXIF)"]
-    L2 --> L3["Слой 3 (LLMAdapter, fallback 5с)"]
-    API --> DB["PostgreSQL 16 + pg_trgm (11 таблиц)"]
+    L2 --> L3["Слой 3 (LLMAdapter, режим local_only + fallback 5с)"]
+    API --> DB["PostgreSQL 16 + pg_trgm (12 таблиц)"]
 ```
 
-### Схема базы данных (11 таблиц, 152-ФЗ и антинакрутка)
+### Схема базы данных (12 таблиц, 152-ФЗ и антинакрутка)
 
-Модели описаны в [`backend/app/models.py`](backend/app/models.py), миграция — в [`backend/alembic/versions/0001_initial.py`](backend/alembic/versions/0001_initial.py). В `users` и `votes` хранится только обезличенный `esia_oid` (`urn:esia:sbj_id:...`) **без СНИЛС**.
+Модели описаны в [`backend/app/models.py`](backend/app/models.py), миграции — [`0001_initial.py`](backend/alembic/versions/0001_initial.py), [`0002_user_blocking_and_idea_decisions.py`](backend/alembic/versions/0002_user_blocking_and_idea_decisions.py) и [`0003_receipts_district_and_ai_settings.py`](backend/alembic/versions/0003_receipts_district_and_ai_settings.py). В `users` и `votes` хранится только обезличенный `esia_oid` (`urn:esia:sbj_id:...`) **без СНИЛС**.
 
-Для интерактивного просмотра в `excalidraw.com` или расширении Excalidraw доступны [ER-схема 11 таблиц БД](docs/diagrams/db-schema.excalidraw) и [единая мастер-доска проекта](docs/diagrams/backend-roadmap.excalidraw).
+Для интерактивного просмотра в `excalidraw.com` или расширении Excalidraw доступны [ER-схема 12 таблиц БД](docs/diagrams/db-schema.excalidraw) и [единая мастер-доска проекта](docs/diagrams/backend-roadmap.excalidraw).
 
 ```mermaid
 erDiagram
+    districts ||--o{ users : "district_id"
     districts ||--o{ ideas : "district_id"
     districts ||--o{ surveys : "district_id"
+    districts ||--o{ votes : "district_id"
     users ||--o{ ideas : "author_user_id"
     users ||--o{ comments : "author_user_id"
     users ||--o{ votes : "user_id"
@@ -71,6 +73,10 @@ erDiagram
         string auth_method
         int points
         bool is_moderator
+        bool is_blocked
+        string blocked_reason
+        datetime blocked_at
+        int district_id FK
     }
     ideas {
         int id PK
@@ -82,6 +88,8 @@ erDiagram
         string status
         float latitude
         float longitude
+        datetime decision_at
+        datetime author_seen_at
         int support_count
     }
     idea_photos {
@@ -122,6 +130,8 @@ erDiagram
         int survey_id FK "uq_votes_survey_phone"
         int option_id FK
         int user_id FK
+        int district_id FK
+        string receipt_code UK "uq_votes_receipt_code"
         string phone_normalized UK
         string esia_oid UK "uq_votes_survey_esia_oid NOT NULL"
     }
@@ -139,6 +149,11 @@ erDiagram
         int points
         int entity_id
     }
+    system_settings {
+        string key PK "ai_local_only"
+        string value
+        datetime updated_at
+    }
 ```
 
 ### Локальный ИИ и требования мэрии
@@ -147,13 +162,12 @@ erDiagram
 
 - **Слой 1 — детерминированные правила и гео-дубли (100% локально):** проверка длины, стоп-слов и спама, текстовое сходство (`pg_trgm` в PostgreSQL / триграммы в SQLite) и гео-дубли в радиусе **300 м** по формуле `Haversine` (без PostGIS) в [`backend/app/moderation.py`](backend/app/moderation.py).
 - **Слой 2 — локальные ONNX-модели на сервере (100% без внешних API):**
-  - оценка токсичности текста на `ruBERT-tiny2-toxic` ONNX (`~3.77 мс` warm на CPU);
-  - детекция недопустимого контента на фото на `NSFW` ONNX (`Falconsai/nsfw_image_detection`, `0.009` на штатном фото) + обязательная очистка EXIF/GPS в Pillow ([`save_sanitized_photo`](backend/app/security.py));
+  - оценка токсичности текста на `ruBERT-tiny2-toxic` ONNX (`3.45–5.05 мс`, среднее `4.19 мс` warm на CPU VPS);
+  - детекция недопустимого контента на фото на `NSFW` ONNX (`Falconsai/nsfw_image_detection`, `0.006–0.009` на штатном фото) + обязательная очистка EXIF/GPS в Pillow ([`save_sanitized_photo`](backend/app/security.py));
   - веса скачиваются на VPS один раз через [`backend/scripts/download_models.py`](backend/scripts/download_models.py), при их отсутствии работает локальный fallback.
-- **Слой 3 — черновик опроса через `LLMAdapter` (переключение по `.env`):**
-  - вынесен за [`LLMAdapter`](backend/app/llm_adapter.py) с OpenAI-совместимым контрактом `/chat/completions`, таймаутом `5.0 с` и мгновенным локальным fallback (`local-fallback`);
-  - в демо-стенде подключён внешний API-шлюз как временная заглушка для генерации RU/Саха черновиков;
-  - в контуре мэрии переключается **одной правкой `.env`** на локальный **Ollama** или **vLLM** (`DEEPSEEK_BASE_URL=http://ollama:11434/v1`, `DEEPSEEK_MODEL=...`) либо отключается пустым `DEEPSEEK_API_KEY` без изменения кода.
+- **Слой 3 — черновик опроса через `LLMAdapter` и тумблер «Только локальный ИИ»:**
+  - по умолчанию в `system_settings` включён режим `ai_local_only = true`: ни один текст инициативы не покидает сервер (`mode = "local_only"`, `external_used = false`), мгновенно формируется локальный двуязычный черновик `RU / Саха тыла`;
+  - модератор может переключить режим на вкладке **«Аналитика»** в `/moderator` (`GET/PUT /api/moderator/ai-settings`) или одной правкой `.env` подключить локальный **Ollama** / **vLLM** (`DEEPSEEK_BASE_URL=http://ollama:11434/v1`).
 
 ---
 
@@ -165,6 +179,9 @@ erDiagram
   - Уникальные ограничения на уровне БД: `UNIQUE(survey_id, phone_normalized)` и частичный `UNIQUE(survey_id, esia_oid) WHERE esia_oid IS NOT NULL`.
   - Повторная попытка голоса с другого устройства или при другом формате номера (`+7...` vs `8...`, либо другой телефон с тем же `esia_oid`) блокируется с `409 Conflict` и записывается в `vote_audit_attempts` (вкладка **«Аудит БД»** в `/moderator`).
   - Многоуровневый rate-limit: Nginx (`5r/s`, `burst=10` на `/api/surveys/`) + Redis (`30/мин` с IP, `5/мин` на голосование, `3/10 мин` на подачу идеи) с автоматическим in-memory fallback.
+  - **Обезличенная квитанция `YKT-XX-XXXXXX` и протоколы ОА:** каждый голос получает уникальный код квитанции (отображается сразу после голосования и в `/profile`), трассируется в `/moderator` без раскрытия выбранного варианта (`option_id`/`option_text`), а по любому опросу формируются официальный **CSV** (UTF-8 BOM, `;`) и печатный **PDF-бланк** (`0 ПДн`, матрица 15 округов + «Округ не указан»).
+- **Шеринг и прямые ссылки (`/ideas/[id]`, `/votes/[id]`):** кнопка «Поделиться» (Web Share API + буфер обмена) и SSR-страницы с `Open Graph` / `Twitter` метаданными и абсолютными `og:image` (`NEXT_PUBLIC_SITE_URL`) для превью в WhatsApp и Telegram.
+- **Уведомления о решениях и управление пользователями:** счётчик непрочитанных решений по идеям автора (одобрение, отклонение, слияние, официальный ответ) в шапке и ЛК; блокировка нарушителей модератором с сохранением истории голосов.
 - **3-слойная ИИ-модерация + решение человека:**
   1. **Слой 1 (детерминированный):** проверка правил, поиск текстовых дублей (`pg_trgm` / сходство) и гео-дублей в радиусе **300 м** по формуле Haversine (без тяжёлого PostGIS), в том числе при разном тексте заголовка.
   2. **Слой 2 (локальные ONNX-модели на VPS):** оценка токсичности текста (`ruBERT-tiny2-toxic`), детекция недопустимого контента на фото (`Falconsai/nsfw_image_detection`) и автоматическое удаление EXIF-метаданных (Pillow). При отсутствии скачанных весов работает локальный fallback.
@@ -278,41 +295,48 @@ docker compose exec backend python scripts/download_models.py
 2. **Подача инициативы и 3 слоя ИИ (`/propose`):**
    - Выберите округ (например, Автодорожный), категорию, введите заголовок/описание, укажите точку рядом с ул. Автодорожная, 12 (`62.0127, 129.7082`), прикрепите 1–3 фото (EXIF удаляется автоматически) и отправьте инициативу.
    - Слой 1 автоматически обнаружит гео-дубль в радиусе **300 м** даже при другом тексте.
-3. **Панель модератора (`/moderator`, 4 вкладки):**
+3. **Панель модератора (`/moderator`, 6 вкладок):**
    - Войдите как `admin` / `yakutsk2026`.
-   - Во вкладке **«Инициативы»** изучите отчёт 3 слоёв ИИ (дубли, `ruBERT`/NSFW, резюме и RU/Саха черновик `DeepSeek`), объедините дубль или опубликуйте идею (`+10` баллов автору) и создайте опрос.
-   - Во вкладке **«Опросы и решения»** переведите свой опрос в «В плане работ» (`+25`) и «Реализовано» (`+50`) с фото «Было / Стало». Попробуйте закрыть/удалить системный опрос `id=1` — бэкенд заблокирует действие с **`403 Forbidden`**.
-   - Во вкладке **«Аудит БД»** убедитесь, что число голосов строго совпадает с `UNIQUE` в БД, а заблокированные попытки с 2-го устройства видны с причинами `duplicate_phone` / `duplicate_esia_oid`.
-4. **Итоги, рейтинг, карта, ГОСТ A11y и Саха тыла:**
-   - Проверьте `/results` (без входа, «Было / Стало» + официальные решения), `/rating` (таблица лидеров), `/map` (пины 15 инициатив), переключатель **`RU / Саха тыла`** и панель для слабовидящих (`100/125/150%`, 3 контрастные темы).
+   - Во вкладке **«Инициативы»** изучите отчёт 3 слоёв ИИ (чётко разделены локальные проверки без интернета и Слой 3), объедините дубль или опубликуйте идею (`+10` баллов автору) и создайте опрос.
+   - Во вкладке **«Опросы и решения»** переведите свой опрос в «В плане работ» (`+25`) и «Реализовано» (`+50`) с фото «Было / Стало», скачайте **протокол (CSV)** или откройте **печатный бланк (PDF)**. Попробуйте закрыть/удалить системный опрос `id=1` — бэкенд заблокирует действие с **`403 Forbidden`**.
+   - Во вкладке **«Аудит БД»** найдите квитанцию `YKT-XX-XXXXXX` и откройте её трассировку (время, способ входа, округ, маскированный контакт и связанные попытки накрутки — без раскрытия выбранного варианта).
+   - Во вкладке **«Пользователи»** проверьте поиск/фильтрацию и управление доступом (блокировка жителя без удаления прошлых голосов).
+   - Во вкладке **«Аналитика»** оцените распределение идей и голосов по 15 округам, 6 категориям, воронку 3-слойной модерации и тумблер режима **«Только локальный ИИ»**.
+4. **Прямые ссылки, итоги, рейтинг, карта, ГОСТ A11y и Саха тыла:**
+   - Проверьте `/ideas/1` и `/votes/1` (кнопка «Поделиться» и превью Open Graph), `/results` (без входа, «Было / Стало» + официальные решения), `/rating` (таблица лидеров), `/map` (пины 15 инициатив), переключатель **`RU / Саха тыла`** и панель для слабовидящих (`100/125/150%`, 4 цветовые темы).
 
 ---
 
 ## Структура репозитория и проверки качества
 
 ```text
-├── app/                     # Next.js 15 (App Router, SSR, Tailwind 4, WCAG A11y, RU/Саха)
+├── app/                     # Next.js 15 (App Router, SSR + OG, Tailwind 4, WCAG A11y, RU/Саха)
 │   └── Dockerfile           # Multi-stage сборка Node 22 Alpine
 ├── backend/                 # FastAPI + SQLAlchemy 2.0 async + Alembic + 3-слойный ИИ
-│   ├── alembic/             # Явные миграции (11 таблиц, pg_trgm, UNIQUE антинакрутка)
+│   ├── alembic/             # Явные миграции 0001–0003 (12 таблиц, pg_trgm, UNIQUE антинакрутка)
 │   ├── scripts/             # download_models.py — загрузка ONNX-весов ruBERT и NSFW
-│   ├── tests/               # 21 тест pytest (антинакрутка, RBAC/CORS/Nginx ИБ, Haversine, EXIF, рейтинг, ONNX, LLM)
+│   ├── tests/               # 30 тестов pytest (critical + users/decisions + transparency/QA)
 │   └── Dockerfile           # Python 3.12 Slim + Alembic + Uvicorn
 ├── docs/                    # ARCHITECTURE_TOUR.md, VOTE_TRACE.md, TEST_MATRIX.md, diagrams/*.excalidraw
 ├── nginx/                   # nginx.conf + https.conf.example (Certbot / Let's Encrypt)
-├── specs/                   # Спецификация, архитектура, модель данных и API-контракт
+├── scripts/                 # deploy-vps.sh + load_and_antifraud_bench.py
+├── specs/                   # Спецификации 001–004, модель данных и API-контракты
 ├── docker-compose.yml       # 5 сервисов: postgres, redis, backend, frontend, nginx
 └── .env.example             # Шаблон переменных окружения с комментариями
 ```
 
-Запуск автотестов и проверки сборки (подробная таблица — в [docs/TEST_MATRIX.md](docs/TEST_MATRIX.md)):
+Запуск автотестов, сборки и нагрузочного бенчмарка (подробная таблица — в [docs/TEST_MATRIX.md](docs/TEST_MATRIX.md)):
 
 ```powershell
-# Бэкенд (21 тест Pytest)
+# Бэкенд (30 тестов Pytest)
 cd backend; .\.venv\Scripts\pytest.exe -v
 
-# Фронтенд (8 тестов tsx + TypeScript + production build)
+# Фронтенд (8 проверок tsx + TypeScript + production build)
 cd ..\app
 npx tsx src/lib/phone.test.ts; npx tsx src/lib/errors.test.ts; npx tsx src/lib/storefront.test.ts; npx tsx src/lib/ymaps.test.ts
 npx tsc --noEmit; npm run build
+
+# Живой нагрузочный и антифрод-бенчмарк против VPS (с автоочисткой [BENCH])
+cd ..
+python scripts/load_and_antifraud_bench.py --base-url https://87-239-110-171.sslip.io
 ```
