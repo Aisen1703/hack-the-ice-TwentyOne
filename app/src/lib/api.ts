@@ -799,13 +799,13 @@ export function fetchSurveyProtocol(surveyId: number) {
   return apiFetch<SurveyProtocolOut>(`/api/moderator/surveys/${surveyId}/protocol`);
 }
 
-export async function downloadSurveyProtocolCsv(surveyId: number): Promise<void> {
+export async function downloadSurveyProtocolXlsx(surveyId: number): Promise<void> {
   const authToken = getStoredToken();
   const headers = new Headers();
   if (authToken) {
     headers.set("Authorization", `Bearer ${authToken}`);
   }
-  const res = await fetch(`${API_BASE}/api/moderator/surveys/${surveyId}/protocol.csv`, {
+  const res = await fetch(`${API_BASE}/api/moderator/surveys/${surveyId}/protocol.xlsx`, {
     method: "GET",
     headers,
     cache: "no-store",
@@ -818,7 +818,7 @@ export async function downloadSurveyProtocolCsv(surveyId: number): Promise<void>
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `protocol_survey_${surveyId}.csv`;
+  link.download = `protocol_survey_${surveyId}.xlsx`;
   document.body.appendChild(link);
   link.click();
   link.remove();

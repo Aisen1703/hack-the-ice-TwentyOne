@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 import httpx
+import openpyxl
 import pytest
 from alembic import command
 from sqlalchemy import func, select, text
@@ -269,12 +270,127 @@ async def test_survey_protocol_json_and_csv_zero_pii_and_edge_cases(client):
     assert f"protocol_survey_1.csv" in csv1.headers["content-disposition"]
     assert csv1.content.startswith(b"\xef\xbb\xbf")
     csv1_text = csv1.content.decode("utf-8-sig")
+    assert "Активен" in csv1_text
+    assert ";active" not in csv1_text
+    assert "____" not in csv1_text
+    assert "%" in csv1_text
     assert "Округ не указан" in csv1_text
     assert "7914" not in csv1_text
     assert "***" not in csv1_text
     assert "YKT-" not in csv1_text
     rows = list(csv.reader(io.StringIO(csv1_text), delimiter=";"))
     assert len(rows) > 20
+
+
+@pytest.mark.asyncio
+async def test_survey_protocol_xlsx_rbac_formatting_districts_and_zero_pii(client):
+    res_token, _ = await _login_sms(client, "+79145550333", "Айыына Протокол")
+    res_headers = {"Authorization": f"Bearer {res_token}"}
+    mod_token = await _login_moderator(client)
+    mod_headers = {"Authorization": f"Bearer {mod_token}"}
+
+    # RBAC: 401 anonymous, 403 resident, 404 unknown survey
+    assert (await client.get("/api/moderator/surveys/1/protocol.xlsx")).status_code == 401
+    assert (await client.get("/api/moderator/surveys/1/protocol.xlsx", headers=res_headers)).status_code == 403
+    assert (await client.get("/api/moderator/surveys/999999/protocol.xlsx", headers=mod_headers)).status_code == 404
+
+    # Survey #1 (active, seeded with realistic Yakutsk districts -> 0 unspecified)
+    resp = await client.get("/api/moderator/surveys/1/protocol.xlsx", headers=mod_headers)
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith(
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    assert 'filename="protocol_survey_1.xlsx"' in resp.headers["content-disposition"]
+
+    wb = openpyxl.load_workbook(io.BytesIO(resp.content))
+    assert "Протокол" in wb.sheetnames
+    ws = wb["Протокол"]
+
+    # Header banner A1:C1
+    assert "A1:C1" in {str(rng) for rng in ws.merged_cells.ranges}
+    assert "Официальный протокол голосования" in str(ws["A1"].value)
+    assert ws["A1"].fill.fgColor.rgb.endswith("1E3A5F")
+    assert ws["A1"].font.bold is True
+    assert ws["A1"].font.size == 13
+    assert ws["A1"].font.color.rgb.endswith("FFFFFF")
+    assert ws.row_dimensions[1].height == 30
+
+    # Column widths & print setup
+    assert ws.column_dimensions["A"].width == 52
+    assert ws.column_dimensions["B"].width == 18
+    assert ws.column_dimensions["C"].width == 18
+    assert ws.sheet_properties.pageSetUpPr.fitToPage is True
+    assert ws.page_setup.fitToWidth == 1
+    assert ws.page_setup.fitToHeight == 0
+
+    all_values = [cell.value for row in ws.iter_rows() for cell in row if cell.value is not None]
+    all_text = "\n".join(str(v) for v in all_values)
+
+    # Russian status only (never raw active/closed)
+    assert "Активен" in all_text
+    assert "active" not in all_text.lower()
+    assert "closed" not in all_text.lower()
+
+    # Zero PII & no raw underscore crutches
+    for forbidden in ("7914", "***", "YKT-", "urn:esia", "Сардана", "Николай", "Айтал", "Туяра", "____"):
+        assert forbidden not in all_text, f"Forbidden token {forbidden!r} leaked into protocol.xlsx"
+    assert "Сформировано автоматически без персональных данных граждан (152-ФЗ)" in all_text
+
+    # Seeded districts must be live (not 15 zeros / 100% unspecified); unspecified omitted when 0
+    assert "Автодорожный округ" in all_text
+    assert "Округ не указан" not in all_text
+
+    # Real numeric percentages (0..1 float/int with 0.0% number format) and Итого rows
+    pct_cells = [
+        cell
+        for row in ws.iter_rows()
+        for cell in row
+        if cell.column == 3
+        and isinstance(cell.value, (int, float))
+        and not isinstance(cell.value, bool)
+        and cell.number_format == "0.0%"
+    ]
+    assert len(pct_cells) >= 4
+    assert any(c.value == pytest.approx(0.75) for c in pct_cells)
+    assert any(c.value == pytest.approx(0.25) for c in pct_cells)
+    assert any(c.value == pytest.approx(1.0) for c in pct_cells)
+
+    # District rows sorted descending by votes_count
+    district_header_row = next(
+        r for r in range(1, ws.max_row + 1) if ws.cell(r, 1).value == "Округ"
+    )
+    district_votes = []
+    r_idx = district_header_row + 1
+    while r_idx <= ws.max_row and ws.cell(r_idx, 1).value not in (None, "Итого"):
+        district_votes.append(int(ws.cell(r_idx, 2).value))
+        r_idx += 1
+    assert len(district_votes) == 15
+    assert district_votes == sorted(district_votes, reverse=True)
+    assert district_votes[0] > 0
+
+    # Closed Survey #4 -> status "Завершён"
+    resp4 = await client.get("/api/moderator/surveys/4/protocol.xlsx", headers=mod_headers)
+    assert resp4.status_code == 200
+    wb4 = openpyxl.load_workbook(io.BytesIO(resp4.content))
+    ws4 = wb4["Протокол"]
+    text4 = "\n".join(str(c.value) for row in ws4.iter_rows() for c in row if c.value is not None)
+    assert "Завершён" in text4
+    assert "closed" not in text4.lower()
+
+    # Survey #2 with a vote from user without district_id -> "Округ не указан" IS shown (> 0)
+    s2 = (await client.get("/api/surveys/2")).json()
+    v2 = await client.post(
+        "/api/surveys/2/vote",
+        json={"option_id": s2["options"][0]["id"]},
+        headers=res_headers,
+    )
+    assert v2.status_code == 200
+    resp2 = await client.get("/api/moderator/surveys/2/protocol.xlsx", headers=mod_headers)
+    assert resp2.status_code == 200
+    wb2 = openpyxl.load_workbook(io.BytesIO(resp2.content))
+    ws2 = wb2["Протокол"]
+    text2 = "\n".join(str(c.value) for row in ws2.iter_rows() for c in row if c.value is not None)
+    assert "Округ не указан" in text2
 
 
 @pytest.mark.asyncio
