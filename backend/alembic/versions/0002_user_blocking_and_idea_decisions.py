@@ -15,6 +15,11 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # Alembic defaults alembic_version.version_num to VARCHAR(32) on PostgreSQL;
+    # widen before this 36-char revision ID is written at step completion.
+    if op.get_bind().dialect.name == "postgresql":
+        op.execute("ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR(64)")
+
     op.add_column(
         "users",
         sa.Column("is_blocked", sa.Boolean(), nullable=False, server_default=sa.false()),
