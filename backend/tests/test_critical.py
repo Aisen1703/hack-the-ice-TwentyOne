@@ -462,10 +462,11 @@ async def test_seed_15_districts_15_initiatives_map_and_cascade(client, test_ses
     assert len(districts) == 15
     assert all(d["label"] and d["label_sah"] for d in districts)
 
-    # 16 seeded initiatives spanning ALL 15 districts and ALL 8 categories with real Yakutsk coordinates
+    # 19 seeded initiatives spanning ALL 15 districts and ALL 12 categories with real Yakutsk coordinates
     async with test_session_factory() as db:
         all_ideas = (await db.execute(select(Idea).order_by(Idea.id))).scalars().all()
-        assert len(all_ideas) == 16
+        assert len(all_ideas) == 19
+        assert len(CANONICAL_CATEGORIES) == 12
         covered_districts = {i.district_id for i in all_ideas}
         assert covered_districts == set(range(1, 16))
         covered_categories = {i.category for i in all_ideas}
@@ -483,7 +484,7 @@ async def test_seed_15_districts_15_initiatives_map_and_cascade(client, test_ses
     map_resp = await client.get("/api/ideas/map")
     assert map_resp.status_code == 200
     pins = map_resp.json()
-    assert len(pins) == 15  # 16 seeded minus 1 pending_moderation
+    assert len(pins) == 18  # 19 seeded minus 1 pending_moderation
     assert all(p["latitude"] is not None and p["longitude"] is not None for p in pins)
 
     # Unicode search works on Cyrillic

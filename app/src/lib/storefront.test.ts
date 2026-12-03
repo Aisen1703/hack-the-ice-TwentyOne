@@ -34,16 +34,20 @@ for (const c of i18n.CATEGORIES) {
   for (const v of [c.ru, c.sah, c.descRu, c.descSah]) check(!DEV_TOKENS.test(v), `CATEGORIES.${c.code}: "${v}"`);
 }
 const CANONICAL_CATEGORIES = [
-  "housing",
-  "transport",
   "roads",
+  "transport",
+  "housing",
   "improvement",
-  "social",
-  "business",
   "ecology",
+  "accessibility",
+  "education",
+  "social",
+  "culture",
   "sport",
+  "business",
+  "safety",
 ];
-check(i18n.CATEGORIES.length === 8, `CATEGORIES must have 8 spheres, got ${i18n.CATEGORIES.length}`);
+check(i18n.CATEGORIES.length === 12, `CATEGORIES must have 12 spheres, got ${i18n.CATEGORIES.length}`);
 for (const code of CANONICAL_CATEGORIES) {
   check(i18n.CATEGORIES.some((c) => c.code === code), `CATEGORIES missing canonical sphere "${code}"`);
 }
@@ -111,12 +115,22 @@ for (const reqKey of [
   "homeRealizedTitle",
   "ratingSearchPlaceholder",
   "footerBackToTop",
+  "sidebarCollapse",
+  "navEvaluate",
+  "homeWhereStart",
+  "proposeModerationRulesAccept",
+  "helpTitle",
+  "ratingPointsAccordionTitle",
+  "paginationPrev",
+  "paginationNext",
+  "mapPageTitle",
+  "resultsBackToTop",
 ]) {
   check(Boolean(dict.ru[reqKey] && dict.sah[reqKey]), `DICT needs RU/SAH key ${reqKey}`);
 }
 
 const DEMO_FIGMA_PLACEHOLDER =
-  /(?:Демонстрационная версия|примеры данных|сохраняются только в этом браузере|ИИ-иллюстрации|Пример результата|не официальные новости)/i;
+  /(?:Демонстрационная версия|примеры данных|сохраняются только в этом браузере|Файлы сохраняются в этом браузере|данные в этом браузере|Городская платформа\s*·\s*демо|не будут отправлены в администрацию|ИИ-иллюстрации|Пример результата|не официальные новости)/i;
 for (const lang of ["ru", "sah"] as const) {
   for (const [key, value] of Object.entries(dict[lang])) {
     check(!DEMO_FIGMA_PLACEHOLDER.test(value), `DICT.${lang}.${key} contains Figma demo placeholder: "${value}"`);
@@ -138,6 +152,10 @@ const I18N_SCREENS = [
   "components/YakutskShieldLogo.tsx",
   "components/SectionHero.tsx",
   "components/PageShell.tsx",
+  "components/AppSidebar.tsx",
+  "components/MobileBottomBar.tsx",
+  "components/ProposeIdeaForm.tsx",
+  "components/HelpDialog.tsx",
   "components/DecisionNoticeBanner.tsx",
   "components/IdeaVoteCard.tsx",
   "components/IdeaDetailDialog.tsx",

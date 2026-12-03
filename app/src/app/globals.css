@@ -42,6 +42,9 @@
   --color-yak-footer-muted: var(--yak-footer-muted);
   --color-yak-navy: var(--yak-navy);
   --color-yak-bg: var(--yak-bg);
+  --color-yak-workspace-bg: var(--yak-workspace-bg);
+  --color-yak-sidebar-bg: var(--yak-sidebar-bg);
+  --color-yak-profile-card-bg: var(--yak-profile-card-bg);
   --color-yak-surface: var(--yak-surface);
   --color-yak-border: var(--yak-border);
   --color-yak-text: var(--yak-text);
@@ -76,6 +79,9 @@
   --yak-primary-50: #f0f7fc;
   --yak-band-bg: #f0f7fc;
   --yak-bg: #ffffff;
+  --yak-workspace-bg: #f6f9fc;
+  --yak-sidebar-bg: #ffffff;
+  --yak-profile-card-bg: #314158;
   --yak-surface: #ffffff;
   --yak-surface-soft: #f4f7fb;
   --yak-border: #cbd5e1;
@@ -337,6 +343,21 @@
     -webkit-mask: url("/images/ornament-yakut.svg") repeat-x center / 28px 14px;
     mask: url("/images/ornament-yakut.svg") repeat-x center / 28px 14px;
   }
+  .yak-wave-ornament {
+    pointer-events: none;
+    height: 76px;
+    width: 100%;
+    background-image: url("/images/yakutsk-wave-ornament.png");
+    background-repeat: repeat-x;
+    background-position: center top;
+    background-size: auto 100%;
+    opacity: 0.95;
+  }
+  @media (min-width: 768px) {
+    .yak-wave-ornament {
+      height: 108px;
+    }
+  }
 
   .yak-section-hero {
     position: relative;
@@ -485,6 +506,9 @@ html:is([data-color-scheme="mono"], [data-color-scheme="yellow"], [data-color-sc
   --yak-footer-muted: var(--a11y-fg);
   --yak-navy: var(--a11y-bg);
   --yak-bg: var(--a11y-bg);
+  --yak-workspace-bg: var(--a11y-bg);
+  --yak-sidebar-bg: var(--a11y-bg);
+  --yak-profile-card-bg: var(--a11y-bg);
   --yak-surface: var(--a11y-bg);
   --yak-border: var(--a11y-fg);
   --yak-text: var(--a11y-fg);
@@ -517,9 +541,9 @@ html:is([data-color-scheme="mono"], [data-color-scheme="yellow"], [data-color-sc
 html:is([data-color-scheme="mono"], [data-color-scheme="yellow"], [data-color-scheme="blue"]) :is(button, input, select, textarea) {
   border: 1px solid var(--a11y-fg);
 }
-html:is([data-color-scheme="mono"], [data-color-scheme="yellow"], [data-color-scheme="blue"]) :is(.yak-ornament, .yak-ornament-surface, .yak-ornament-band),
+html:is([data-color-scheme="mono"], [data-color-scheme="yellow"], [data-color-scheme="blue"]) :is(.yak-ornament, .yak-ornament-surface, .yak-ornament-band, .yak-wave-ornament),
 html[data-hide-images="true"] img:not([data-keep-visible="true"]),
-html[data-hide-images="true"] :is([data-decorative-media="true"], .yak-ornament, .yak-ornament-surface, .yak-ornament-band) {
+html[data-hide-images="true"] :is([data-decorative-media="true"], .yak-ornament, .yak-ornament-surface, .yak-ornament-band, .yak-wave-ornament) {
   display: none !important;
 }
 

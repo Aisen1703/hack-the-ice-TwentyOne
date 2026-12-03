@@ -46,7 +46,7 @@ def _load_json(filename: str) -> dict:
 
 
 async def seed_database(db: AsyncSession, force: bool = False) -> None:
-    """Idempotent seed: 15 Yakutsk districts, protected Survey #1, 16 realistic initiatives across all 15 districts and 8 categories."""
+    """Idempotent seed: 15 Yakutsk districts, protected Survey #1, 19 realistic initiatives across all 15 districts and 12 categories."""
     if not force and not settings.seed_demo_data:
         return
 
@@ -144,7 +144,7 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
         )
         await db.flush()
 
-    # 3. Seed 16 realistic initiatives covering ALL 15 districts and ALL 8 categories of Yakutsk
+    # 3. Seed 19 realistic initiatives covering ALL 15 districts and ALL 12 categories of Yakutsk
     existing_ideas = (await db.execute(select(func.count(Idea.id)))).scalar_one()
     if existing_ideas == 0:
         init1 = _load_json("example_init_Yakutsk.json")
@@ -239,7 +239,7 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
                 author_user_id=4,
                 author_phone=normalize_phone("+79141110003"),
                 district_id=4,
-                category="social",
+                category="accessibility",
                 title="Пандусы и тёплый вход в детскую библиотеку на ул. Кулаковского",
                 title_sah="Кулаковскай уулуссатыгар оҕо бибилэтиэкэтигэр пандус уонна сылаас киирии",
                 description=(
@@ -491,7 +491,7 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
                 author_user_id=2,
                 author_phone=normalize_phone("+79141110001"),
                 district_id=13,
-                category="social",
+                category="culture",
                 title="Оборудование секции настольного тенниса и шахмат в Доме культуры с. Табага",
                 title_sah="Табаҕа Култуура дьиэтигэр остуол тенниһин уонна саахымат кулуубун арыйыы",
                 description=(
@@ -576,6 +576,72 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
                 status="voting",
                 support_count=68,
                 created_at=now - timedelta(days=3),
+            ),
+            # 17. Октябрьский округ (district_id=4) — сфера «Образование и молодёжь» (education)
+            Idea(
+                id=17,
+                author_phone=normalize_phone("+79141110008"),
+                district_id=4,
+                category="education",
+                title="Открытая молодёжная мастерская и коворкинг для школьников и студентов",
+                title_sah="Оскуола оҕолоругар уонна устудьуоннарга аналлаах аһаҕас ыччат мастарыскыайа уонна коворкинг",
+                description=(
+                    "Создание тёплого общественного пространства для кружков робототехники, "
+                    "подготовки проектов и командной работы школьников и студентов Якутска."
+                ),
+                description_sah=(
+                    "Дьокуускай оскуолатын оҕолоро уонна устудьуоннар робототехника куруһуоктарыгар "
+                    "дьарыктаналларыгар, бырайыактары оҥороллоругар аналлаах сылаас коворкинг-эйгэ тэрийии."
+                ),
+                latitude=62.018500,
+                longitude=129.710500,
+                status="published",
+                support_count=45,
+                created_at=now - timedelta(days=2),
+            ),
+            # 18. Строительный округ (district_id=7) — сфера «Здравоохранение и социальная поддержка» (social)
+            Idea(
+                id=18,
+                author_phone=normalize_phone("+79141110009"),
+                district_id=7,
+                category="social",
+                title="Удобная запись и тёплая зона ожидания у городской поликлиники",
+                title_sah="Куорат поликлиникатыгар табыгастаах сурутуу уонна сылаас кэтэһэр сир",
+                description=(
+                    "Оборудование тёплого тамбура, электронной очереди и мест для пожилых пациентов "
+                    "и семей с детьми в поликлинике Строительного округа."
+                ),
+                description_sah=(
+                    "Строительнай уокурук поликлиникатыгар аҕам саастаах ыалдьааччыларга уонна "
+                    "оҕолоох ыалларга аналлаах сылаас тамбур, электроннай уочарат тэрийии."
+                ),
+                latitude=62.054100,
+                longitude=129.721400,
+                status="voting",
+                support_count=62,
+                created_at=now - timedelta(days=2),
+            ),
+            # 19. Центральный округ (district_id=8) — сфера «Городские сервисы и безопасность» (safety)
+            Idea(
+                id=19,
+                author_phone=normalize_phone("+79141110010"),
+                district_id=8,
+                category="safety",
+                title="Умные кнопки вызова помощи и видеонаблюдение на набережной и в скверах",
+                title_sah="Куорат кытылыгар уонна искибиэрдэргэ көмө ыҥырар кнопкалар уонна видеонаблюдение",
+                description=(
+                    "Установка стоек экстренной связи «Гражданин — полиция», яркой подсветки "
+                    "и камер обзора в скверах и на прогулочных маршрутах Центрального округа."
+                ),
+                description_sah=(
+                    "Киин уокурук искибиэрдэригэр уонна дьон күүлэйдиир сирдэригэр суһал көмө ыҥырар сибээс, "
+                    "сырдатыы уонна видеокамералары туруоруу."
+                ),
+                latitude=62.036800,
+                longitude=129.740500,
+                status="published",
+                support_count=55,
+                created_at=now - timedelta(days=2),
             ),
         ]
         db.add_all(ideas)

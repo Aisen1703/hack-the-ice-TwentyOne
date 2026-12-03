@@ -501,11 +501,11 @@ async def test_moderator_analytics_and_local_ai_settings_toggle(client, monkeypa
     an = await client.get("/api/moderator/analytics", headers=mod_headers)
     assert an.status_code == 200, an.text
     an_data = an.json()
-    assert an_data["total_ideas"] >= 17
+    assert an_data["total_ideas"] >= 20
     assert an_data["total_votes"] == 10
     assert an_data["total_surveys"] == 5
     assert len(an_data["by_district"]) == 15
-    assert len(an_data["by_category"]) == 8
+    assert len(an_data["by_category"]) == 12
     assert sum(c["ideas_count"] for c in an_data["by_category"]) == an_data["total_ideas"]
     funnel = an_data["moderation_funnel"]
     for key in (

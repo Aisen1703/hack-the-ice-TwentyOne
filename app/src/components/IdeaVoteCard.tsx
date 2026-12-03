@@ -34,14 +34,14 @@ export function IdeaVoteCard({
   const totalVotes = idea.support_count + againstCount;
 
   const voteBtnClass = (selected: boolean) =>
-    `flex min-h-[76px] min-w-[82px] flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border px-3 py-2 text-xs font-semibold tabular-nums transition-colors sm:flex-initial ${
+    `flex min-h-[74px] min-w-[82px] flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold tabular-nums transition-colors sm:flex-initial ${
       selected
         ? "border-yak-primary bg-yak-primary text-white disabled:cursor-default disabled:opacity-100"
         : "border-yak-border bg-yak-surface text-yak-text hover:border-yak-primary hover:text-yak-primary"
     }`;
 
   return (
-    <article className="flex min-w-0 flex-col justify-between gap-5 rounded-xl border border-yak-border-blue bg-yak-primary-50 p-6 transition-colors hover:border-yak-primary/40 md:flex-row md:items-center md:gap-6">
+    <article className="flex min-w-0 flex-col justify-between gap-5 rounded-xl border border-yak-border bg-yak-surface p-5 shadow-yak-1 transition-colors hover:border-yak-primary/40 sm:p-6 md:flex-row md:items-center md:gap-6">
       <div className="min-w-0 flex-1 space-y-2.5">
         <div className="flex flex-wrap items-center gap-2 text-sm text-yak-text-2">
           <span className="inline-flex items-center gap-1 font-medium text-yak-text-2">

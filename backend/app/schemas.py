@@ -3,14 +3,18 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 CategoryCode = Literal[
-    "housing",
-    "transport",
     "roads",
+    "transport",
+    "housing",
     "improvement",
-    "social",
-    "business",
     "ecology",
+    "accessibility",
+    "education",
+    "social",
+    "culture",
     "sport",
+    "business",
+    "safety",
 ]
 IdeaVoteType = Literal["for", "against"]
 ImplementationStatus = Literal["planned", "in_progress", "completed"]

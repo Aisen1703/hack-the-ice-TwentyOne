@@ -301,10 +301,23 @@ async def test_merge_idea_transfers_for_and_against_without_duplicates(client, t
 
 
 @pytest.mark.asyncio
-async def test_eight_categories_submission_filtering_inference_and_analytics(client):
-    expected = ("housing", "transport", "roads", "improvement", "social", "business", "ecology", "sport")
+async def test_twelve_categories_submission_filtering_inference_and_analytics(client):
+    expected = (
+        "roads",
+        "transport",
+        "housing",
+        "improvement",
+        "ecology",
+        "accessibility",
+        "education",
+        "social",
+        "culture",
+        "sport",
+        "business",
+        "safety",
+    )
     assert CANONICAL_CATEGORIES == expected
-    assert len(CATEGORY_LABELS) == 8
+    assert len(CATEGORY_LABELS) == 12
     for code in expected:
         assert CATEGORY_LABELS[code]["ru"]
         assert CATEGORY_LABELS[code]["sah"]
@@ -313,15 +326,27 @@ async def test_eight_categories_submission_filtering_inference_and_analytics(cli
     assert normalize_category("Предпринимательство") == "business"
     assert normalize_category("Спорт") == "sport"
     assert normalize_category("other") == "housing"
+    assert normalize_category("Доступная среда") == "accessibility"
+    assert normalize_category("Образование и молодёжь") == "education"
+    assert normalize_category("Здравоохранение и социальная поддержка") == "social"
+    assert normalize_category("Социальная сфера") == "social"
+    assert normalize_category("Культура и досуг") == "culture"
+    assert normalize_category("Городские сервисы и безопасность") == "safety"
+
     assert infer_category("Павильоны для фермеров и малого бизнеса", "Ярмарка местных мастеров") == "business"
     assert infer_category("Воркаут и беговая дорожка на стадионе", "Уличные тренажеры для спорта") == "sport"
+    assert infer_category("Пологий пандус для колясок", "Безбарьерный вход и тактильная плитка") == "accessibility"
+    assert infer_category("Молодёжный коворкинг для школьников и студентов", "Кружки при университете") == "education"
+    assert infer_category("Выставка и фестиваль в Доме культуры", "Концерт и досуг жителей") == "culture"
+    assert infer_category("Камеры видеонаблюдения на набережной", "Безопасность и кнопки вызова помощи") == "safety"
+    assert infer_category("Тёплая зона ожидания в поликлинике", "Удобная запись к врачу для пенсионеров") == "social"
 
     token, _ = await _login_sms(client, "+79145554020", "Категория Тест")
     headers = {"Authorization": f"Bearer {token}"}
     mod_token = await _login_moderator(client)
     mod_headers = {"Authorization": f"Bearer {mod_token}"}
 
-    # Submit and publish ideas across all 8 categories
+    # Submit and publish ideas across all 12 categories
     for idx, cat in enumerate(expected):
         rate_limiter.reset()
         resp = await client.post(
@@ -346,7 +371,7 @@ async def test_eight_categories_submission_filtering_inference_and_analytics(cli
         )
         assert pub.status_code == 200
 
-    # Filtering by every one of 8 categories returns matching ideas
+    # Filtering by every one of 12 categories returns matching ideas
     for cat in expected:
         filtered = (await client.get("/api/ideas", params={"category": cat})).json()
         assert len(filtered) >= 1, f"Expected at least 1 public idea in category {cat}"
@@ -356,11 +381,11 @@ async def test_eight_categories_submission_filtering_inference_and_analytics(cli
         assert len(pins) >= 1, f"Expected at least 1 map pin in category {cat}"
         assert all(p["category"] == cat for p in pins)
 
-    # Analytics returns all 8 categories in canonical order
+    # Analytics returns all 12 categories in canonical order
     an = await client.get("/api/moderator/analytics", headers=mod_headers)
     assert an.status_code == 200, an.text
     by_cat = an.json()["by_category"]
-    assert len(by_cat) == 8
+    assert len(by_cat) == 12
     assert tuple(row["code"] for row in by_cat) == expected
     assert all(row["label_ru"] and row["label_sah"] for row in by_cat)
     assert sum(row["ideas_count"] for row in by_cat) == an.json()["total_ideas"]
