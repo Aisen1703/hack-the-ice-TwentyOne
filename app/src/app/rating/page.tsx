@@ -86,14 +86,14 @@ export default function RatingPage() {
 
       <div className="yak-container space-y-6 py-8">
         {/* 3 white summary stat cards */}
-        <section className="grid gap-4 sm:grid-cols-3" aria-label={t(lang, "ratingTitle")}>
+        <section className="grid gap-4 sm:grid-cols-3 sm:gap-5" aria-label={t(lang, "ratingTitle")}>
           {[
             { value: rows.length, label: t(lang, "ratingSummaryResidents") },
             { value: totalIdeas, label: t(lang, "ratingSummaryIdeas") },
             { value: totalVotes, label: t(lang, "ratingSummaryVotes") },
           ].map((stat) => (
-            <div key={stat.label} className="space-y-1 rounded-xl border border-yak-border bg-yak-surface p-5">
-              <p className="text-2xl font-bold leading-none text-yak-primary">
+            <div key={stat.label} className="space-y-1 rounded-xl border border-yak-border bg-yak-surface p-6">
+              <p className="text-2xl font-bold leading-none tabular-nums text-yak-primary">
                 {loading ? "…" : stat.value.toLocaleString("ru-RU")}
               </p>
               <p className="text-sm text-yak-text-2">{stat.label}</p>
@@ -102,15 +102,15 @@ export default function RatingPage() {
         </section>
 
         {/* How points are earned */}
-        <section className="space-y-3 rounded-xl border border-yak-border-blue bg-yak-primary-50 p-5 sm:p-6">
+        <section className="space-y-3 rounded-xl border border-yak-border-blue bg-yak-primary-50 p-6">
           <h2 className="flex items-center gap-2 text-lg font-bold text-yak-text">
             <Info size={20} aria-hidden className="shrink-0 text-yak-primary" />
             <span>{t(lang, "ratingFormulaTitle")}</span>
           </h2>
-          <ul className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 lg:grid-cols-4">
+          <ul className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 sm:gap-5 lg:grid-cols-4">
             {FORMULA.map((f) => (
               <li key={f.key} className="flex items-center gap-3 rounded-xl border border-yak-border bg-yak-surface p-3">
-                <strong className="shrink-0 text-2xl font-extrabold text-yak-primary">+{f.points}</strong>
+                <strong className="shrink-0 text-2xl font-extrabold tabular-nums text-yak-primary">+{f.points}</strong>
                 <span className="min-w-0 text-sm text-yak-text break-words sm:text-base">{t(lang, f.key)}</span>
               </li>
             ))}
@@ -178,7 +178,7 @@ export default function RatingPage() {
         </section>
 
         {!loading && !error && (
-          <p className="text-sm text-yak-text-2">{tf(lang, "ratingFoundCount", { n: visibleRows.length })}</p>
+          <p className="text-sm tabular-nums text-yak-text-2">{tf(lang, "ratingFoundCount", { n: visibleRows.length })}</p>
         )}
 
         {loading ? (
@@ -243,7 +243,7 @@ export default function RatingPage() {
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-yak-primary-50 text-base font-bold text-yak-primary">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-yak-primary-50 text-base font-bold tabular-nums text-yak-primary">
                       {displayRank}
                     </span>
                     <div className="min-w-0 space-y-1">
@@ -252,17 +252,17 @@ export default function RatingPage() {
                         {me && youBadge}
                         {authBadge(row)}
                       </div>
-                      <p className="text-sm text-yak-text-2">
+                      <p className="text-sm tabular-nums text-yak-text-2">
                         {tf(lang, "ratingRowStats", { ideas: row.ideas_count, votes: row.votes_count })}
                       </p>
                     </div>
                   </div>
 
                   <div className="shrink-0 text-right">
-                    <span className="block text-2xl font-extrabold leading-none text-yak-primary">
+                    <span className="block text-2xl font-extrabold leading-none tabular-nums text-yak-primary">
                       {row.points.toLocaleString("ru-RU")}
                     </span>
-                    <span className="text-xs text-yak-text-2">{t(lang, "pointsUnit")}</span>
+                    <span className="text-sm text-yak-text-2">{t(lang, "pointsUnit")}</span>
                   </div>
                 </li>
               );

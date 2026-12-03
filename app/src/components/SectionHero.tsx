@@ -36,7 +36,7 @@ export function SectionHero({
 
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 max-w-2xl space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wider text-yak-primary">{kicker}</p>
+            <p className="text-xs font-bold uppercase tracking-[0.06em] text-yak-primary">{kicker}</p>
             <h1 className="text-3xl font-bold tracking-tight text-yak-text break-words lg:text-[42px] lg:leading-[1.15]">
               {title}
             </h1>

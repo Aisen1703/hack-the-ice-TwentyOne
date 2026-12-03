@@ -34,16 +34,16 @@ export function IdeaVoteCard({
   const totalVotes = idea.support_count + againstCount;
 
   const voteBtnClass = (selected: boolean) =>
-    `flex min-h-[76px] min-w-[82px] flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border px-3 py-2 text-xs font-semibold transition-colors sm:flex-initial ${
+    `flex min-h-[76px] min-w-[82px] flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border px-3 py-2 text-xs font-semibold tabular-nums transition-colors sm:flex-initial ${
       selected
         ? "border-yak-primary bg-yak-primary text-white disabled:cursor-default disabled:opacity-100"
-        : "border-yak-primary bg-yak-surface text-yak-primary hover:bg-yak-primary-50"
+        : "border-yak-border bg-yak-surface text-yak-text hover:border-yak-primary hover:text-yak-primary"
     }`;
 
   return (
-    <article className="flex min-w-0 flex-col justify-between gap-5 rounded-xl border border-yak-border-blue bg-yak-primary-50 p-5 transition-colors hover:border-yak-primary/40 sm:p-6 md:flex-row md:items-center md:gap-6">
+    <article className="flex min-w-0 flex-col justify-between gap-5 rounded-xl border border-yak-border-blue bg-yak-primary-50 p-6 transition-colors hover:border-yak-primary/40 md:flex-row md:items-center md:gap-6">
       <div className="min-w-0 flex-1 space-y-2.5">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-yak-text-2">
+        <div className="flex flex-wrap items-center gap-2 text-sm text-yak-text-2">
           <span className="inline-flex items-center gap-1 font-medium text-yak-text-2">
             <MapPin size={14} aria-hidden className="shrink-0 text-yak-primary" />
             <span className="min-w-0 break-words">{district}</span>
@@ -63,12 +63,12 @@ export function IdeaVoteCard({
           onClick={() => onOpenDetail(idea.id)}
           className="group block w-full cursor-pointer text-left"
         >
-          <h3 className="line-clamp-2 text-lg font-bold leading-snug text-yak-text break-words transition-colors group-hover:text-yak-primary">
+          <h3 className="line-clamp-2 text-lg font-semibold leading-snug text-yak-text break-words transition-colors group-hover:text-yak-primary sm:text-[20px]">
             {title}
           </h3>
         </button>
 
-        <p className="line-clamp-2 text-base text-yak-text break-words">{desc}</p>
+        <p className="line-clamp-2 text-base leading-relaxed text-yak-text break-words">{desc}</p>
 
         {idea.photos.length > 0 && (
           <div className="flex flex-wrap gap-2">
@@ -111,7 +111,7 @@ export function IdeaVoteCard({
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-sm text-yak-text-2">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 tabular-nums">
               <Users size={15} aria-hidden />
               <span>{tf(lang, "voteTotalLabel", { n: totalVotes })}</span>
             </span>
@@ -119,7 +119,7 @@ export function IdeaVoteCard({
               type="button"
               onClick={() => onOpenDetail(idea.id)}
               aria-label={t(lang, "commentsTitle")}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 hover:text-yak-primary"
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 tabular-nums hover:text-yak-primary"
             >
               <MessageSquare size={15} aria-hidden />
               <span>{idea.comments_count}</span>

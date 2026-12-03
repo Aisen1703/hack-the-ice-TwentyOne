@@ -106,7 +106,7 @@ export function SurveyCard({
           {pickLang(lang, s.question, s.question_sah)}
         </h3>
         {s.description && (
-          <p className="mt-1 text-base text-yak-text-2">{pickLang(lang, s.description, s.description_sah)}</p>
+          <p className="mt-1 text-base leading-relaxed text-yak-text-2">{pickLang(lang, s.description, s.description_sah)}</p>
         )}
       </div>
 
@@ -206,7 +206,7 @@ export function SurveyCard({
                       )}
                     </span>
                   </span>
-                  <span className="shrink-0 text-base font-bold text-yak-primary">
+                  <span className="shrink-0 text-base font-bold tabular-nums text-yak-primary">
                     {opt.percent}%<span className="ml-1 text-sm font-medium text-yak-text-2">({opt.votes_count})</span>
                   </span>
                 </span>
@@ -234,7 +234,7 @@ export function SurveyCard({
       </form>
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-yak-border pt-3 text-sm text-yak-text-2">
-        <span>
+        <span className="tabular-nums">
           {tf(lang, "surveyTotalVotes", { n: s.total_votes })} ·{" "}
           {tf(lang, "surveyEndsAt", { date: formatYakutskDate(s.ends_at) })}
         </span>

@@ -91,10 +91,10 @@ export function SiteHeader() {
               key={item.href}
               href={item.href}
               aria-current={isActive(item.href) ? "page" : undefined}
-              className={`rounded-md px-3.5 py-2 text-sm font-semibold transition-colors xl:text-base ${
+              className={`inline-flex min-h-12 items-center border-b-2 px-3 text-sm transition-colors xl:text-base ${
                 isActive(item.href)
-                  ? "bg-yak-primary-50 text-yak-primary"
-                  : "text-yak-text hover:text-yak-primary"
+                  ? "border-yak-primary font-bold text-yak-primary"
+                  : "border-transparent font-semibold text-yak-text hover:border-yak-border hover:text-yak-primary"
               }`}
             >
               {item.label}
@@ -103,7 +103,7 @@ export function SiteHeader() {
         </nav>
 
         <div className={`${desk} items-center gap-2.5`}>
-          <AccessibilityButton className="yak-button--secondary rounded-md border-yak-primary bg-yak-surface px-3.5 text-sm font-medium text-yak-primary xl:text-base" />
+          <AccessibilityButton className="rounded-md border-yak-border bg-yak-surface px-3.5 text-sm font-medium text-yak-text hover:border-yak-primary hover:text-yak-primary xl:text-base" />
           {langPill}
           {user ? (
             <>
@@ -147,7 +147,7 @@ export function SiteHeader() {
 
         {/* Mobile / compact controls (< lg, or < 2xl in enlarged a11y mode) */}
         <div className={`flex shrink-0 items-center gap-1.5 ${big ? "2xl:hidden" : "lg:hidden"}`}>
-          <AccessibilityButton iconOnly className="yak-button--secondary rounded-md border-yak-border" />
+          <AccessibilityButton iconOnly className="rounded-md border-yak-border bg-yak-surface text-yak-text hover:border-yak-primary hover:text-yak-primary" />
           <button
             type="button"
             onClick={toggleLang}
@@ -240,7 +240,7 @@ export function SiteHeader() {
                 {t(lang, "navLogin")}
               </Link>
             )}
-            <AccessibilityButton className="yak-button--secondary w-full rounded-md" />
+            <AccessibilityButton className="w-full rounded-md border-yak-border bg-yak-surface text-yak-text hover:border-yak-primary hover:text-yak-primary" />
             <Link
               href={user?.is_moderator ? "/moderator" : "/login?tab=moderator"}
               onClick={() => setMenuOpen(false)}
