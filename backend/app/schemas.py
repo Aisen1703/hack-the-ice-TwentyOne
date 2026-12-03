@@ -2,7 +2,17 @@ from datetime import datetime
 from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
-CategoryCode = Literal["roads", "transport", "improvement", "housing", "social", "ecology"]
+CategoryCode = Literal[
+    "housing",
+    "transport",
+    "roads",
+    "improvement",
+    "social",
+    "business",
+    "ecology",
+    "sport",
+]
+IdeaVoteType = Literal["for", "against"]
 ImplementationStatus = Literal["planned", "in_progress", "completed"]
 
 
@@ -146,12 +156,26 @@ class IdeaOut(BaseModel):
     before_photo_url: str | None = None
     after_photo_url: str | None = None
     support_count: int
+    against_count: int = 0
     supported_by_me: bool = False
+    my_vote: IdeaVoteType | None = None
     linked_survey_id: int | None = None
     photos: list[IdeaPhotoOut] = []
     comments_count: int = 0
     moderation_report: dict[str, Any] | None = None
     created_at: datetime
+
+
+class IdeaVoteIn(BaseModel):
+    vote_type: IdeaVoteType = "for"
+
+
+class IdeaVoteOut(BaseModel):
+    idea_id: int
+    support_count: int
+    against_count: int
+    supported_by_me: bool
+    my_vote: IdeaVoteType
 
 
 class IdeaDetailOut(IdeaOut):
@@ -270,7 +294,9 @@ class ModeratorMergeOut(BaseModel):
     merged_idea_id: int
     target_idea_id: int
     transferred_supports: int
+    transferred_against: int = 0
     target_support_count: int
+    target_against_count: int = 0
     status: str
 
 

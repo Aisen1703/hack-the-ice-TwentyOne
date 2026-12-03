@@ -75,7 +75,7 @@ class Idea(Base):
     author_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     author_phone: Mapped[str] = mapped_column(String(32), nullable=False)
     district_id: Mapped[int] = mapped_column(ForeignKey("districts.id"), nullable=False, index=True)
-    # 6 canonical: roads | transport | improvement | housing | social | ecology
+    # 8 canonical: housing | transport | roads | improvement | social | business | ecology | sport
     category: Mapped[str] = mapped_column(String(32), nullable=False, default="improvement", index=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     title_sah: Mapped[str] = mapped_column(String(200), nullable=False, default="")
@@ -98,6 +98,7 @@ class Idea(Base):
     after_photo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     moderation_report: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     support_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    against_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     district: Mapped[District] = relationship("District")
@@ -138,6 +139,7 @@ class IdeaSupport(Base):
         ForeignKey("ideas.id", ondelete="CASCADE"), nullable=False, index=True
     )
     phone_normalized: Mapped[str] = mapped_column(String(16), nullable=False)
+    vote_type: Mapped[str] = mapped_column(String(8), nullable=False, default="for")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 

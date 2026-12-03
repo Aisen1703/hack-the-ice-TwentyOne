@@ -505,7 +505,7 @@ async def test_moderator_analytics_and_local_ai_settings_toggle(client, monkeypa
     assert an_data["total_votes"] == 10
     assert an_data["total_surveys"] == 5
     assert len(an_data["by_district"]) == 15
-    assert len(an_data["by_category"]) == 6
+    assert len(an_data["by_category"]) == 8
     assert sum(c["ideas_count"] for c in an_data["by_category"]) == an_data["total_ideas"]
     funnel = an_data["moderation_funnel"]
     for key in (

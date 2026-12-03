@@ -34,6 +34,9 @@ from app.schemas import (
     IdeaMapPinOut,
     IdeaOut,
     IdeaPhotoOut,
+    IdeaVoteIn,
+    IdeaVoteOut,
+    IdeaVoteType,
     LeaderboardRowOut,
     MarkDecisionsSeenIn,
     MarkDecisionsSeenOut,
@@ -96,15 +99,17 @@ async def build_idea_out(
     current_user: User | None = None,
     include_report: bool = False,
 ) -> IdeaOut:
-    supported = False
+    my_vote: str | None = None
     if current_user and not current_user.is_blocked:
         sup = await db.execute(
-            select(IdeaSupport.id).where(
+            select(IdeaSupport.vote_type).where(
                 IdeaSupport.idea_id == idea.id,
                 IdeaSupport.phone_normalized == current_user.phone_normalized,
             )
         )
-        supported = sup.scalar_one_or_none() is not None
+        raw_vote = sup.scalar_one_or_none()
+        if raw_vote in ("for", "against"):
+            my_vote = raw_vote
 
     linked_survey_id = (
         await db.execute(select(Survey.id).where(Survey.idea_id == idea.id).order_by(Survey.id))
@@ -165,7 +170,9 @@ async def build_idea_out(
         before_photo_url=idea.before_photo_url,
         after_photo_url=idea.after_photo_url,
         support_count=idea.support_count,
-        supported_by_me=supported,
+        against_count=idea.against_count or 0,
+        supported_by_me=(my_vote == "for"),
+        my_vote=my_vote,
         linked_survey_id=linked_survey_id,
         photos=[
             IdeaPhotoOut(
@@ -518,31 +525,85 @@ async def get_idea_detail(
     )
 
 
-@router.post("/ideas/{idea_id}/support", dependencies=[Depends(enforce_ip_rate_limit)])
+def _apply_idea_vote_transition(
+    idea: Idea,
+    existing: IdeaSupport | None,
+    phone_normalized: str,
+    desired_vote: IdeaVoteType,
+    db: AsyncSession,
+) -> bool:
+    if existing is None:
+        db.add(
+            IdeaSupport(
+                idea_id=idea.id,
+                phone_normalized=phone_normalized,
+                vote_type=desired_vote,
+            )
+        )
+        if desired_vote == "for":
+            idea.support_count = (idea.support_count or 0) + 1
+        else:
+            idea.against_count = (idea.against_count or 0) + 1
+        return True
+    if existing.vote_type == desired_vote:
+        return False
+    if existing.vote_type == "for":
+        idea.support_count = max(0, (idea.support_count or 0) - 1)
+        idea.against_count = (idea.against_count or 0) + 1
+    else:
+        idea.against_count = max(0, (idea.against_count or 0) - 1)
+        idea.support_count = (idea.support_count or 0) + 1
+    existing.vote_type = desired_vote
+    return True
+
+
+@router.post(
+    "/ideas/{idea_id}/support",
+    response_model=IdeaVoteOut,
+    dependencies=[Depends(enforce_ip_rate_limit)],
+)
 async def support_idea(
     idea_id: int,
+    payload: IdeaVoteIn | None = Body(default=None),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    idea = (await db.execute(select(Idea).where(Idea.id == idea_id))).scalar_one_or_none()
-    if idea is None or idea.status not in PUBLIC_IDEA_STATUSES:
-        raise HTTPException(status_code=404, detail="Инициатива не найдена.")
+    desired_vote: IdeaVoteType = payload.vote_type if payload is not None else "for"
+    user_phone = current_user.phone_normalized
+    idea: Idea | None = None
 
-    existing = (
-        await db.execute(
-            select(IdeaSupport).where(
-                IdeaSupport.idea_id == idea_id,
-                IdeaSupport.phone_normalized == current_user.phone_normalized,
+    for attempt in range(2):
+        idea = (await db.execute(select(Idea).where(Idea.id == idea_id))).scalar_one_or_none()
+        if idea is None or idea.status not in PUBLIC_IDEA_STATUSES:
+            raise HTTPException(status_code=404, detail="Инициатива не найдена.")
+
+        existing = (
+            await db.execute(
+                select(IdeaSupport).where(
+                    IdeaSupport.idea_id == idea_id,
+                    IdeaSupport.phone_normalized == user_phone,
+                )
             )
-        )
-    ).scalar_one_or_none()
-    if existing:
-        return {"idea_id": idea_id, "support_count": idea.support_count, "supported_by_me": True}
+        ).scalar_one_or_none()
 
-    db.add(IdeaSupport(idea_id=idea_id, phone_normalized=current_user.phone_normalized))
-    idea.support_count += 1
-    await db.commit()
-    return {"idea_id": idea_id, "support_count": idea.support_count, "supported_by_me": True}
+        if not _apply_idea_vote_transition(idea, existing, user_phone, desired_vote, db):
+            break
+        try:
+            await db.commit()
+            break
+        except IntegrityError:
+            await db.rollback()
+            if attempt == 1:
+                raise
+
+    assert idea is not None
+    return IdeaVoteOut(
+        idea_id=idea_id,
+        support_count=idea.support_count or 0,
+        against_count=idea.against_count or 0,
+        supported_by_me=(desired_vote == "for"),
+        my_vote=desired_vote,
+    )
 
 
 @router.post(

@@ -7,6 +7,7 @@ from PIL import Image
 from sqlalchemy import func, select
 
 from app.config import settings
+from app.llm_adapter import CANONICAL_CATEGORIES
 from app.models import Comment, District, Idea, IdeaPhoto, IdeaSupport, Survey, SurveyOption, User, Vote, VoteAuditAttempt
 from app.moderation import haversine_meters
 from app.points import award_points
@@ -461,12 +462,14 @@ async def test_seed_15_districts_15_initiatives_map_and_cascade(client, test_ses
     assert len(districts) == 15
     assert all(d["label"] and d["label_sah"] for d in districts)
 
-    # 15 seeded initiatives spanning ALL 15 districts with real Yakutsk coordinates
+    # 16 seeded initiatives spanning ALL 15 districts and ALL 8 categories with real Yakutsk coordinates
     async with test_session_factory() as db:
         all_ideas = (await db.execute(select(Idea).order_by(Idea.id))).scalars().all()
-        assert len(all_ideas) == 15
+        assert len(all_ideas) == 16
         covered_districts = {i.district_id for i in all_ideas}
         assert covered_districts == set(range(1, 16))
+        covered_categories = {i.category for i in all_ideas}
+        assert covered_categories == set(CANONICAL_CATEGORIES)
         assert all(i.latitude is not None and i.longitude is not None for i in all_ideas)
         assert all(61.5 <= float(i.latitude) <= 62.6 and 129.0 <= float(i.longitude) <= 130.5 for i in all_ideas)
         assert all(i.title_sah and i.description_sah for i in all_ideas)
@@ -480,7 +483,7 @@ async def test_seed_15_districts_15_initiatives_map_and_cascade(client, test_ses
     map_resp = await client.get("/api/ideas/map")
     assert map_resp.status_code == 200
     pins = map_resp.json()
-    assert len(pins) == 14  # 15 seeded minus 1 pending_moderation
+    assert len(pins) == 15  # 16 seeded minus 1 pending_moderation
     assert all(p["latitude"] is not None and p["longitude"] is not None for p in pins)
 
     # Unicode search works on Cyrillic

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, MapPin, MessageSquare, Send, ThumbsUp } from "lucide-react";
+import { MapPin, MessageSquare, Send, ThumbsDown, ThumbsUp } from "lucide-react";
 import {
   ApiError,
   createComment,
@@ -11,6 +11,7 @@ import {
   mediaUrl,
   supportIdea,
   type IdeaDetailOut,
+  type IdeaVoteType,
   type SurveyOut,
 } from "@/lib/api";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -57,6 +58,7 @@ export function IdeaDetailPanel({
   const [commentBody, setCommentBody] = useState("");
   const [commentStatus, setCommentStatus] = useState<Notice | null>(null);
   const [commentBusy, setCommentBusy] = useState(false);
+  const [voteBusy, setVoteBusy] = useState(false);
   const [supportNotice, setSupportNotice] = useState<string | null>(null);
 
   const unreadCountRef = useRef(user?.unread_decisions_count ?? 0);
@@ -121,16 +123,23 @@ export function IdeaDetailPanel({
     };
   }, [onIdeaUpdated]);
 
-  async function handleSupport() {
+  async function handleVote(voteType: IdeaVoteType) {
     if (!idea) return;
     if (!user) {
       setSupportNotice(t(lang, "ideaLoginToSupport"));
       return;
     }
     setSupportNotice(null);
+    setVoteBusy(true);
     try {
-      const res = await supportIdea(idea.id);
-      setIdea({ ...idea, support_count: res.support_count, supported_by_me: res.supported_by_me });
+      const res = await supportIdea(idea.id, voteType);
+      setIdea({
+        ...idea,
+        support_count: res.support_count,
+        against_count: res.against_count,
+        supported_by_me: res.supported_by_me,
+        my_vote: res.my_vote,
+      });
       onIdeaUpdated?.();
     } catch (err) {
       if (isBlockedError(err)) {
@@ -139,6 +148,8 @@ export function IdeaDetailPanel({
         return;
       }
       setSupportNotice(formatUserError(err, lang, "support"));
+    } finally {
+      setVoteBusy(false);
     }
   }
 
@@ -378,23 +389,56 @@ export function IdeaDetailPanel({
           </div>
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-yak-border bg-yak-bg p-3.5">
-              <span className="text-base text-yak-text">{tf(lang, "ideaSupporters", { n: idea.support_count })}</span>
-              <button
-                type="button"
-                disabled={idea.supported_by_me}
-                onClick={handleSupport}
-                aria-pressed={idea.supported_by_me}
-                className={`yak-button ${
-                  idea.supported_by_me
-                    ? "border-yak-success bg-yak-success-bg text-yak-success disabled:cursor-default disabled:opacity-100"
-                    : "yak-button--primary"
-                }`}
-              >
-                {idea.supported_by_me ? <CheckCircle2 size={18} aria-hidden /> : <ThumbsUp size={18} aria-hidden />}
-                <span>{idea.supported_by_me ? t(lang, "supportedBtn") : t(lang, "supportBtn")}</span>
-              </button>
-            </div>
+            {(() => {
+              const myVote: IdeaVoteType | null = idea.my_vote ?? (idea.supported_by_me ? "for" : null);
+              const againstCount = idea.against_count ?? 0;
+              const totalVotes = idea.support_count + againstCount;
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-yak-border bg-yak-bg p-3.5">
+                  <span className="text-base text-yak-text">
+                    {tf(lang, "voteTotalCountLabel", {
+                      n: totalVotes,
+                      forCount: idea.support_count,
+                      againstCount,
+                    })}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={voteBusy || myVote === "for"}
+                      onClick={() => handleVote("for")}
+                      aria-pressed={myVote === "for"}
+                      className={`yak-button ${
+                        myVote === "for"
+                          ? "yak-button--primary disabled:cursor-default disabled:opacity-100"
+                          : "yak-button--secondary"
+                      }`}
+                    >
+                      <ThumbsUp size={18} aria-hidden />
+                      <span>
+                        {t(lang, "voteFor")} · {idea.support_count}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={voteBusy || myVote === "against"}
+                      onClick={() => handleVote("against")}
+                      aria-pressed={myVote === "against"}
+                      className={`yak-button ${
+                        myVote === "against"
+                          ? "yak-button--primary disabled:cursor-default disabled:opacity-100"
+                          : "yak-button--secondary"
+                      }`}
+                    >
+                      <ThumbsDown size={18} aria-hidden />
+                      <span>
+                        {t(lang, "voteAgainst")} · {againstCount}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
             {supportNotice && (
               <p role="alert" className={`rounded-lg border p-3 text-base font-semibold ${NOTICE_STYLE.error}`}>
                 {supportNotice}

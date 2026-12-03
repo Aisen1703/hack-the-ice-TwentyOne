@@ -5,16 +5,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  Briefcase,
   Bus,
   CheckCircle2,
-  Construction,
-  HeartHandshake,
-  House,
+  Dumbbell,
   Leaf,
   Lightbulb,
   MapPin,
+  Route,
+  Trash2,
   Trees,
+  Users,
   Vote,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 import { PageShell } from "./PageShell";
@@ -23,20 +26,23 @@ import { IdeaVoteCard } from "./IdeaVoteCard";
 import { DistrictMap } from "./DistrictMap";
 import { StatusBadge } from "./StatusBadge";
 import { StateNotice } from "./StateNotice";
+import { YakutskCrystalWatermark } from "./YakutskShieldLogo";
 import {
   fetchDistricts,
   fetchIdeas,
   fetchIdeasMap,
   fetchResults,
   fetchSurveys,
+  mediaUrl,
   supportIdea,
   type DistrictOut,
   type IdeaMapPinOut,
   type IdeaOut,
+  type IdeaVoteType,
   type SurveyOut,
 } from "@/lib/api";
-import { formatUserError } from "@/lib/errors";
-import { CATEGORIES, pickLang, t, tf, type CategoryMeta } from "@/lib/i18n";
+import { formatUserError, isBlockedError } from "@/lib/errors";
+import { CATEGORIES, categoryLabel, pickLang, t, tf, type CategoryMeta } from "@/lib/i18n";
 import { formatYakutskDate } from "@/lib/voting-dates";
 import { useAccessibility } from "@/providers/AccessibilityProvider";
 import { useApp } from "@/providers/AppProvider";
@@ -54,20 +60,40 @@ const settle = <T,>(r: PromiseSettledResult<T>): Settled<T> =>
   r.status === "fulfilled" ? { ok: true, value: r.value } : { ok: false, reason: r.reason };
 
 const SPHERE_ICONS: Record<CategoryMeta["code"], LucideIcon> = {
-  roads: Construction,
+  housing: Zap,
   transport: Bus,
+  roads: Route,
   improvement: Trees,
-  housing: House,
-  social: HeartHandshake,
+  social: Users,
+  business: Briefcase,
   ecology: Leaf,
+  sport: Dumbbell,
 };
 const HIDDEN_IDEA_STATUSES = new Set(["pending_moderation", "rejected", "merged"]);
+const FIGMA_RESULT_FALLBACKS = [
+  "/images/result-park-figma.jpg",
+  "/images/result-sidewalk-figma.jpg",
+  "/images/result-busstop-figma.jpg",
+];
 
-function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+function Section({
+  title,
+  subtitle,
+  action,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 className="yak-section-title">{title}</h2>
+        <div className="min-w-0 space-y-1">
+          <h2 className="yak-section-title">{title}</h2>
+          {subtitle && <p className="text-base text-yak-text-2">{subtitle}</p>}
+        </div>
         {action}
       </div>
       {children}
@@ -86,12 +112,17 @@ function MoreLink({ href, children }: { href: string; children: ReactNode }) {
 
 export function HomeClient() {
   const router = useRouter();
-  const { lang, user, authReady } = useApp();
+  const { lang, user, authReady, notifyBlockedSession } = useApp();
   const a11y = useAccessibility();
   const bigFont = a11y.enabled && a11y.fontSize > 100;
+
   const [data, setData] = useState<HomeData | null>(null);
   const [supportingId, setSupportingId] = useState<number | null>(null);
   const [supportError, setSupportError] = useState<string | null>(null);
+
+  const [mapCategory, setMapCategory] = useState<string>("all");
+  const [mapDistrictId, setMapDistrictId] = useState<string>("all");
+  const [selectedPinId, setSelectedPinId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setData(null);
@@ -111,7 +142,7 @@ export function HomeClient() {
     });
   }, []);
 
-  // Reload when auth is known / changes: already_voted and supported_by_me depend on the session.
+  // Reload when auth is known / changes: already_voted and my_vote depend on the session.
   useEffect(() => {
     if (authReady) load();
   }, [authReady, user?.id, load]);
@@ -124,7 +155,7 @@ export function HomeClient() {
     );
   }
 
-  async function handleSupport(ideaId: number) {
+  async function handleVote(ideaId: number, voteType: IdeaVoteType) {
     if (!user) {
       router.push("/login?next=/");
       return;
@@ -132,7 +163,7 @@ export function HomeClient() {
     setSupportError(null);
     setSupportingId(ideaId);
     try {
-      const res = await supportIdea(ideaId);
+      const res = await supportIdea(ideaId, voteType);
       setData((d) =>
         d && d.ideas.ok
           ? {
@@ -140,13 +171,25 @@ export function HomeClient() {
               ideas: {
                 ok: true,
                 value: d.ideas.value.map((i) =>
-                  i.id === ideaId ? { ...i, support_count: res.support_count, supported_by_me: res.supported_by_me } : i
+                  i.id === ideaId
+                    ? {
+                        ...i,
+                        support_count: res.support_count,
+                        against_count: res.against_count,
+                        supported_by_me: res.supported_by_me,
+                        my_vote: res.my_vote,
+                      }
+                    : i
                 ),
               },
             }
           : d
       );
     } catch (err) {
+      if (isBlockedError(err)) {
+        notifyBlockedSession(err);
+        return;
+      }
       setSupportError(formatUserError(err, lang, "support"));
     } finally {
       setSupportingId(null);
@@ -170,126 +213,154 @@ export function HomeClient() {
   const mainSurvey =
     surveys.find((s) => s.is_protected) ?? surveys.find((s) => s.id === 1) ?? surveys.find((s) => s.status === "active");
   const ideas = data?.ideas.ok ? data.ideas.value.filter((i) => !HIDDEN_IDEA_STATUSES.has(i.status)) : [];
-  const topIdeas = [...ideas].sort((a, b) => b.support_count - a.support_count).slice(0, 4);
-  const results = data?.results.ok ? data.results.value.filter((r) => r.id !== mainSurvey?.id).slice(0, 3) : [];
-  const pins = data?.pins.ok ? data.pins.value : [];
+  const topIdeas = [...ideas]
+    .sort((a, b) => b.support_count + (b.against_count ?? 0) - (a.support_count + (a.against_count ?? 0)))
+    .slice(0, 3);
+
+  const rawResults = data?.results.ok ? data.results.value : [];
+  const realizedCards = [...rawResults]
+    .sort((a, b) => Number(b.implementation_status === "completed") - Number(a.implementation_status === "completed"))
+    .slice(0, 3);
+
+  const districts = data?.districts.ok ? data.districts.value : [];
+  const allPins = data?.pins.ok ? data.pins.value : [];
+  const filteredPins = allPins.filter((p) => {
+    if (mapCategory !== "all" && p.category !== mapCategory) return false;
+    if (mapDistrictId !== "all" && String(p.district_id) !== mapDistrictId) return false;
+    return true;
+  });
+  const activePin =
+    filteredPins.find((p) => p.id === selectedPinId) ?? filteredPins[0] ?? null;
+
   const stats = [
     { Icon: Lightbulb, value: ideas.length, label: t(lang, "homeStatIdeas") },
     { Icon: Vote, value: surveys.reduce((sum, s) => sum + s.total_votes, 0), label: t(lang, "homeStatVotes") },
     {
       Icon: CheckCircle2,
-      value: data?.results.ok ? data.results.value.filter((r) => r.implementation_status === "completed").length : 0,
+      value: rawResults.filter((r) => r.implementation_status === "completed").length,
       label: t(lang, "homeStatDone"),
     },
     // Owner decision: districts instead of "active residents" so the showcase never shows a bare 0.
-    { Icon: MapPin, value: (data?.districts.ok && data.districts.value.length) || 15, label: t(lang, "homeStatDistricts") },
-  ];
-  const steps = [
-    { n: "01", title: t(lang, "homeStep1Title"), text: t(lang, "homeStep1Text"), href: "/propose", cta: t(lang, "navProposeShort") },
-    { n: "02", title: t(lang, "homeStep2Title"), text: t(lang, "homeStep2Text"), href: "/votes", cta: t(lang, "heroCtaVotes") },
-    { n: "03", title: t(lang, "homeStep3Title"), text: t(lang, "homeStep3Text"), href: "/results", cta: t(lang, "homeResultsAll") },
+    { Icon: MapPin, value: districts.length || 15, label: t(lang, "homeStatDistricts") },
   ];
 
   return (
     <PageShell>
-      <div className="yak-container space-y-14 py-6 sm:py-8">
-        {/* Hero */}
-        <section className="yak-hero px-6 py-10 sm:px-10 sm:py-14 lg:px-14">
-          <div
-            aria-hidden
+      {/* 1. Panoramic Hero */}
+      <div className="yak-container pb-4 pt-6">
+        <section className="yak-hero-card flex min-h-[460px] items-center rounded-xl lg:min-h-[540px]">
+          <img
+            src="/images/hero-yakutsk-figma.jpg"
+            alt=""
+            aria-hidden="true"
             data-decorative-media="true"
-            className="yak-ornament absolute inset-y-0 right-0 hidden w-1/2 md:block"
+            className="absolute inset-0 h-full w-full object-cover"
           />
-          <div aria-hidden data-decorative-media="true" className="yak-ornament absolute inset-x-0 bottom-0 h-12 md:hidden" />
-          <div className="relative max-w-3xl space-y-5">
-            <p className="text-base font-semibold text-white/85">{t(lang, "heroEyebrow")}</p>
-            <h1 className="text-[1.625rem] font-extrabold leading-8 break-words sm:text-[2.75rem] sm:leading-[3.25rem]">
+          <div aria-hidden="true" data-decorative-media="true" className="yak-hero-overlay absolute inset-0" />
+          <div className="relative z-10 max-w-3xl space-y-5 px-6 py-12 sm:px-12 lg:px-14">
+            <p className="text-xs font-semibold uppercase tracking-widest text-white/90 sm:text-sm">
+              {t(lang, "heroKicker")}
+            </p>
+            <h1 className="max-w-3xl text-3xl font-bold leading-[1.12] text-white break-words sm:text-4xl lg:text-[48px]">
               {t(lang, "heroTitle")}
             </h1>
-            <p className="max-w-2xl text-lg text-white/90">{t(lang, "heroDesc")}</p>
-            <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:flex-wrap">
-              <Link href="/propose" className="yak-button yak-button--white px-6 text-lg">
-                <Lightbulb size={20} aria-hidden />
+            <p className="text-base font-medium text-white/90 sm:text-lg">{t(lang, "heroTrustLine")}</p>
+            <div className="pt-2">
+              <Link
+                href="/propose"
+                className="yak-button yak-button--primary min-w-[260px] rounded-md px-7 text-base sm:text-lg"
+              >
                 {t(lang, "heroCtaPropose")}
-              </Link>
-              <Link href="/votes" className="yak-button yak-button--on-dark px-6 text-lg">
-                {t(lang, "heroCtaVotes")}
               </Link>
             </div>
           </div>
         </section>
+      </div>
 
-        {/* Voting: protected survey #1 + results and decisions */}
+      {/* 2. 4 Large Blue Statistics (no card borders, pure white background) */}
+      <section className="yak-container py-12 lg:py-16" aria-label={t(lang, "homeStatsTitle")}>
+        <div className="grid items-center gap-8 lg:grid-cols-12">
+          <p className="text-lg leading-snug text-yak-text lg:col-span-4">{t(lang, "homeStatsIntro")}</p>
+          <div className={`grid grid-cols-2 gap-6 lg:col-span-8 ${bigFont ? "sm:grid-cols-2" : "sm:grid-cols-4"}`}>
+            {stats.map(({ Icon, value, label }) =>
+              !data ? (
+                <div key={label} className="yak-skeleton h-[104px]" />
+              ) : (
+                <div key={label} className="flex flex-col items-center gap-2 text-center">
+                  <Icon size={20} aria-hidden className="text-yak-text" />
+                  <p className="text-4xl font-extrabold leading-none text-yak-primary lg:text-[46px]">
+                    {value.toLocaleString("ru-RU")}
+                  </p>
+                  <p className="text-sm text-yak-text-2 break-words">{label}</p>
+                </div>
+              )
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Pinned Protected Survey #1 (Q2=B: directly under 4 stats, above 8 spheres) */}
+      <section className="yak-container pb-12">
         <Section title={t(lang, "homeVotingTitle")} action={<MoreLink href="/votes">{t(lang, "surveysSectionTitle")}</MoreLink>}>
           {!data ? (
-            <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
-              <div className="yak-skeleton h-[440px]" />
-              <div className="yak-skeleton h-[440px]" />
-            </div>
+            <div className="yak-skeleton h-[340px]" />
+          ) : !data.surveys.ok ? (
+            errorNotice(data.surveys.reason)
+          ) : mainSurvey ? (
+            <SurveyCard key={mainSurvey.id} survey={mainSurvey} onUpdated={updateSurvey} />
           ) : (
-            <div className="grid items-start gap-5 lg:grid-cols-[3fr_2fr]">
-              {!data.surveys.ok ? (
-                errorNotice(data.surveys.reason)
-              ) : mainSurvey ? (
-                <SurveyCard key={mainSurvey.id} survey={mainSurvey} onUpdated={updateSurvey} />
-              ) : (
-                <StateNotice variant="empty" title={t(lang, "stateEmptyTitle")} text={t(lang, "homeVotingEmpty")} />
-              )}
-
-              <aside className="yak-card flex flex-col gap-4 p-5 sm:p-6">
-                <h3 className="text-xl font-bold text-yak-text">{t(lang, "homeResultsTitle")}</h3>
-                {!data.results.ok ? (
-                  <p role="alert" className="text-base text-yak-danger">{formatUserError(data.results.reason, lang)}</p>
-                ) : results.length === 0 ? (
-                  <p className="text-base text-yak-text-2">{t(lang, "homeResultsEmpty")}</p>
-                ) : (
-                  <ul className="flex flex-col divide-y divide-yak-border">
-                    {results.map((r) => {
-                      const top = [...r.options].sort((a, b) => b.percent - a.percent)[0];
-                      return (
-                        <li key={r.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
-                          {r.implementation_status && <StatusBadge status={r.implementation_status} />}
-                          <p className="line-clamp-2 text-base font-semibold text-yak-text break-words">
-                            {pickLang(lang, r.question, r.question_sah)}
-                          </p>
-                          {top && (
-                            <div className="space-y-1">
-                              <div className="flex items-start justify-between gap-2 text-sm">
-                                <span className="min-w-0 text-yak-text-2 break-words">{pickLang(lang, top.text, top.text_sah)}</span>
-                                <span className="shrink-0 font-bold text-yak-primary">{top.percent}%</span>
-                              </div>
-                              <div className="yak-bar" aria-hidden>
-                                <div className="yak-bar-fill" style={{ width: `${Math.min(100, top.percent)}%` }} />
-                              </div>
-                            </div>
-                          )}
-                          <p className="text-sm text-yak-text-2">
-                            {tf(lang, "surveyTotalVotes", { n: r.total_votes })} · {formatYakutskDate(r.ends_at)}
-                          </p>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-                <div className="mt-auto">
-                  <MoreLink href="/results">{t(lang, "homeResultsAll")}</MoreLink>
-                </div>
-              </aside>
-            </div>
+            <StateNotice variant="empty" title={t(lang, "stateEmptyTitle")} text={t(lang, "homeVotingEmpty")} />
           )}
         </Section>
+      </section>
 
-        {/* Citizen initiatives 2x2 */}
-        <Section title={t(lang, "homeIdeasTitle")} action={<MoreLink href="/votes">{t(lang, "homeIdeasAll")}</MoreLink>}>
+      {/* 4. 8 Urban Spheres 4x2 */}
+      <section className="relative overflow-hidden bg-yak-band-bg py-14 lg:py-16">
+        <YakutskCrystalWatermark className="absolute -bottom-16 -left-16 h-[380px] w-auto" />
+        <div className="yak-container relative">
+          <h2 className="mb-8 text-2xl font-bold text-yak-text lg:text-[32px]">{t(lang, "homeSpheresHeading")}</h2>
+          <div className={`grid grid-cols-1 gap-5 sm:grid-cols-2 ${bigFont ? "lg:grid-cols-2" : "lg:grid-cols-4"}`}>
+            {CATEGORIES.map((c) => {
+              const Icon = SPHERE_ICONS[c.code];
+              return (
+                <Link
+                  key={c.code}
+                  href={`/votes?category=${c.code}`}
+                  className="group flex flex-col gap-3 rounded-xl border border-yak-border bg-yak-surface p-6 no-underline transition-colors hover:border-yak-primary/50"
+                >
+                  <Icon size={24} aria-hidden className="shrink-0 text-yak-primary" />
+                  <span className="text-lg font-bold text-yak-text break-words group-hover:text-yak-primary">
+                    {lang === "sah" ? c.sah : c.ru}
+                  </span>
+                  <span className="text-sm leading-relaxed text-yak-text-2">
+                    {lang === "sah" ? c.descSah : c.descRu}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Citizen Ideas Assessment (up to 3 wide cards with За / Против) */}
+      <section className="yak-container py-14">
+        <Section
+          title={t(lang, "homeIdeasHeading")}
+          action={
+            <Link href="/votes" className="yak-button yak-button--secondary rounded-md border-yak-primary text-yak-primary">
+              {t(lang, "homeIdeasViewAll")}
+            </Link>
+          }
+        >
           {supportError && (
             <p role="alert" className="rounded-lg border border-yak-warning/40 bg-yak-warning-bg p-3 text-base font-semibold text-yak-warning">
               {supportError}
             </p>
           )}
           {!data ? (
-            <div className="grid gap-5 md:grid-cols-2">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="yak-skeleton h-[280px]" />
+            <div className="space-y-4">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="yak-skeleton h-[180px]" />
               ))}
             </div>
           ) : !data.ideas.ok ? (
@@ -300,139 +371,256 @@ export function HomeClient() {
               title={t(lang, "homeIdeasEmptyTitle")}
               text={t(lang, "homeIdeasEmptyText")}
               action={
-                <Link href="/propose" className="yak-button yak-button--primary">
+                <Link href="/propose" className="yak-button yak-button--primary rounded-md">
                   {t(lang, "navProposeShort")}
                 </Link>
               }
             />
           ) : (
-            <div className="grid gap-5 md:grid-cols-2">
+            <div className="space-y-4">
               {topIdeas.map((idea) => (
                 <IdeaVoteCard
                   key={idea.id}
                   idea={idea}
                   supporting={supportingId === idea.id}
-                  onSupport={handleSupport}
+                  onVote={handleVote}
                   onOpenDetail={(id) => router.push(`/votes?idea=${id}`)}
                 />
               ))}
             </div>
           )}
         </Section>
+      </section>
 
-        {/* Together we change Yakutsk: 4 counters */}
-        <Section title={t(lang, "homeStatsTitle")}>
-          <div className={`grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 ${bigFont ? "lg:grid-cols-2" : "lg:grid-cols-4"}`}>
-            {stats.map(({ Icon, value, label }) =>
-              !data ? (
-                <div key={label} className="yak-skeleton h-[136px]" />
-              ) : (
-                <div key={label} className="yak-card flex items-center gap-4 p-5">
-                  <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-yak-primary-50 text-yak-primary">
-                    <Icon size={24} />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[2rem] font-extrabold leading-10 text-yak-text">{value.toLocaleString("ru-RU")}</p>
-                    <p className="text-base text-yak-text-2 break-words">{label}</p>
-                  </div>
-                </div>
-              )
+      {/* 6. Yakutsk Project Map with filters, list, and selected card */}
+      <section className="bg-yak-band-bg py-14">
+        <div className="yak-container space-y-6">
+          <Section
+            title={t(lang, "homeMapTitle")}
+            subtitle={t(lang, "homeMapSubtitle")}
+            action={
+              <Link href="/results" className="yak-button yak-button--secondary rounded-md border-yak-primary text-yak-primary">
+                {t(lang, "homeMapAllResults")}
+              </Link>
+            }
+          >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto]">
+              <select
+                aria-label={t(lang, "proposeCategory")}
+                value={mapCategory}
+                onChange={(e) => setMapCategory(e.target.value)}
+                className="yak-field text-base"
+              >
+                <option value="all">{t(lang, "allCategories")}</option>
+                {CATEGORIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {lang === "sah" ? c.sah : c.ru}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label={t(lang, "proposeDistrict")}
+                value={mapDistrictId}
+                onChange={(e) => setMapDistrictId(e.target.value)}
+                className="yak-field text-base"
+              >
+                <option value="all">{t(lang, "allDistricts")}</option>
+                {districts.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {pickLang(lang, d.label, d.label_sah)}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                aria-label={t(lang, "resetFilters")}
+                title={t(lang, "resetFilters")}
+                onClick={() => {
+                  setMapCategory("all");
+                  setMapDistrictId("all");
+                  setSelectedPinId(null);
+                }}
+                className="yak-button yak-button--ghost w-full rounded-md sm:w-12 sm:px-0"
+              >
+                <Trash2 size={18} aria-hidden />
+              </button>
+            </div>
+
+            {data?.pins.ok && (
+              <p className="text-sm text-yak-text-2">
+                {tf(lang, "homeMapProjectsCount", { n: filteredPins.length })}
+              </p>
             )}
-          </div>
-        </Section>
 
-        {/* Spheres 3x2 */}
-        <Section title={t(lang, "homeSpheresTitle")}>
-          <p className="-mt-2 text-lg text-yak-text-2">{t(lang, "homeSpheresDesc")}</p>
-          <div className={`grid gap-4 sm:grid-cols-2 ${bigFont ? "lg:grid-cols-2" : "lg:grid-cols-3"}`}>
-            {CATEGORIES.map((c) => {
-              const Icon = SPHERE_ICONS[c.code];
-              return (
-                <Link
-                  key={c.code}
-                  href={`/votes?category=${c.code}`}
-                  className="yak-card yak-card--interactive group relative flex flex-col items-start gap-3 p-5 no-underline sm:flex-row sm:gap-4"
-                >
-                  <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-yak-primary-50 text-yak-primary">
-                    <Icon size={24} />
-                  </span>
-                  <span className="min-w-0 flex-1 space-y-1 self-stretch">
-                    <span className="block pr-8 text-lg font-bold text-yak-text break-words group-hover:text-yak-primary sm:pr-0">
-                      {lang === "sah" ? c.sah : c.ru}
-                    </span>
-                    <span className="block text-base text-yak-text-2">{lang === "sah" ? c.descSah : c.descRu}</span>
-                  </span>
-                  <ArrowRight size={20} aria-hidden className="absolute right-5 top-5 shrink-0 text-yak-primary sm:static sm:mt-1" />
-                </Link>
-              );
-            })}
-          </div>
-        </Section>
+            {!data ? (
+              <div className="yak-skeleton h-[460px]" />
+            ) : !data.pins.ok ? (
+              errorNotice(data.pins.reason)
+            ) : (
+              <div className="grid items-start gap-6 lg:grid-cols-12">
+                <div className="space-y-4 lg:col-span-8">
+                  <div className="overflow-hidden rounded-xl border border-yak-border bg-yak-surface">
+                    <DistrictMap
+                      pins={filteredPins}
+                      selectedId={activePin?.id ?? null}
+                      onSelect={(pin) => setSelectedPinId(pin.id)}
+                      districts={districts}
+                      className="h-[300px] sm:h-[440px]"
+                    />
+                  </div>
+                  <p className="text-xs text-yak-text-2">{t(lang, "homeMapHint")}</p>
 
-        {/* Map preview */}
-        <Section title={t(lang, "homeMapTitle")} action={<MoreLink href="/map">{t(lang, "homeMapOpen")}</MoreLink>}>
-          <p className="-mt-2 text-lg text-yak-text-2">{t(lang, "homeMapDesc")}</p>
+                  {activePin && (
+                    <div className="flex flex-col justify-between gap-3 rounded-xl border border-yak-border bg-yak-surface p-5 sm:flex-row sm:items-center">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-semibold text-yak-primary">
+                            {categoryLabel(lang, activePin.category)}
+                          </span>
+                          <StatusBadge status={activePin.status} />
+                        </div>
+                        <p className="text-base font-bold text-yak-text break-words">
+                          {pickLang(lang, activePin.title, activePin.title_sah)}
+                        </p>
+                        <p className="flex items-center gap-1 text-sm text-yak-text-2">
+                          <MapPin size={14} aria-hidden className="shrink-0" />
+                          <span>{pickLang(lang, activePin.district_label, activePin.district_label_sah)}</span>
+                        </p>
+                      </div>
+                      <Link
+                        href={`/votes?idea=${activePin.id}`}
+                        className="yak-button yak-button--secondary shrink-0 rounded-md text-sm"
+                      >
+                        {t(lang, "openDetails")}
+                      </Link>
+                    </div>
+                  )}
+                </div>
+
+                <aside className="flex flex-col gap-3 lg:col-span-4">
+                  <h3 className="text-lg font-bold text-yak-text">{t(lang, "homeMapPanelTitle")}</h3>
+                  {filteredPins.length === 0 ? (
+                    <p className="rounded-xl border border-yak-border bg-yak-surface p-4 text-base text-yak-text-2">
+                      {t(lang, "emptyList")}
+                    </p>
+                  ) : (
+                    <ul className="max-h-[440px] space-y-2.5 overflow-y-auto pr-1">
+                      {filteredPins.slice(0, 12).map((p) => {
+                        const selected = activePin?.id === p.id;
+                        return (
+                          <li key={p.id}>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedPinId(p.id)}
+                              className={`w-full cursor-pointer rounded-xl border bg-yak-surface p-4 text-left transition-colors ${
+                                selected
+                                  ? "border-yak-primary"
+                                  : "border-yak-border hover:border-yak-primary/50"
+                              }`}
+                            >
+                              <span className="block text-sm font-bold text-yak-text break-words">
+                                {pickLang(lang, p.title, p.title_sah)}
+                              </span>
+                              <span className="mt-1 block text-xs text-yak-text-2">
+                                {categoryLabel(lang, p.category)} ·{" "}
+                                {pickLang(lang, p.district_label, p.district_label_sah)}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                  <Link
+                    href="/map"
+                    className="yak-button yak-button--secondary mt-auto w-full rounded-md border-yak-primary text-yak-primary"
+                  >
+                    {t(lang, "homeMapAllBtn")}
+                  </Link>
+                </aside>
+              </div>
+            )}
+          </Section>
+        </div>
+      </section>
+
+      {/* 7. Realized in Yakutsk (up to 3 real cards from /api/results) */}
+      <section className="yak-container py-14">
+        <Section
+          title={t(lang, "homeRealizedTitle")}
+          subtitle={t(lang, "homeRealizedDesc")}
+          action={
+            <Link href="/results" className="yak-button yak-button--secondary rounded-md border-yak-primary text-yak-primary">
+              {t(lang, "homeResultsAll")}
+            </Link>
+          }
+        >
           {!data ? (
-            <div className="yak-skeleton h-[380px]" />
-          ) : !data.pins.ok ? (
-            errorNotice(data.pins.reason)
-          ) : (
-            <div className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]">
-              <DistrictMap
-                pins={pins}
-                districts={data.districts.ok ? data.districts.value : []}
-                onSelect={(pin) => router.push(`/votes?idea=${pin.id}`)}
-                className="h-[260px] sm:h-[380px]"
-              />
-              <aside className="yak-card flex flex-col gap-3 p-5">
-                <h3 className="text-lg font-bold text-yak-text">{t(lang, "homeMapListTitle")}</h3>
-                {pins.length === 0 ? (
-                  <p className="text-base text-yak-text-2">{t(lang, "homeIdeasEmptyText")}</p>
-                ) : (
-                  <ul className="flex flex-col divide-y divide-yak-border">
-                    {[...pins]
-                      .sort((a, b) => b.id - a.id)
-                      .slice(0, 4)
-                      .map((p) => (
-                        <li key={p.id} className="py-2.5 first:pt-0">
-                          <Link href={`/votes?idea=${p.id}`} className="group block space-y-1">
-                            <StatusBadge status={p.status} />
-                            <span className="line-clamp-2 block text-base font-semibold text-yak-text break-words group-hover:text-yak-primary">
-                              {pickLang(lang, p.title, p.title_sah)}
-                            </span>
-                            <span className="flex items-center gap-1 text-sm text-yak-text-2">
-                              <MapPin size={14} aria-hidden className="shrink-0" />
-                              {pickLang(lang, p.district_label, p.district_label_sah)}
-                            </span>
-                          </Link>
-                        </li>
-                      ))}
-                  </ul>
-                )}
-                <Link href="/map" className="yak-button yak-button--secondary mt-auto w-full">
-                  {t(lang, "homeMapOpen")}
+            <div className="grid gap-6 md:grid-cols-3">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="yak-skeleton h-[380px]" />
+              ))}
+            </div>
+          ) : !data.results.ok ? (
+            errorNotice(data.results.reason)
+          ) : realizedCards.length === 0 ? (
+            <StateNotice
+              variant="empty"
+              title={t(lang, "resultsEmptyTitle")}
+              text={t(lang, "homeResultsEmpty")}
+              action={
+                <Link href="/votes" className="yak-button yak-button--primary rounded-md">
+                  {t(lang, "resultsGoVotes")}
                 </Link>
-              </aside>
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+              {realizedCards.map((r, idx) => {
+                const photoUrl =
+                  mediaUrl(r.after_photo_url || r.before_photo_url) ||
+                  FIGMA_RESULT_FALLBACKS[idx % FIGMA_RESULT_FALLBACKS.length];
+                const cardTitle = pickLang(lang, r.question, r.question_sah);
+                const cardDesc = pickLang(
+                  lang,
+                  r.decision_text || r.description,
+                  r.decision_text_sah || r.description_sah
+                );
+                return (
+                  <article
+                    key={r.id}
+                    className="flex flex-col overflow-hidden rounded-xl border border-yak-border bg-yak-surface transition-shadow hover:shadow-yak-2"
+                  >
+                    <div className="h-[220px] w-full overflow-hidden bg-yak-primary-50">
+                      <img src={photoUrl} alt={cardTitle} className="h-full w-full object-cover" />
+                    </div>
+                    <div className="flex flex-1 flex-col gap-2.5 p-6">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-yak-primary">{categoryLabel(lang, r.category)}</span>
+                        <span className="text-yak-text-2">{formatYakutskDate(r.ends_at)}</span>
+                      </div>
+                      <h3 className="line-clamp-2 text-lg font-bold leading-snug text-yak-text break-words">
+                        {cardTitle}
+                      </h3>
+                      <p className="line-clamp-3 flex-1 text-sm leading-relaxed text-yak-text-2 break-words">
+                        {cardDesc}
+                      </p>
+                      <Link
+                        href="/results"
+                        className="mt-1 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-yak-primary hover:underline"
+                      >
+                        <span>{t(lang, "homeRealizedReadMore")}</span>
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
         </Section>
-
-        {/* Steps 01 / 02 / 03 */}
-        <Section title={t(lang, "homeStepsTitle")}>
-          <ol className="grid gap-4 md:grid-cols-3">
-            {steps.map((s) => (
-              <li key={s.n} className="yak-card flex flex-col gap-3 p-6">
-                <span aria-hidden className="text-[2.5rem] font-extrabold leading-none text-yak-primary">
-                  {s.n}
-                </span>
-                <h3 className="text-xl font-bold text-yak-text">{s.title}</h3>
-                <p className="flex-1 text-base text-yak-text-2">{s.text}</p>
-                <MoreLink href={s.href}>{s.cta}</MoreLink>
-              </li>
-            ))}
-          </ol>
-        </Section>
-      </div>
+      </section>
     </PageShell>
   );
 }

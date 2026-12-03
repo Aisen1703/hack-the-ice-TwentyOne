@@ -2025,7 +2025,7 @@ export default function ModeratorPage() {
                   </div>
                 </div>
 
-                {/* 6 categories + 3-layer moderation funnel */}
+                {/* 8 categories + 3-layer moderation funnel */}
                 <div className="grid gap-6 lg:grid-cols-2">
                   <div className="yak-card space-y-4 p-5">
                     <h3 className="text-lg font-bold text-yak-text">

@@ -469,21 +469,33 @@ async def merge_duplicate_idea(
         ).scalars().all()
     )
 
-    transferred = 0
+    transferred_for = 0
+    transferred_against = 0
     for sup in source_supports:
+        vtype = sup.vote_type if sup.vote_type in ("for", "against") else "for"
         if sup.phone_normalized not in existing_target_phones:
-            db.add(IdeaSupport(idea_id=target.id, phone_normalized=sup.phone_normalized))
+            db.add(
+                IdeaSupport(
+                    idea_id=target.id,
+                    phone_normalized=sup.phone_normalized,
+                    vote_type=vtype,
+                )
+            )
             existing_target_phones.add(sup.phone_normalized)
-            transferred += 1
+            if vtype == "against":
+                transferred_against += 1
+            else:
+                transferred_for += 1
         await db.delete(sup)
 
-    # Also add author's implicit support if not already counted on target
+    # Also add author's implicit support ("for") if not already counted on target
     if source.author_phone and source.author_phone not in existing_target_phones:
-        db.add(IdeaSupport(idea_id=target.id, phone_normalized=source.author_phone))
+        db.add(IdeaSupport(idea_id=target.id, phone_normalized=source.author_phone, vote_type="for"))
         existing_target_phones.add(source.author_phone)
-        transferred += 1
+        transferred_for += 1
 
-    target.support_count = (target.support_count or 0) + transferred
+    target.support_count = (target.support_count or 0) + transferred_for
+    target.against_count = (target.against_count or 0) + transferred_against
     source.duplicate_of_id = target.id
     source.status = "merged"
     source.rejection_reason = None
@@ -493,7 +505,8 @@ async def merge_duplicate_idea(
     report["merge_audit"] = {
         "merged_by_user_id": mod.id,
         "target_idea_id": target.id,
-        "transferred_supports": transferred,
+        "transferred_supports": transferred_for,
+        "transferred_against": transferred_against,
         "merged_at": datetime.now(timezone.utc).isoformat(),
     }
     source.moderation_report = report
@@ -502,8 +515,10 @@ async def merge_duplicate_idea(
     return ModeratorMergeOut(
         merged_idea_id=source.id,
         target_idea_id=target.id,
-        transferred_supports=transferred,
+        transferred_supports=transferred_for,
+        transferred_against=transferred_against,
         target_support_count=target.support_count,
+        target_against_count=target.against_count,
         status=source.status,
     )
 

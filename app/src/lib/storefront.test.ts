@@ -33,6 +33,20 @@ for (const lang of ["ru", "sah"] as const) {
 for (const c of i18n.CATEGORIES) {
   for (const v of [c.ru, c.sah, c.descRu, c.descSah]) check(!DEV_TOKENS.test(v), `CATEGORIES.${c.code}: "${v}"`);
 }
+const CANONICAL_CATEGORIES = [
+  "housing",
+  "transport",
+  "roads",
+  "improvement",
+  "social",
+  "business",
+  "ecology",
+  "sport",
+];
+check(i18n.CATEGORIES.length === 8, `CATEGORIES must have 8 spheres, got ${i18n.CATEGORIES.length}`);
+for (const code of CANONICAL_CATEGORIES) {
+  check(i18n.CATEGORIES.some((c) => c.code === code), `CATEGORIES missing canonical sphere "${code}"`);
+}
 for (const [k, v] of Object.entries(i18n.STATUS_LABELS)) {
   for (const s of [v.ru, v.sah]) check(!DEV_TOKENS.test(s), `STATUS_LABELS.${k}: "${s}"`);
 }
@@ -84,8 +98,29 @@ for (const reqKey of [
   "modAiModeTitle",
   "modAiModeLocalOnly",
   "modCheckLocalBadge",
+  "brandLogoSubtitle",
+  "heroKicker",
+  "heroTrustLine",
+  "voteFor",
+  "voteAgainst",
+  "votesTabAll",
+  "votesTabUnvoted",
+  "votesTabMyVotes",
+  "votesSortPopular",
+  "votesSortNewest",
+  "homeRealizedTitle",
+  "ratingSearchPlaceholder",
+  "footerBackToTop",
 ]) {
   check(Boolean(dict.ru[reqKey] && dict.sah[reqKey]), `DICT needs RU/SAH key ${reqKey}`);
+}
+
+const DEMO_FIGMA_PLACEHOLDER =
+  /(?:Демонстрационная версия|примеры данных|сохраняются только в этом браузере|ИИ-иллюстрации|Пример результата|не официальные новости)/i;
+for (const lang of ["ru", "sah"] as const) {
+  for (const [key, value] of Object.entries(dict[lang])) {
+    check(!DEMO_FIGMA_PLACEHOLDER.test(value), `DICT.${lang}.${key} contains Figma demo placeholder: "${value}"`);
+  }
 }
 
 // (2) All resident screens (Phase 1-3): no Cyrillic literals outside comments, all text goes through i18n.ts.
@@ -100,6 +135,8 @@ const I18N_SCREENS = [
   "components/HomeClient.tsx",
   "components/SiteHeader.tsx",
   "components/SiteFooter.tsx",
+  "components/YakutskShieldLogo.tsx",
+  "components/SectionHero.tsx",
   "components/PageShell.tsx",
   "components/DecisionNoticeBanner.tsx",
   "components/IdeaVoteCard.tsx",
@@ -159,6 +196,7 @@ for (const rel of ALIGNED_SCREENS) {
     if (text && /\p{L}/u.test(text) && !/^[\w:./-]+$/.test(text) && DEV_TOKENS.test(text)) fails.push(`${rel}: dev label in string "${text}"`);
   }
   src.split("\n").forEach((line, i) => check(!RAW_COLOUR.test(line), `${rel}:${i + 1} raw colour instead of yak-* token: ${line.trim()}`));
+  check(!DEMO_FIGMA_PLACEHOLDER.test(src), `${rel}: contains Figma demo placeholder text`);
 }
 
 // Tailwind v4: every .yak-* class lives in @layer components; unlayered rules may only be html[data-*] a11y overrides.

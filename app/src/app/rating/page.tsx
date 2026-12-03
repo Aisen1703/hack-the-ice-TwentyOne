@@ -2,12 +2,13 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Award, CheckCircle2, Info } from "lucide-react";
+import { CheckCircle2, Info, Search } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
+import { SectionHero } from "@/components/SectionHero";
 import { StateNotice } from "@/components/StateNotice";
 import { fetchDistricts, fetchLeaderboard, type DistrictOut, type LeaderboardRowOut } from "@/lib/api";
 import { useApp } from "@/providers/AppProvider";
-import { pickLang, t, type DictKey } from "@/lib/i18n";
+import { pickLang, t, tf, type DictKey } from "@/lib/i18n";
 import { formatUserError } from "@/lib/errors";
 
 // Point rules are enforced on the server; this is only the plain-language legend.
@@ -17,17 +18,19 @@ const FORMULA: { points: number; key: DictKey }[] = [
   { points: 25, key: "ratingPts25" },
   { points: 50, key: "ratingPts50" },
 ];
+type RatingSort = "points" | "ideas" | "votes";
 
 export default function RatingPage() {
   const { lang, user } = useApp();
   const [districts, setDistricts] = useState<DistrictOut[]>([]);
   const [districtId, setDistrictId] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [sortBy, setSortBy] = useState<RatingSort>("points");
   const [rows, setRows] = useState<LeaderboardRowOut[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
-    // The district filter falls back to "all 15 districts" if the list is unavailable.
     fetchDistricts().then(setDistricts).catch(() => {});
   }, []);
 
@@ -47,6 +50,18 @@ export default function RatingPage() {
     load();
   }, [load]);
 
+  const query = searchQuery.trim().toLowerCase();
+  const visibleRows = [...rows]
+    .filter((r) => !query || r.full_name.toLowerCase().includes(query) || r.masked_phone.toLowerCase().includes(query))
+    .sort((a, b) => {
+      if (sortBy === "ideas") return b.ideas_count - a.ideas_count || b.points - a.points;
+      if (sortBy === "votes") return b.votes_count - a.votes_count || b.points - a.points;
+      return b.points - a.points || a.rank - b.rank;
+    });
+
+  const totalIdeas = rows.reduce((sum, r) => sum + r.ideas_count, 0);
+  const totalVotes = rows.reduce((sum, r) => sum + r.votes_count, 0);
+
   const authBadge = (row: LeaderboardRowOut) =>
     row.is_esia_verified ? (
       <span className="yak-badge bg-yak-success-bg text-yak-success">
@@ -55,53 +70,121 @@ export default function RatingPage() {
     ) : (
       <span className="yak-chip">{t(lang, "authPhone")}</span>
     );
-  const youBadge = <span className="yak-badge ml-2 bg-yak-primary text-white">{t(lang, "ratingYou")}</span>;
+  const youBadge = <span className="yak-badge bg-yak-primary text-white">{t(lang, "ratingYou")}</span>;
 
   return (
     <PageShell>
-      <div className="yak-container space-y-6 py-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="flex min-w-0 items-center gap-2 text-2xl font-bold text-yak-text sm:text-3xl">
-            <Award aria-hidden className="shrink-0 text-yak-primary" size={28} />
-            <span className="min-w-0 break-words">{t(lang, "ratingTitle")}</span>
-          </h1>
+      <SectionHero
+        homeLabel={t(lang, "navHome")}
+        currentLabel={t(lang, "navRating")}
+        kicker={t(lang, "sectionKicker")}
+        title={t(lang, "navRating")}
+        subtitle={t(lang, "ratingHeroSubtitle")}
+        ctaHref="/propose"
+        ctaLabel={t(lang, "navProposeShort")}
+      />
 
-          <select
-            aria-label={t(lang, "proposeDistrict")}
-            className="yak-field w-full text-base sm:max-w-xs"
-            value={districtId}
-            onChange={(e) => setDistrictId(e.target.value)}
-          >
-            <option value="all">{t(lang, "allDistricts")}</option>
-            {districts.map((d) => (
-              <option key={d.id} value={d.id}>
-                {pickLang(lang, d.label, d.label_sah)}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="yak-container space-y-6 py-8">
+        {/* 3 white summary stat cards */}
+        <section className="grid gap-4 sm:grid-cols-3" aria-label={t(lang, "ratingTitle")}>
+          {[
+            { value: rows.length, label: t(lang, "ratingSummaryResidents") },
+            { value: totalIdeas, label: t(lang, "ratingSummaryIdeas") },
+            { value: totalVotes, label: t(lang, "ratingSummaryVotes") },
+          ].map((stat) => (
+            <div key={stat.label} className="space-y-1 rounded-xl border border-yak-border bg-yak-surface p-5">
+              <p className="text-2xl font-bold leading-none text-yak-primary">
+                {loading ? "…" : stat.value.toLocaleString("ru-RU")}
+              </p>
+              <p className="text-sm text-yak-text-2">{stat.label}</p>
+            </div>
+          ))}
+        </section>
 
         {/* How points are earned */}
-        <section className="yak-card space-y-3 border-yak-primary/30 bg-yak-primary-50 p-5">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-yak-primary-dark">
-            <Info size={20} aria-hidden className="shrink-0" />
+        <section className="space-y-3 rounded-xl border border-yak-border-blue bg-yak-primary-50 p-5 sm:p-6">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-yak-text">
+            <Info size={20} aria-hidden className="shrink-0 text-yak-primary" />
             <span>{t(lang, "ratingFormulaTitle")}</span>
           </h2>
           <ul className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 lg:grid-cols-4">
             {FORMULA.map((f) => (
-              <li key={f.key} className="flex items-center gap-3 rounded-lg border border-yak-primary/20 bg-yak-surface p-3">
+              <li key={f.key} className="flex items-center gap-3 rounded-xl border border-yak-border bg-yak-surface p-3">
                 <strong className="shrink-0 text-2xl font-extrabold text-yak-primary">+{f.points}</strong>
-                <span className="min-w-0 text-base text-yak-text break-words">{t(lang, f.key)}</span>
+                <span className="min-w-0 text-sm text-yak-text break-words sm:text-base">{t(lang, f.key)}</span>
               </li>
             ))}
           </ul>
-          <p className="text-base text-yak-primary-dark">{t(lang, "ratingFormulaLimit")}</p>
+          <p className="text-sm font-medium text-yak-text-2 sm:text-base">{t(lang, "ratingFormulaLimit")}</p>
         </section>
 
+        {/* Search, District & Sort filters with labels above */}
+        <section className="grid grid-cols-1 gap-3 md:grid-cols-3" aria-label={t(lang, "filtersLabel")}>
+          <div className="space-y-1.5">
+            <label htmlFor="rating-search" className="block text-sm font-medium text-yak-text-2">
+              {t(lang, "ratingSearchLabel")}
+            </label>
+            <div className="relative">
+              <Search
+                size={18}
+                aria-hidden
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-yak-muted-ink"
+              />
+              <input
+                id="rating-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t(lang, "ratingSearchPlaceholder")}
+                className="yak-field pl-11 text-base"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="rating-district" className="block text-sm font-medium text-yak-text-2">
+              {t(lang, "proposeDistrict")}
+            </label>
+            <select
+              id="rating-district"
+              className="yak-field text-base"
+              value={districtId}
+              onChange={(e) => setDistrictId(e.target.value)}
+            >
+              <option value="all">{t(lang, "allDistricts")}</option>
+              {districts.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {pickLang(lang, d.label, d.label_sah)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="rating-sort" className="block text-sm font-medium text-yak-text-2">
+              {t(lang, "ratingSortLabel")}
+            </label>
+            <select
+              id="rating-sort"
+              className="yak-field text-base"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as RatingSort)}
+            >
+              <option value="points">{t(lang, "ratingSortPoints")}</option>
+              <option value="ideas">{t(lang, "ratingSortIdeas")}</option>
+              <option value="votes">{t(lang, "ratingSortVotes")}</option>
+            </select>
+          </div>
+        </section>
+
+        {!loading && !error && (
+          <p className="text-sm text-yak-text-2">{tf(lang, "ratingFoundCount", { n: visibleRows.length })}</p>
+        )}
+
         {loading ? (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {[0, 1, 2, 3, 4].map((i) => (
-              <div key={i} className="yak-skeleton h-16" />
+              <div key={i} className="yak-skeleton h-20" />
             ))}
           </div>
         ) : error ? (
@@ -110,108 +193,81 @@ export default function RatingPage() {
             title={t(lang, "stateErrorTitle")}
             text={formatUserError(error, lang)}
             action={
-              <button type="button" onClick={load} className="yak-button yak-button--primary">
+              <button type="button" onClick={load} className="yak-button yak-button--primary rounded-md">
                 {t(lang, "stateRetry")}
               </button>
             }
           />
-        ) : rows.length === 0 ? (
+        ) : visibleRows.length === 0 ? (
           <StateNotice
             variant="empty"
-            title={t(lang, "ratingEmptyTitle")}
-            text={t(lang, "ratingEmptyText")}
+            title={rows.length === 0 ? t(lang, "ratingEmptyTitle") : t(lang, "votesEmptyTitle")}
+            text={rows.length === 0 ? t(lang, "ratingEmptyText") : t(lang, "emptyList")}
             action={
-              <>
-                <Link href="/propose" className="yak-button yak-button--primary">
-                  {t(lang, "navProposeShort")}
-                </Link>
-                <Link href="/votes" className="yak-button yak-button--secondary">
-                  {t(lang, "profileGoVotes")}
-                </Link>
-              </>
+              rows.length === 0 ? (
+                <>
+                  <Link href="/propose" className="yak-button yak-button--primary rounded-md">
+                    {t(lang, "navProposeShort")}
+                  </Link>
+                  <Link href="/votes" className="yak-button yak-button--secondary rounded-md">
+                    {t(lang, "profileGoVotes")}
+                  </Link>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setDistrictId("all");
+                  }}
+                  className="yak-button yak-button--secondary rounded-md"
+                >
+                  {t(lang, "resetFilters")}
+                </button>
+              )
             }
           />
         ) : (
-          <>
-            {/* >= 768 px: table */}
-            <section className="yak-card hidden overflow-x-auto md:block">
-              <table className="w-full text-left text-base">
-                <thead>
-                  <tr className="border-b border-yak-border text-sm text-yak-text-2">
-                    <th scope="col" className="py-2.5 pr-4">#</th>
-                    <th scope="col" className="py-2.5 pr-4">{t(lang, "ratingColResident")}</th>
-                    <th scope="col" className="py-2.5 pr-4">{t(lang, "ratingColAuth")}</th>
-                    <th scope="col" className="py-2.5 pr-4">{t(lang, "ratingColIdeas")}</th>
-                    <th scope="col" className="py-2.5 pr-4">{t(lang, "ratingColVotes")}</th>
-                    <th scope="col" className="py-2.5 text-right">{t(lang, "ratingColPoints")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => {
-                    const me = user?.id === row.user_id;
-                    return (
-                      <tr
-                        key={row.user_id}
-                        aria-current={me ? "true" : undefined}
-                        className={`border-b border-yak-border last:border-0 ${me ? "bg-yak-primary-50" : ""}`}
-                      >
-                        <td className="py-3 pl-2 pr-4 font-bold text-yak-primary">{row.rank}</td>
-                        <td className="py-3 pr-4">
-                          <div className="font-semibold text-yak-text">
-                            {row.full_name}
-                            {me && youBadge}
-                          </div>
-                          <div className="text-sm text-yak-text-2">{row.masked_phone}</div>
-                        </td>
-                        <td className="py-3 pr-4">{authBadge(row)}</td>
-                        <td className="py-3 pr-4">{row.ideas_count}</td>
-                        <td className="py-3 pr-4">{row.votes_count}</td>
-                        <td className="py-3 pr-2 text-right text-lg font-extrabold text-yak-primary">{row.points}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </section>
-
-            {/* < 768 px: cards */}
-            <ol className="space-y-3 md:hidden">
-              {rows.map((row) => {
-                const me = user?.id === row.user_id;
-                return (
-                  <li
-                    key={row.user_id}
-                    aria-current={me ? "true" : undefined}
-                    className={`yak-card flex items-start gap-3 ${me ? "border-yak-primary bg-yak-primary-50" : ""}`}
-                  >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-yak-primary-50 font-bold text-yak-primary">
-                      {row.rank}
+          <ol className="space-y-3">
+            {visibleRows.map((row, idx) => {
+              const me = user?.id === row.user_id;
+              const displayRank = sortBy === "points" && !query ? row.rank : idx + 1;
+              return (
+                <li
+                  key={row.user_id}
+                  aria-current={me ? "true" : undefined}
+                  className={`flex items-center justify-between gap-4 rounded-xl border px-5 py-4 ${
+                    me
+                      ? "border-yak-primary bg-yak-primary-50"
+                      : "border-yak-border bg-yak-surface"
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-yak-primary-50 text-base font-bold text-yak-primary">
+                      {displayRank}
                     </span>
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <p className="font-semibold text-yak-text break-words">
-                        {row.full_name}
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-yak-text break-words">{row.full_name}</span>
                         {me && youBadge}
-                      </p>
-                      <p className="text-sm text-yak-text-2">{row.masked_phone}</p>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-yak-text-2">
                         {authBadge(row)}
-                        <span>
-                          {t(lang, "ratingColIdeas")}: {row.ideas_count}
-                        </span>
-                        <span>
-                          {t(lang, "ratingColVotes")}: {row.votes_count}
-                        </span>
                       </div>
+                      <p className="text-sm text-yak-text-2">
+                        {tf(lang, "ratingRowStats", { ideas: row.ideas_count, votes: row.votes_count })}
+                      </p>
                     </div>
-                    <span className="shrink-0 text-right">
-                      <span className="block text-xl font-extrabold text-yak-primary">{row.points}</span>
-                      <span className="text-sm text-yak-text-2">{t(lang, "pointsUnit")}</span>
+                  </div>
+
+                  <div className="shrink-0 text-right">
+                    <span className="block text-2xl font-extrabold leading-none text-yak-primary">
+                      {row.points.toLocaleString("ru-RU")}
                     </span>
-                  </li>
-                );
-              })}
-            </ol>
-          </>
+                    <span className="text-xs text-yak-text-2">{t(lang, "pointsUnit")}</span>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
         )}
       </div>
     </PageShell>
