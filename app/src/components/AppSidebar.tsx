@@ -105,7 +105,7 @@ export function AppSidebar({
     <aside
       data-no-print="true"
       aria-label={t(lang, "navMain")}
-      className={`${visibilityClass} sticky top-0 h-screen shrink-0 flex-col justify-between overflow-y-auto border-r border-yak-border bg-yak-sidebar-bg transition-[width] duration-200 ${
+      className={`${visibilityClass} sticky top-0 h-dvh self-start shrink-0 flex-col justify-between overflow-y-auto border-r border-yak-border bg-yak-sidebar-bg transition-[width] duration-200 ${
         collapsed ? "w-[76px] px-2 py-4" : "w-[240px] px-3 py-4"
       }`}
     >

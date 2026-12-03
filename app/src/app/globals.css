@@ -133,7 +133,7 @@
   html {
     font-family: var(--font-manrope), Arial, sans-serif;
     background-color: var(--yak-bg);
-    overflow-x: hidden;
+    overflow-x: clip;
   }
   body {
     font-family: var(--font-manrope), Arial, sans-serif;
@@ -142,7 +142,7 @@
     color: var(--yak-text);
     background-color: var(--yak-bg);
     margin: 0;
-    overflow-x: hidden;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
   }
   :focus-visible {
@@ -349,7 +349,7 @@
     width: 100%;
     background-image: url("/images/yakutsk-wave-ornament.png");
     background-repeat: repeat-x;
-    background-position: center top;
+    background-position: left top;
     background-size: auto 100%;
     opacity: 0.95;
   }
