@@ -245,14 +245,14 @@ function VotesContent() {
         )}
 
         {/* 3 white summary stat cards */}
-        <section className="grid gap-4 sm:grid-cols-3" aria-label={t(lang, "ideasSectionTitle")}>
+        <section className="grid gap-4 sm:grid-cols-3 sm:gap-5" aria-label={t(lang, "ideasSectionTitle")}>
           {[
             { value: ideas.length, label: t(lang, "votesSummaryIdeas") },
             { value: totalVotesSum, label: t(lang, "votesSummaryVotes") },
             { value: surveys.length, label: t(lang, "votesSummaryTopics") },
           ].map((stat) => (
-            <div key={stat.label} className="space-y-1 rounded-xl border border-yak-border bg-yak-surface p-5">
-              <p className="text-2xl font-bold leading-none text-yak-primary">
+            <div key={stat.label} className="space-y-1 rounded-xl border border-yak-border bg-yak-surface p-6">
+              <p className="text-2xl font-bold leading-none tabular-nums text-yak-primary">
                 {loading ? "…" : stat.value.toLocaleString("ru-RU")}
               </p>
               <p className="text-sm text-yak-text-2">{stat.label}</p>
@@ -424,7 +424,7 @@ function VotesContent() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setParticipationTab(tab.id)}
-                  className={`yak-button rounded-md text-sm ${
+                  className={`yak-button rounded-md text-sm tabular-nums ${
                     active
                       ? "bg-yak-primary text-white border-yak-primary"
                       : "border-yak-border bg-yak-surface text-yak-text hover:bg-yak-primary-50"
@@ -435,7 +435,7 @@ function VotesContent() {
               );
             })}
           </div>
-          <p className="text-sm text-yak-text-2">{tf(lang, "votesFoundCount", { n: displayedIdeas.length })}</p>
+          <p className="text-sm tabular-nums text-yak-text-2">{tf(lang, "votesFoundCount", { n: displayedIdeas.length })}</p>
         </div>
 
         {loadError ? (
@@ -513,20 +513,20 @@ function VotesContent() {
             <section className="space-y-4 border-t border-yak-border pt-6">
               <h2 className="yak-section-title flex items-center gap-2">
                 <Vote size={24} aria-hidden className="shrink-0 text-yak-primary" />
-                <span>
+                <span className="tabular-nums">
                   {t(lang, "surveysSectionTitle")} {!loading && `(${surveys.length})`}
                 </span>
               </h2>
 
               {loading ? (
-                <div className="grid gap-4 lg:grid-cols-2">
+                <div className="grid gap-4 sm:gap-5 lg:grid-cols-2">
                   <div className="yak-skeleton h-[380px]" />
                   <div className="yak-skeleton h-[380px]" />
                 </div>
               ) : surveys.length === 0 ? (
                 <StateNotice variant="empty" title={t(lang, "stateEmptyTitle")} text={t(lang, "votesSurveysEmpty")} />
               ) : (
-                <div className="grid items-start gap-4 lg:grid-cols-2">
+                <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-2">
                   {surveys.map((s) => (
                     <SurveyCard
                       key={s.id}

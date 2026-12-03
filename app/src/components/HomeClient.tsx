@@ -92,7 +92,7 @@ function Section({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <h2 className="yak-section-title">{title}</h2>
-          {subtitle && <p className="text-base text-yak-text-2">{subtitle}</p>}
+          {subtitle && <p className="text-base leading-relaxed text-yak-text-2">{subtitle}</p>}
         </div>
         {action}
       </div>
@@ -258,7 +258,7 @@ export function HomeClient() {
           />
           <div aria-hidden="true" data-decorative-media="true" className="yak-hero-overlay absolute inset-0" />
           <div className="relative z-10 max-w-3xl space-y-5 px-6 py-12 sm:px-12 lg:px-14">
-            <p className="text-xs font-semibold uppercase tracking-widest text-white/90 sm:text-sm">
+            <p className="text-xs font-semibold uppercase tracking-[0.06em] text-white/90 sm:text-sm">
               {t(lang, "heroKicker")}
             </p>
             <h1 className="max-w-3xl text-3xl font-bold leading-[1.12] text-white break-words sm:text-4xl lg:text-[48px]">
@@ -278,7 +278,7 @@ export function HomeClient() {
       </div>
 
       {/* 2. 4 Large Blue Statistics (no card borders, pure white background) */}
-      <section className="yak-container py-12 lg:py-16" aria-label={t(lang, "homeStatsTitle")}>
+      <section className="yak-container pt-10 pb-12 lg:py-14" aria-label={t(lang, "homeStatsTitle")}>
         <div className="grid items-center gap-8 lg:grid-cols-12">
           <p className="text-lg leading-snug text-yak-text lg:col-span-4">{t(lang, "homeStatsIntro")}</p>
           <div className={`grid grid-cols-2 gap-6 lg:col-span-8 ${bigFont ? "sm:grid-cols-2" : "sm:grid-cols-4"}`}>
@@ -288,7 +288,7 @@ export function HomeClient() {
               ) : (
                 <div key={label} className="flex flex-col items-center gap-2 text-center">
                   <Icon size={20} aria-hidden className="text-yak-text" />
-                  <p className="text-4xl font-extrabold leading-none text-yak-primary lg:text-[46px]">
+                  <p className="text-4xl font-extrabold leading-none tabular-nums text-yak-primary lg:text-[46px]">
                     {value.toLocaleString("ru-RU")}
                   </p>
                   <p className="text-sm text-yak-text-2 break-words">{label}</p>
@@ -300,7 +300,7 @@ export function HomeClient() {
       </section>
 
       {/* 3. Pinned Protected Survey #1 (Q2=B: directly under 4 stats, above 8 spheres) */}
-      <section className="yak-container pb-12">
+      <section className="yak-container py-12 lg:py-16">
         <Section title={t(lang, "homeVotingTitle")} action={<MoreLink href="/votes">{t(lang, "surveysSectionTitle")}</MoreLink>}>
           {!data ? (
             <div className="yak-skeleton h-[340px]" />
@@ -315,24 +315,24 @@ export function HomeClient() {
       </section>
 
       {/* 4. 8 Urban Spheres 4x2 */}
-      <section className="relative overflow-hidden bg-yak-band-bg py-14 lg:py-16">
+      <section className="relative overflow-hidden bg-yak-band-bg py-12 lg:py-16">
         <YakutskCrystalWatermark className="absolute -bottom-16 -left-16 h-[380px] w-auto" />
         <div className="yak-container relative">
-          <h2 className="mb-8 text-2xl font-bold text-yak-text lg:text-[32px]">{t(lang, "homeSpheresHeading")}</h2>
-          <div className={`grid grid-cols-1 gap-5 sm:grid-cols-2 ${bigFont ? "lg:grid-cols-2" : "lg:grid-cols-4"}`}>
+          <h2 className="yak-section-title mb-8">{t(lang, "homeSpheresHeading")}</h2>
+          <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 ${bigFont ? "lg:grid-cols-2" : "lg:grid-cols-4"}`}>
             {CATEGORIES.map((c) => {
               const Icon = SPHERE_ICONS[c.code];
               return (
                 <Link
                   key={c.code}
                   href={`/votes?category=${c.code}`}
-                  className="group flex flex-col gap-3 rounded-xl border border-yak-border bg-yak-surface p-6 no-underline transition-colors hover:border-yak-primary/50"
+                  className="group flex flex-col gap-3 rounded-xl border border-yak-border bg-yak-surface p-6 no-underline transition-all hover:border-yak-primary/50 hover:shadow-yak-2"
                 >
                   <Icon size={24} aria-hidden className="shrink-0 text-yak-primary" />
-                  <span className="text-lg font-bold text-yak-text break-words group-hover:text-yak-primary">
+                  <span className="text-lg font-semibold leading-snug text-yak-text break-words group-hover:text-yak-primary sm:text-[20px]">
                     {lang === "sah" ? c.sah : c.ru}
                   </span>
-                  <span className="text-sm leading-relaxed text-yak-text-2">
+                  <span className="text-base leading-relaxed text-yak-text-2">
                     {lang === "sah" ? c.descSah : c.descRu}
                   </span>
                 </Link>
@@ -343,11 +343,14 @@ export function HomeClient() {
       </section>
 
       {/* 5. Citizen Ideas Assessment (up to 3 wide cards with За / Против) */}
-      <section className="yak-container py-14">
+      <section className="yak-container py-12 lg:py-16">
         <Section
           title={t(lang, "homeIdeasHeading")}
           action={
-            <Link href="/votes" className="yak-button yak-button--secondary rounded-md border-yak-primary text-yak-primary">
+            <Link
+              href="/votes"
+              className="yak-button rounded-md border-yak-border bg-yak-surface text-yak-text hover:border-yak-primary hover:text-yak-primary"
+            >
               {t(lang, "homeIdeasViewAll")}
             </Link>
           }
@@ -393,13 +396,16 @@ export function HomeClient() {
       </section>
 
       {/* 6. Yakutsk Project Map with filters, list, and selected card */}
-      <section className="bg-yak-band-bg py-14">
+      <section className="bg-yak-band-bg py-12 lg:py-16">
         <div className="yak-container space-y-6">
           <Section
             title={t(lang, "homeMapTitle")}
             subtitle={t(lang, "homeMapSubtitle")}
             action={
-              <Link href="/results" className="yak-button yak-button--secondary rounded-md border-yak-primary text-yak-primary">
+              <Link
+                href="/results"
+                className="yak-button rounded-md border-yak-border bg-yak-surface text-yak-text hover:border-yak-primary hover:text-yak-primary"
+              >
                 {t(lang, "homeMapAllResults")}
               </Link>
             }
@@ -449,7 +455,7 @@ export function HomeClient() {
             </div>
 
             {data?.pins.ok && (
-              <p className="text-sm text-yak-text-2">
+              <p className="text-sm tabular-nums text-yak-text-2">
                 {tf(lang, "homeMapProjectsCount", { n: filteredPins.length })}
               </p>
             )}
@@ -470,13 +476,13 @@ export function HomeClient() {
                       className="h-[300px] sm:h-[440px]"
                     />
                   </div>
-                  <p className="text-xs text-yak-text-2">{t(lang, "homeMapHint")}</p>
+                  <p className="text-sm text-yak-text-2">{t(lang, "homeMapHint")}</p>
 
                   {activePin && (
                     <div className="flex flex-col justify-between gap-3 rounded-xl border border-yak-border bg-yak-surface p-5 sm:flex-row sm:items-center">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs font-semibold text-yak-primary">
+                          <span className="text-sm font-semibold text-yak-primary">
                             {categoryLabel(lang, activePin.category)}
                           </span>
                           <StatusBadge status={activePin.status} />
@@ -491,7 +497,7 @@ export function HomeClient() {
                       </div>
                       <Link
                         href={`/votes?idea=${activePin.id}`}
-                        className="yak-button yak-button--secondary shrink-0 rounded-md text-sm"
+                        className="yak-button shrink-0 rounded-md border-yak-border bg-yak-surface text-sm text-yak-text hover:border-yak-primary hover:text-yak-primary"
                       >
                         {t(lang, "openDetails")}
                       </Link>
@@ -514,16 +520,16 @@ export function HomeClient() {
                             <button
                               type="button"
                               onClick={() => setSelectedPinId(p.id)}
-                              className={`w-full cursor-pointer rounded-xl border bg-yak-surface p-4 text-left transition-colors ${
+                              className={`w-full cursor-pointer rounded-xl bg-yak-surface p-4 text-left transition-colors ${
                                 selected
-                                  ? "border-yak-primary"
-                                  : "border-yak-border hover:border-yak-primary/50"
+                                  ? "border-2 border-yak-primary"
+                                  : "border border-yak-border hover:border-yak-primary/50"
                               }`}
                             >
                               <span className="block text-sm font-bold text-yak-text break-words">
                                 {pickLang(lang, p.title, p.title_sah)}
                               </span>
-                              <span className="mt-1 block text-xs text-yak-text-2">
+                              <span className="mt-1 block text-sm text-yak-text-2">
                                 {categoryLabel(lang, p.category)} ·{" "}
                                 {pickLang(lang, p.district_label, p.district_label_sah)}
                               </span>
@@ -535,7 +541,7 @@ export function HomeClient() {
                   )}
                   <Link
                     href="/map"
-                    className="yak-button yak-button--secondary mt-auto w-full rounded-md border-yak-primary text-yak-primary"
+                    className="yak-button mt-auto w-full rounded-md border-yak-border bg-yak-surface text-yak-text hover:border-yak-primary hover:text-yak-primary"
                   >
                     {t(lang, "homeMapAllBtn")}
                   </Link>
@@ -547,18 +553,21 @@ export function HomeClient() {
       </section>
 
       {/* 7. Realized in Yakutsk (up to 3 real cards from /api/results) */}
-      <section className="yak-container py-14">
+      <section className="yak-container py-12 lg:py-16">
         <Section
           title={t(lang, "homeRealizedTitle")}
           subtitle={t(lang, "homeRealizedDesc")}
           action={
-            <Link href="/results" className="yak-button yak-button--secondary rounded-md border-yak-primary text-yak-primary">
+            <Link
+              href="/results"
+              className="yak-button rounded-md border-yak-border bg-yak-surface text-yak-text hover:border-yak-primary hover:text-yak-primary"
+            >
               {t(lang, "homeResultsAll")}
             </Link>
           }
         >
           {!data ? (
-            <div className="grid gap-6 md:grid-cols-3">
+            <div className="grid gap-4 sm:gap-5 md:grid-cols-3">
               {[0, 1, 2].map((i) => (
                 <div key={i} className="yak-skeleton h-[380px]" />
               ))}
@@ -577,7 +586,7 @@ export function HomeClient() {
               }
             />
           ) : (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-3">
               {realizedCards.map((r, idx) => {
                 const photoUrl =
                   mediaUrl(r.after_photo_url || r.before_photo_url) ||
@@ -591,20 +600,20 @@ export function HomeClient() {
                 return (
                   <article
                     key={r.id}
-                    className="flex flex-col overflow-hidden rounded-xl border border-yak-border bg-yak-surface transition-shadow hover:shadow-yak-2"
+                    className="flex flex-col overflow-hidden rounded-xl border border-yak-border bg-yak-surface transition-all hover:shadow-yak-2"
                   >
                     <div className="h-[220px] w-full overflow-hidden bg-yak-primary-50">
                       <img src={photoUrl} alt={cardTitle} className="h-full w-full object-cover" />
                     </div>
                     <div className="flex flex-1 flex-col gap-2.5 p-6">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                         <span className="font-semibold text-yak-primary">{categoryLabel(lang, r.category)}</span>
                         <span className="text-yak-text-2">{formatYakutskDate(r.ends_at)}</span>
                       </div>
-                      <h3 className="line-clamp-2 text-lg font-bold leading-snug text-yak-text break-words">
+                      <h3 className="line-clamp-2 text-lg font-semibold leading-snug text-yak-text break-words sm:text-[20px]">
                         {cardTitle}
                       </h3>
-                      <p className="line-clamp-3 flex-1 text-sm leading-relaxed text-yak-text-2 break-words">
+                      <p className="line-clamp-3 flex-1 text-base leading-relaxed text-yak-text-2 break-words">
                         {cardDesc}
                       </p>
                       <Link

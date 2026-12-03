@@ -78,12 +78,13 @@
   --yak-bg: #ffffff;
   --yak-surface: #ffffff;
   --yak-surface-soft: #f4f7fb;
-  --yak-border: #e2e8f0;
-  --yak-border-blue: #d8e5ef;
-  --yak-text: #384152;
-  --yak-text-2: #45556c;
-  --yak-brand-ink: #253247;
-  --yak-muted-ink: #62748e;
+  --yak-border: #cbd5e1;
+  --yak-border-blue: #bfd4e6;
+  --yak-field-border: #94a3b8;
+  --yak-text: #16202a;
+  --yak-text-2: #3b4859;
+  --yak-brand-ink: #101820;
+  --yak-muted-ink: #475569;
   --yak-footer-bg: #384152;
   --yak-footer-tower: #424b5c;
   --yak-footer-border: #45556c;
@@ -95,8 +96,8 @@
   --yak-warning-bg: #fff8e7;
   --yak-danger: #c22a1f;
   --yak-danger-bg: #fdedeb;
-  --yak-shadow-1: 0 1px 2px rgb(16 24 40 / 0.06);
-  --yak-shadow-2: 0 8px 24px rgb(16 24 40 / 0.08);
+  --yak-shadow-1: 0 1px 2px rgb(16 24 40 / 0.05);
+  --yak-shadow-2: 0 4px 10px rgb(16 24 40 / 0.10);
 
   --background: var(--yak-bg);
   --foreground: var(--yak-text);
@@ -198,6 +199,7 @@
     border-radius: 8px;
     font-weight: 600;
     line-height: 1.25;
+    letter-spacing: 0.015em;
     text-align: center;
     text-decoration: none;
     cursor: pointer;
@@ -245,14 +247,16 @@
   .yak-field {
     width: 100%;
     min-height: 48px;
-    border: 1.5px solid #9ca3af;
+    border: 1px solid var(--yak-field-border);
     border-radius: 8px;
     padding: 10px 16px;
     background: var(--yak-surface);
     color: var(--yak-text);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
   .yak-field:focus {
     border-color: var(--yak-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--yak-primary) 18%, transparent);
   }
   .yak-field[aria-invalid="true"] {
     border-color: var(--yak-danger);
@@ -288,14 +292,13 @@
   .yak-section-title {
     color: var(--yak-text);
     font-size: 1.5rem;
-    line-height: 2rem;
+    line-height: 1.25;
     font-weight: 700;
     overflow-wrap: anywhere;
   }
-  @media (min-width: 768px) {
+  @media (min-width: 1024px) {
     .yak-section-title {
-      font-size: 1.75rem;
-      line-height: 2.25rem;
+      font-size: 2rem;
     }
   }
 
