@@ -8,52 +8,69 @@ import httpx
 from app.config import settings
 
 CANONICAL_CATEGORIES: tuple[str, ...] = (
-    "roads",
-    "transport",
-    "improvement",
     "housing",
+    "transport",
+    "roads",
+    "improvement",
     "social",
+    "business",
     "ecology",
+    "sport",
 )
 
 CATEGORY_LABELS: dict[str, dict[str, str]] = {
-    "roads": {"ru": "Дороги", "sah": "Суоллар"},
-    "transport": {"ru": "Общественный транспорт", "sah": "Уопсастыбаннай тырааныспар"},
+    "housing": {"ru": "ЖКХ и энергетика", "sah": "Дьиэ-уот, коммунальнай хаһаайыстыба уонна энергетика"},
+    "transport": {"ru": "Транспорт", "sah": "Тырааныспар"},
+    "roads": {"ru": "Передвижение по городу", "sah": "Куорат иһигэр сылдьыы"},
     "improvement": {"ru": "Благоустройство", "sah": "Тупсаран оҥоруу"},
-    "housing": {"ru": "ЖКХ", "sah": "Дьиэ-уот, коммунальнай хаһаайыстыба"},
     "social": {"ru": "Социальная сфера", "sah": "Социальнай эйгэ"},
+    "business": {"ru": "Предпринимательство", "sah": "Урбаан"},
     "ecology": {"ru": "Экология", "sah": "Экология"},
+    "sport": {"ru": "Спорт", "sah": "Спорт"},
 }
 
 CATEGORY_ALIASES: dict[str, str] = {
-    "roads": "roads",
-    "дороги": "roads",
-    "transport": "transport",
-    "транспорт": "transport",
-    "общественный транспорт": "transport",
-    "improvement": "improvement",
-    "beautification": "improvement",
-    "благоустройство": "improvement",
     "housing": "housing",
     "utilities": "housing",
     "lighting": "housing",
     "жкх": "housing",
+    "жкх и энергетика": "housing",
+    "энергетика": "housing",
     "освещение": "housing",
-    "social": "social",
-    "социальная сфера": "social",
-    "ecology": "ecology",
-    "экология": "ecology",
     "other": "housing",
     "другое": "housing",
+    "transport": "transport",
+    "транспорт": "transport",
+    "общественный транспорт": "transport",
+    "roads": "roads",
+    "дороги": "roads",
+    "передвижение по городу": "roads",
+    "improvement": "improvement",
+    "beautification": "improvement",
+    "благоустройство": "improvement",
+    "social": "social",
+    "социальная сфера": "social",
+    "business": "business",
+    "entrepreneurship": "business",
+    "предпринимательство": "business",
+    "бизнес": "business",
+    "урбаан": "business",
+    "ecology": "ecology",
+    "экология": "ecology",
+    "sport": "sport",
+    "sports": "sport",
+    "спорт": "sport",
 }
 
 CATEGORY_KEYWORDS: dict[str, list[str]] = {
-    "roads": ["дорог", "яма", "асфальт", "переход", "светофор", "тротуар", "зебр", "лежач", "разметк"],
-    "transport": ["останов", "автобус", "маршрут", "транспорт", "тёплая остановка", "теплая остановка", "расписан"],
-    "improvement": ["площадк", "скамейк", "парк", "сквер", "двор", "детск", "спортив", "набережн", "благоустр"],
     "housing": ["жкх", "фонар", "освещ", "свет", "темно", "снег", "расчист", "водопровод", "теплотрасс", "подъезд", "труб", "ливнев"],
+    "transport": ["останов", "автобус", "маршрут", "транспорт", "тёплая остановка", "теплая остановка", "расписан"],
+    "roads": ["дорог", "яма", "асфальт", "переход", "светофор", "тротуар", "зебр", "лежач", "разметк", "велодорожк"],
+    "improvement": ["площадк", "скамейк", "парк", "сквер", "двор", "детск", "набережн", "благоустр"],
     "social": ["школ", "садик", "поликлиник", "библиотек", "клуб", "врач", "пенсионер", "доступн", "пандус", "инвалид"],
+    "business": ["предпринимат", "бизнес", "ярмарк", "павильон", "торговл", "фермер", "малый бизнес", "рынок", "мастер", "ремеслен"],
     "ecology": ["эколог", "озелен", "дерев", "саженц", "берёз", "берез", "мусор", "свалк", "озер", "река", "воздух", "раздельн"],
+    "sport": ["спорт", "спортив", "воркаут", "стадион", "каток", "лыж", "бегов", "тренажер", "футбол", "баскетбол", "секци", "физкультур"],
 }
 
 
@@ -189,7 +206,7 @@ class LLMAdapter:
         system_prompt = (
             "Ты ИИ-помощник модератора портала «Голос горожанина» г. Якутска. "
             "Верни СТРОГО JSON без markdown:\n"
-            '{"suggested_category":"roads|transport|improvement|housing|social|ecology",'
+            '{"suggested_category":"housing|transport|roads|improvement|social|business|ecology|sport",'
             '"summary":"резюме строго 2 предложения на русском",'
             '"verdict":"approve|review|reject",'
             '"reason":"1 строка на русском",'

@@ -137,6 +137,8 @@ export interface ModerationReport {
   };
 }
 
+export type IdeaVoteType = "for" | "against";
+
 export interface IdeaOut {
   id: number;
   district_id: number;
@@ -164,7 +166,9 @@ export interface IdeaOut {
   before_photo_url: string | null;
   after_photo_url: string | null;
   support_count: number;
+  against_count: number;
   supported_by_me: boolean;
+  my_vote: IdeaVoteType | null;
   linked_survey_id: number | null;
   photos: IdeaPhotoOut[];
   comments_count: number;
@@ -285,7 +289,9 @@ export interface ModeratorMergeOut {
   merged_idea_id: number;
   target_idea_id: number;
   transferred_supports: number;
+  transferred_against?: number;
   target_support_count: number;
+  target_against_count?: number;
   status: string;
 }
 
@@ -624,11 +630,17 @@ export function fetchIdeaDetail(ideaId: number) {
   return apiFetch<IdeaDetailOut>(`/api/ideas/${ideaId}`);
 }
 
-export function supportIdea(ideaId: number) {
-  return apiFetch<{ idea_id: number; support_count: number; supported_by_me: boolean }>(
-    `/api/ideas/${ideaId}/support`,
-    { method: "POST" }
-  );
+export function supportIdea(ideaId: number, voteType: IdeaVoteType = "for") {
+  return apiFetch<{
+    idea_id: number;
+    support_count: number;
+    against_count: number;
+    supported_by_me: boolean;
+    my_vote: IdeaVoteType;
+  }>(`/api/ideas/${ideaId}/support`, {
+    method: "POST",
+    body: JSON.stringify({ vote_type: voteType }),
+  });
 }
 
 export function createComment(ideaId: number, body: string) {

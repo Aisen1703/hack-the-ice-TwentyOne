@@ -46,7 +46,7 @@ def _load_json(filename: str) -> dict:
 
 
 async def seed_database(db: AsyncSession, force: bool = False) -> None:
-    """Idempotent seed: 15 Yakutsk districts, protected Survey #1, 15 realistic initiatives across all 15 districts."""
+    """Idempotent seed: 15 Yakutsk districts, protected Survey #1, 16 realistic initiatives across all 15 districts and 8 categories."""
     if not force and not settings.seed_demo_data:
         return
 
@@ -144,7 +144,7 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
         )
         await db.flush()
 
-    # 3. Seed 15 realistic initiatives covering ALL 15 districts of Yakutsk
+    # 3. Seed 16 realistic initiatives covering ALL 15 districts and ALL 8 categories of Yakutsk
     existing_ideas = (await db.execute(select(func.count(Idea.id)))).scalar_one()
     if existing_ideas == 0:
         init1 = _load_json("example_init_Yakutsk.json")
@@ -314,7 +314,7 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
                 author_user_id=5,
                 author_phone=normalize_phone("+79141110007"),
                 district_id=7,
-                category="improvement",
+                category="sport",
                 title="Спортивная воркаут-площадка и освещение в квартале 17",
                 title_sah="17-с кыбаарталга воркаут-былаһаакка уонна сырдатыы",
                 description=(
@@ -553,6 +553,29 @@ async def seed_database(db: AsyncSession, force: bool = False) -> None:
                 status="voting",
                 support_count=412,
                 created_at=now - timedelta(days=4),
+            ),
+            # 16. Центральный округ (district_id=8) — сфера «Предпринимательство» (business)
+            Idea(
+                id=16,
+                author_user_id=5,
+                author_phone=normalize_phone("+79141110007"),
+                district_id=8,
+                category="business",
+                title="Павильоны местных фермеров и ремесленников на ул. Лермонтова",
+                title_sah="Лермонтов уулуссатыгар олохтоох фермердэр уонна маастардар павильоннара",
+                description=(
+                    "Предлагаем выделить благоустроенные всесезонные павильоны с единым дизайн-кодом "
+                    "для фермеров, мастеров народных промыслов и малого бизнеса Якутска."
+                ),
+                description_sah=(
+                    "Дьокуускай олохтоох фермердэригэр, уус-уран маастардарыгар уонна кыра урбааҥҥа "
+                    "сылы быһа үлэлиир тупсаҕай павильоннары арыйарга этии киллэрэбит."
+                ),
+                latitude=62.027800,
+                longitude=129.718500,
+                status="voting",
+                support_count=68,
+                created_at=now - timedelta(days=3),
             ),
         ]
         db.add_all(ideas)
