@@ -1,15 +1,21 @@
 export type Lang = "ru" | "sah";
 
+export type CategoryCode =
+  | "roads"
+  | "transport"
+  | "housing"
+  | "improvement"
+  | "ecology"
+  | "accessibility"
+  | "education"
+  | "social"
+  | "culture"
+  | "sport"
+  | "business"
+  | "safety";
+
 export interface CategoryMeta {
-  code:
-    | "housing"
-    | "transport"
-    | "roads"
-    | "improvement"
-    | "social"
-    | "business"
-    | "ecology"
-    | "sport";
+  code: CategoryCode;
   ru: string;
   sah: string;
   descRu: string;
@@ -19,52 +25,36 @@ export interface CategoryMeta {
 
 export const CATEGORIES: CategoryMeta[] = [
   {
-    code: "housing",
-    ru: "ЖКХ и энергетика",
-    sah: "Олорор дьиэ-уот уонна энергетика",
-    descRu: "Уличное освещение, тепло, водоснабжение и содержание дворов",
-    descSah: "Уулусса сырдатыыта, сылаас, уунан хааччыйыы уонна тиэргэннэри көрүү",
-    image: "/images/gallery-longevity.jpg",
-  },
-  {
-    code: "transport",
-    ru: "Транспорт",
-    sah: "Тырааныспар",
-    descRu: "Остановки, маршруты, расписание автобусов и парковки",
-    descSah: "Тохтобуллар, маршруттар, оптуобус расписаниета уонна парковкалар",
-    image: "/images/hero-bus-stop.jpg",
-  },
-  {
     code: "roads",
-    ru: "Передвижение по городу",
-    sah: "Куорат иһигэр сырыы",
+    ru: "Дороги и пешеходная инфраструктура",
+    sah: "Суоллар уонна сатыы сылдьар инфраструктура",
     descRu: "Тротуары, пешеходные переходы, дороги и веломаршруты",
     descSah: "Тротуардар, сатыы туорааһыннар, суоллар уонна бэлэсипиэт суоллара",
     image: "/images/news-crosswalk.jpg",
   },
   {
+    code: "transport",
+    ru: "Общественный транспорт",
+    sah: "Уопсастыбаннай тырааныспар",
+    descRu: "Тёплые остановки, маршруты, расписание автобусов и парковки",
+    descSah: "Сылаас тохтобуллар, маршруттар, оптуобус расписаниета уонна парковкалар",
+    image: "/images/hero-bus-stop.jpg",
+  },
+  {
+    code: "housing",
+    ru: "ЖКХ и энергетика",
+    sah: "Дьиэ-уот, коммунальнай хаһаайыстыба уонна энергетика",
+    descRu: "Уличное освещение, тепло, водоснабжение и содержание дворов",
+    descSah: "Уулусса сырдатыыта, сылаас, уунан хааччыйыы уонна тиэргэннэри көрүү",
+    image: "/images/gallery-longevity.jpg",
+  },
+  {
     code: "improvement",
-    ru: "Благоустройство",
-    sah: "Тупсаран оҥоруу",
-    descRu: "Дворы, скверы, детские и спортивные площадки, скамейки и общественные пространства",
-    descSah: "Тиэргэннэр, искибиэрдэр, оҕо уонна спорт былаһааккалара, олоппостор",
+    ru: "Благоустройство и дворы",
+    sah: "Тупсаран оҥоруу уонна тиэргэннэр",
+    descRu: "Дворы, скверы, детские площадки, скамейки и общественные пространства",
+    descSah: "Тиэргэннэр, искибиэрдэр, оҕо былаһааккалара, олоппостор уонна уопсастыбаннай миэстэлэр",
     image: "/images/hero-dream-city.jpg",
-  },
-  {
-    code: "social",
-    ru: "Социальная сфера",
-    sah: "Социальнай эйгэ",
-    descRu: "Доступная среда, пандусы, школы, поликлиники, библиотеки и культурные центры",
-    descSah: "Табыгастаах эйгэ, пандустар, оскуолалар, поликлиникалар, бибилэтиэкэлэр",
-    image: "/images/gallery-concert.jpg",
-  },
-  {
-    code: "business",
-    ru: "Предпринимательство",
-    sah: "Урбаан",
-    descRu: "Поддержка малого бизнеса, гранты, ярмарки, торговля и инвестиции",
-    descSah: "Кыра урбааны өйөөһүн, граннар, дьаарбаҥкалар, атыы-эргиэн уонна үп угуута",
-    image: "/images/about-register.jpg",
   },
   {
     code: "ecology",
@@ -75,12 +65,60 @@ export const CATEGORIES: CategoryMeta[] = [
     image: "/images/gallery-craft.jpg",
   },
   {
+    code: "accessibility",
+    ru: "Доступная среда",
+    sah: "Табыгастаах эйгэ",
+    descRu: "Пандусы, удобные подходы, тактильная навигация и безбарьерная среда",
+    descSah: "Пандустар, табыгастаах киириилэр, тактильнай бэлиэлэр уонна мэһэйэ суох эйгэ",
+    image: "/images/result-sidewalk-figma.jpg",
+  },
+  {
+    code: "education",
+    ru: "Образование и молодёжь",
+    sah: "Үөрэҕирии уонна ыччат",
+    descRu: "Школы, детские сады, кружки, коворкинги и молодёжные пространства",
+    descSah: "Оскуолалар, оҕо саадтара, куруһуоктар, коворкингтар уонна ыччат кииннэрэ",
+    image: "/images/gallery-pingpong.jpg",
+  },
+  {
+    code: "social",
+    ru: "Здравоохранение и социальная поддержка",
+    sah: "Доруобуйа харыстабыла уонна социальнай өйөбүл",
+    descRu: "Поликлиники, поддержка семей, старшего поколения и социальные центры",
+    descSah: "Поликлиникалар, дьиэ кэргэни, аҕа саастаах дьону өйөөһүн уонна социальнай кииннэр",
+    image: "/images/gallery-longevity.jpg",
+  },
+  {
+    code: "culture",
+    ru: "Культура и досуг",
+    sah: "Култуура уонна сынньалаҥ",
+    descRu: "Библиотеки, дома культуры, концерты, музеи и городские фестивали",
+    descSah: "Бибилэтиэкэлэр, култуура дьиэлэрэ, кэнсиэртэр, түмэллэр уонна куорат бэстибээллэрэ",
+    image: "/images/gallery-concert.jpg",
+  },
+  {
     code: "sport",
-    ru: "Спорт",
-    sah: "Спорт",
-    descRu: "Спортивные площадки, тренировки и активный отдых рядом с домом",
-    descSah: "Спорт былаһааккалара, эрчиллиилэр уонна дьиэ таһыгар көхтөөх сынньалаҥ",
-    image: "/images/news-sport.jpg",
+    ru: "Спорт и здоровый образ жизни",
+    sah: "Спорт уонна чөл олох",
+    descRu: "Спортивные площадки, катки, воркаут-зоны и активный отдых рядом с домом",
+    descSah: "Спорт былаһааккалара, хаҥкылыыр сирдэр, воркаут уонна дьиэ таһыгар көхтөөх сынньалаҥ",
+    image: "/images/result-sport-figma.jpg",
+  },
+  {
+    code: "business",
+    ru: "Предпринимательство",
+    sah: "Урбаан",
+    descRu: "Поддержка малого бизнеса, гранты, ярмарки, торговля и инвестиции",
+    descSah: "Кыра урбааны өйөөһүн, граннар, дьаарбаҥкалар, атыы-эргиэн уонна үп угуута",
+    image: "/images/about-register.jpg",
+  },
+  {
+    code: "safety",
+    ru: "Городские сервисы и безопасность",
+    sah: "Куорат өҥөлөрө уонна куттал суох буолуута",
+    descRu: "Видеонаблюдение, освещённые маршруты, городские сервисы и оповещение",
+    descSah: "Видеокэтэбил, сырдатыллыбыт суоллар, куорат өҥөлөрө уонна сэрэтэр тиһиктэр",
+    image: "/images/news-metro.jpg",
   },
 ];
 
@@ -122,6 +160,74 @@ export const DICT = {
     navMenu: "Меню",
     navMenuClose: "Закрыть меню",
     navMain: "Основные разделы",
+    sidebarCollapse: "Свернуть меню",
+    sidebarExpand: "Развернуть меню",
+    sidebarPlatformSubtitle: "Городская платформа",
+    sidebarGuestTitle: "Войти в кабинет",
+    sidebarGuestSubtitle: "Госуслуги или телефон",
+    sidebarProfileSubtitle: "Личный кабинет",
+    sidebarLangLabel: "Язык",
+    navEvaluate: "Оценить идею",
+    navHomeShort: "Главная",
+    navEvaluateShort: "Оценить",
+    navMapShort: "Карта",
+    navResultsShort: "Итоги",
+    navRatingShort: "Рейтинг",
+    homeCardTitle: "Ваш город — ваше решение",
+    homeCardSubtitle: "Предлагайте изменения, поддерживайте идеи и следите за развитием Якутска.",
+    homeStatSpheres: "Направлений",
+    homeWhereStart: "С чего начнём?",
+    homeDirectionsCount: "12 направлений",
+    proposeModalSubtitle: "Заполните одну идею в одной форме. Поля со звёздочкой обязательны.",
+    proposeTitleLimitHint: "Одна идея — одна форма. Не более 300 символов.",
+    proposePhotosHint5: "До 5 изображений JPG, PNG или WebP. До 5 МБ на файл.",
+    proposePhotoMax5: "Можно прикрепить не более 5 фотографий.",
+    proposeWhereLabel: "Укажите, где необходимо реализовать идею",
+    proposeLocationModeDistrict: "Округ",
+    proposeLocationModeMap: "Точный адрес на карте",
+    proposeDistrictSelectPlaceholder: "Выберите округ",
+    proposeModerationRulesAccept: "Я ознакомился с правилами модерации",
+    proposeModerationRulesToggle: "Правила модерации",
+    proposeModerationRulesBody:
+      "Идеи проходят проверку на корректность, соответствие городским полномочиям и отсутствие дублей рядом. Личные контактные данные не публикуются.",
+    proposeModerationRulesError: "Подтвердите ознакомление с правилами модерации.",
+    proposeSuccessViewIdea: "Открыть идею",
+    proposeClose: "Закрыть",
+    votesPerPage: "На странице",
+    paginationPrev: "Назад",
+    paginationNext: "Далее",
+    paginationPageOf: "{page} из {total}",
+    votesTabAllShort: "Все · {n}",
+    votesTabUnvotedShort: "Не оценены · {n}",
+    votesTabMyVotesShort: "Мои голоса · {n}",
+    mapPageTitle: "Карта проектов",
+    mapPopupClose: "Закрыть карточку проекта",
+    mapPopupHint: "Нажмите на метку на карте, чтобы посмотреть подробности проекта",
+    resultsBackToTop: "Наверх ↑",
+    resultsAllDistricts: "Все округа",
+    resultsToggleDetails: "Скрыть подробности",
+    ratingTopHeading: "Топ-50 жителей",
+    ratingTopSubheading: "Первые 10 — лидеры рейтинга. Сейчас в топе участников: {n}.",
+    ratingPointsAccordionTitle: "Как начисляются баллы?",
+    ratingPts2Daily: "Голос в городском опросе (до 50 баллов в сутки)",
+    ratingSummaryResidentsShort: "жителей",
+    ratingSummaryIdeasShort: "идей",
+    ratingSummaryVotesShort: "голосов",
+    helpTitle: "Помощь по порталу",
+    helpIntro:
+      "Портал «Якутск решает» помогает жителям предлагать городские инициативы, участвовать в защищённых опросах и отслеживать их выполнение.",
+    helpStep1Title: "1. Как предложить идею",
+    helpStep1Text:
+      "Нажмите «Предложить идею» в боковом или нижнем меню, выберите одно из 12 направлений, укажите округ или точку на карте и приложите до 5 фотографий.",
+    helpStep2Title: "2. Как проходит проверка до публикации",
+    helpStep2Text:
+      "Каждая заявка проходит 3-слойную проверку: правила оформления и поиск похожих идей в радиусе 300 м, проверку текста и фото, а затем решение модератора администрации.",
+    helpStep3Title: "3. Защищённое голосование и квитанция",
+    helpStep3Text:
+      "В официальных опросах действует правило «1 житель = 1 голос». После голосования выдаётся обезличенный код квитанции вида YKT-XX-XXXXXX для проверки учёта голоса.",
+    helpStep4Title: "4. Обратная связь и контакты",
+    helpStep4Text:
+      "По вопросам работы портала обращайтесь в Окружную администрацию г. Якутска: пр. Ленина, 15, официальный сайт yakutsk.ru.",
     langToggle: "Переключить язык: Русский / Саха тыла",
     a11yToggle: "Версия для слабовидящих",
     a11yNormal: "Обычная версия",
@@ -582,7 +688,7 @@ export const DICT = {
     modAnalyticsDistrictIdeas: "Идеи",
     modAnalyticsDistrictVotes: "Голоса",
     modAnalyticsUnspecifiedVotes: "Голосов без указания округа в профиле: {n}",
-    modAnalyticsByCategory: "Распределение инициатив по 8 сферам",
+    modAnalyticsByCategory: "Распределение инициатив по 12 сферам",
     modAnalyticsFunnelTitle: "Воронка 3-слойной автоматической модерации",
     modFunnelClean: "Одобрено без замечаний локальных проверок",
     modFunnelLocalFlagged: "Отмечено локальными проверками",
@@ -635,6 +741,74 @@ export const DICT = {
     navMenu: "Меню",
     navMenuClose: "Менюну сап",
     navMain: "Сүрүн салаалар",
+    sidebarCollapse: "Менюну кыччат",
+    sidebarExpand: "Менюну арый",
+    sidebarPlatformSubtitle: "Куорат платформата",
+    sidebarGuestTitle: "Кэбиниэккэ киирии",
+    sidebarGuestSubtitle: "Госуслуги эбэтэр төлөпүөн",
+    sidebarProfileSubtitle: "Тус кэбиниэт",
+    sidebarLangLabel: "Тыл",
+    navEvaluate: "Идеяны сыаналаа",
+    navHomeShort: "Сүрүн",
+    navEvaluateShort: "Сыаналаа",
+    navMapShort: "Каарта",
+    navResultsShort: "Түмүк",
+    navRatingShort: "Рейтинг",
+    homeCardTitle: "Эн куоратыҥ — эн быһаарыыҥ",
+    homeCardSubtitle: "Уларыйыылары этиҥ, идеялары өйөөҥ уонна Дьокуускай сайдыытын кэтээҥ.",
+    homeStatSpheres: "Хайысха",
+    homeWhereStart: "Туохтан саҕалыыбыт?",
+    homeDirectionsCount: "12 хайысха",
+    proposeModalSubtitle: "Биир халыыпка биир идеяны толоруҥ. Сулус бэлиэлээх хонуулар булгуччулаахтар.",
+    proposeTitleLimitHint: "Биир идея — биир халыып. 300 бэлиэттэн элбэҕэ суох.",
+    proposePhotosHint5: "JPG, PNG эбэтэр WebP формааттаах 5 диэри хаартыска. Хас биирдиитэ 5 МБ диэри.",
+    proposePhotoMax5: "5-тэн элбэх хаартысканы сыһыарар сатаммат.",
+    proposeWhereLabel: "Идеяны ханна олоххо киллэрэри ыйыҥ",
+    proposeLocationModeDistrict: "Уокурук",
+    proposeLocationModeMap: "Каартаҕа чопчу миэстэ",
+    proposeDistrictSelectPlaceholder: "Уокуругу талыҥ",
+    proposeModerationRulesAccept: "Бэрэбиэркэ быраабылатын кытта билистим",
+    proposeModerationRulesToggle: "Бэрэбиэркэ быраабылата",
+    proposeModerationRulesBody:
+      "Идеялар сөптөөхтөрүн, куорат боломуочуйатыгар сөп түбэһэллэрин уонна чугастааҕы хос этиилэр суохтарын бэрэбиэркэлииллэр. Тус сибидиэнньэлэр бэчээттэммэттэр.",
+    proposeModerationRulesError: "Бэрэбиэркэ быраабылатын кытта билсибиккитин бигэргэтиҥ.",
+    proposeSuccessViewIdea: "Идеяны арый",
+    proposeClose: "Сап",
+    votesPerPage: "Сирэйгэ",
+    paginationPrev: "Төнүн",
+    paginationNext: "Инники",
+    paginationPageOf: "{page} / {total}",
+    votesTabAllShort: "Бары · {n}",
+    votesTabUnvotedShort: "Сыаналана илик · {n}",
+    votesTabMyVotesShort: "Мин куолаһым · {n}",
+    mapPageTitle: "Бырайыактар каарталара",
+    mapPopupClose: "Бырайыак каартатын сап",
+    mapPopupHint: "Бырайыак сиһилиитин көрөргө каартаҕа бэлиэни баттаа",
+    resultsBackToTop: "Үөһэ ↑",
+    resultsAllDistricts: "Бары уокуруктар",
+    resultsToggleDetails: "Сиһилиитин кистээ",
+    ratingTopHeading: "Топ-50 олохтоох",
+    ratingTopSubheading: "Бастакы 10 — рейтинг инникилэрэ. Билигин топ испииһэккэ кыттааччы: {n}.",
+    ratingPointsAccordionTitle: "Баал хайдах эбиллэрий?",
+    ratingPts2Daily: "Куорат опроһугар куолас (суукка 50 баалга диэри)",
+    ratingSummaryResidentsShort: "олохтоох",
+    ratingSummaryIdeasShort: "идея",
+    ratingSummaryVotesShort: "куолас",
+    helpTitle: "Порталы туһаныыга көмө",
+    helpIntro:
+      "«Дьокуускай быһаарар» портал олохтоохторго куорат көҕүлээһиннэрин киллэрэргэ, харыстаммыт опростарга кыттарга уонна толоруутун кэтииргэ көмөлөһөр.",
+    helpStep1Title: "1. Идеяны хайдах киллэрэбит",
+    helpStep1Text:
+      "Ойоҕос эбэтэр аллараа менюга «Идея киллэр» диэни баттааҥ, 12 хайысхаттан биирин талыҥ, уокуругу эбэтэр каартаҕа миэстэни ыйыҥ уонна 5 диэри хаартыска сыһыарыҥ.",
+    helpStep2Title: "2. Бэчээттэниэн иннинэ бэрэбиэркэ",
+    helpStep2Text:
+      "Хас биирдии сайаапка 3 таһымнаах бэрэбиэркэни ааһар: толоруу быраабылата уонна 300 м иһинэн маннык идеялары көрдөөһүн, тиэкиһи уонна хаартысканы бэрэбиэркэлээһин, онтон дьаһалта модераторын быһаарыыта.",
+    helpStep3Title: "3. Харыстаммыт куоластааһын уонна квитанция",
+    helpStep3Text:
+      "Официальнай опростарга «1 олохтоох = 1 куолас» быраабыла үлэлиир. Куоластаабыт кэннэ куолас ааҕыллыбытын бэрэбиэркэлиир ааттаммат YKT-XX-XXXXXX квитанция кода бэриллэр.",
+    helpStep4Title: "4. Сибээс уонна өйөбүл",
+    helpStep4Text:
+      "Портал үлэтин туһунан боппуруостарынан Дьокуускай куорат Дьаһалтатыгар сибээстэһиҥ: Ленин пр., 15, официальнай саайт yakutsk.ru.",
     langToggle: "Тылы уларыт: Нуучча / Саха тыла",
     a11yToggle: "Мөлтөхтүк көрөөччүлэргэ көрүҥ",
     a11yNormal: "Көннөрү көрүҥ",
@@ -1096,7 +1270,7 @@ export const DICT = {
     modAnalyticsDistrictIdeas: "Идеялар",
     modAnalyticsDistrictVotes: "Куоластар",
     modAnalyticsUnspecifiedVotes: "Уокуруга ыйыллыбатах куоластар: {n}",
-    modAnalyticsByCategory: "Көҕүлээһиннэр 8 хайысханан түһүүлэрэ",
+    modAnalyticsByCategory: "Көҕүлээһиннэр 12 хайысханан түһүүлэрэ",
     modAnalyticsFunnelTitle: "3 таһымнаах аптамаат бэрэбиэркэ түмүгэ",
     modFunnelClean: "Бэйэтээҕи бэрэбиэркэни итэҕэһэ суох ааспыт",
     modFunnelLocalFlagged: "Бэйэтээҕи бэрэбиэркэнэн бэлиэтэммит",
