@@ -389,10 +389,32 @@
   }
 
   .yak-demo {
-    border: 1px dashed var(--yak-warning);
-    border-radius: 8px;
-    background: var(--yak-warning-bg);
-    color: #7a3a06;
+    border: 1px solid var(--yak-border-blue);
+    border-radius: 12px;
+    background: var(--yak-primary-50);
+    color: var(--yak-text);
+  }
+
+  .yak-receipt-ticket {
+    border: 1px solid var(--yak-border-blue);
+    border-radius: 12px;
+    background: var(--yak-surface);
+    color: var(--yak-text);
+    box-shadow: var(--yak-shadow-1);
+    overflow: hidden;
+  }
+  .yak-receipt-ticket__divider {
+    border-top: 1px dashed var(--yak-border-blue);
+  }
+
+  .yak-tabs-scroll {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
   }
 
   /* Survey / results scale; !important in a layer beats the unlayered a11y colour reset. */

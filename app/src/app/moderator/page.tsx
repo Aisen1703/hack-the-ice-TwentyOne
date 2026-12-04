@@ -8,6 +8,8 @@ import {
   Cpu,
   Database,
   Download,
+  Eye,
+  EyeOff,
   GitMerge,
   Lock,
   MessageSquareWarning,
@@ -15,7 +17,9 @@ import {
   Receipt,
   RefreshCw,
   Search,
+  ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Trash2,
   UserCheck,
   UserX,
@@ -24,6 +28,7 @@ import {
 import { PageShell } from "@/components/PageShell";
 import { ProtocolPrintView } from "@/components/ProtocolPrintView";
 import { StatusBadge } from "@/components/StatusBadge";
+import { YakutskShieldLogo } from "@/components/YakutskShieldLogo";
 import {
   ApiError,
   createSurvey,
@@ -75,6 +80,7 @@ export default function ModeratorPage() {
   // Login gate
   const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginBusy, setLoginBusy] = useState(false);
 
@@ -148,6 +154,7 @@ export default function ModeratorPage() {
   const [error, setError] = useState<string | null>(null);
 
   const isMod = Boolean(user?.is_moderator && token);
+  const activeSurveysCount = surveys.filter((s) => s.status === "active").length;
 
   const loadAll = useCallback(async () => {
     if (!isMod) return;
@@ -527,26 +534,37 @@ export default function ModeratorPage() {
 
   return (
     <PageShell>
-      <div className="yak-container py-8 space-y-6">
+      <div className="yak-container py-6 sm:py-8 space-y-6">
         {!isMod ? (
-          <div className="yak-card max-w-lg mx-auto p-6 sm:p-8 space-y-5">
-            <div className="flex items-center gap-2.5 text-yak-primary">
-              <ShieldCheck size={28} />
-              <h1 className="text-2xl font-bold text-yak-text">{t(lang, "moderatorTitle")}</h1>
+          <div className="yak-card max-w-lg mx-auto p-6 sm:p-8 space-y-5 shadow-yak-2">
+            <div className="flex items-start gap-3.5">
+              <YakutskShieldLogo size={42} className="mt-0.5" />
+              <div className="min-w-0 space-y-1">
+                <h1 className="text-2xl font-bold text-yak-text break-words">
+                  {t(lang, "moderatorTitle")}
+                </h1>
+                <p className="text-sm sm:text-base text-yak-text-2 break-words">
+                  {t(lang, "loginModSubtitle")}
+                </p>
+              </div>
             </div>
-            <p className="text-base text-yak-text-2">{t(lang, "modLoginText")}</p>
+            <p className="text-sm sm:text-base text-yak-text-2">{t(lang, "modLoginText")}</p>
 
-            <div className="yak-demo space-y-2 p-3">
-              <p className="text-sm">
-                <strong>{t(lang, "demoBadge")}</strong> · {t(lang, "loginModDemo")}
-              </p>
+            <div className="yak-demo space-y-2.5 p-3.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="yak-badge border border-yak-border-blue bg-yak-surface text-yak-primary-dark">
+                  {t(lang, "demoBadge")}
+                </span>
+                <span className="text-sm font-medium text-yak-text">{t(lang, "loginModDemo")}</span>
+              </div>
               <button
                 type="button"
                 disabled={loginBusy}
                 onClick={() => handleModLogin("admin", "yakutsk2026")}
-                className="yak-button yak-button--secondary w-full"
+                className="yak-button yak-button--secondary w-full min-h-12"
               >
-                {t(lang, "loginModDemoButton")}
+                <Sparkles size={18} aria-hidden />
+                <span>{t(lang, "loginModDemoButton")}</span>
               </button>
             </div>
 
@@ -564,33 +582,46 @@ export default function ModeratorPage() {
                 e.preventDefault();
                 handleModLogin(username, password);
               }}
-              className="space-y-3 pt-3 border-t border-yak-border"
+              className="space-y-3.5 pt-4 border-t border-yak-border"
             >
-              <label className="block space-y-1">
-                <span className="text-sm font-semibold">{t(lang, "loginModUser")}</span>
+              <label className="block space-y-1.5">
+                <span className="text-sm font-semibold text-yak-text">{t(lang, "loginModUser")}</span>
                 <input
                   type="text"
                   required
+                  autoComplete="username"
                   className="yak-field"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                 />
               </label>
-              <label className="block space-y-1">
-                <span className="text-sm font-semibold">{t(lang, "loginModPassword")}</span>
-                <input
-                  type="password"
-                  required
-                  className="yak-field"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={t(lang, "loginModPassword")}
-                />
+              <label className="block space-y-1.5">
+                <span className="text-sm font-semibold text-yak-text">{t(lang, "loginModPassword")}</span>
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    autoComplete="current-password"
+                    className="yak-field pr-14"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={t(lang, "loginModPassword")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={t(lang, showPassword ? "loginPasswordHideAria" : "loginPasswordShowAria")}
+                    aria-pressed={showPassword}
+                    className="absolute right-0 top-1/2 flex min-h-12 min-w-12 -translate-y-1/2 items-center justify-center rounded-lg text-yak-text-2 hover:text-yak-text"
+                  >
+                    {showPassword ? <EyeOff size={20} aria-hidden /> : <Eye size={20} aria-hidden />}
+                  </button>
+                </div>
               </label>
               <button
                 type="submit"
                 disabled={loginBusy}
-                className="yak-button yak-button--primary w-full"
+                className="yak-button yak-button--primary w-full min-h-12"
               >
                 {t(lang, "loginModSubmit")}
               </button>
@@ -602,10 +633,12 @@ export default function ModeratorPage() {
               data-no-print={activeProtocol ? "true" : undefined}
               className="flex flex-wrap items-center justify-between gap-3"
             >
-              <h1 className="text-2xl sm:text-3xl font-bold text-yak-text flex items-center gap-2">
-                <ShieldCheck className="text-yak-primary" size={28} />
-                <span>{t(lang, "moderatorTitle")}</span>
-              </h1>
+              <div className="flex min-w-0 items-center gap-3">
+                <YakutskShieldLogo size={38} />
+                <h1 className="min-w-0 text-xl sm:text-2xl font-bold text-yak-text break-words">
+                  {t(lang, "moderatorTitle")}
+                </h1>
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -613,17 +646,78 @@ export default function ModeratorPage() {
                   loadAudit(auditSurveyId, auditQuery);
                   loadUsers();
                 }}
-                className="yak-button border border-yak-border bg-yak-surface text-sm gap-1.5"
+                className="yak-button yak-button--secondary min-h-12 text-sm gap-2 shrink-0"
               >
-                <RefreshCw size={15} />
+                <RefreshCw size={16} aria-hidden />
                 <span>{t(lang, "modRefresh")}</span>
               </button>
             </div>
 
-            {/* 6 Tabs */}
+            {/* 4 KPI Summary Strip */}
             <div
               data-no-print={activeProtocol ? "true" : undefined}
-              className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 bg-yak-surface p-2 rounded-xl border border-yak-border"
+              className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+            >
+              {[
+                {
+                  targetTab: "queue" as const,
+                  value: pendingIdeas.length,
+                  label: t(lang, "modKpiQueue"),
+                  icon: CheckCircle2,
+                },
+                {
+                  targetTab: "surveys" as const,
+                  value: activeSurveysCount,
+                  label: t(lang, "modKpiActiveSurveys"),
+                  icon: Vote,
+                },
+                {
+                  targetTab: "comments" as const,
+                  value: pendingComments.length,
+                  label: t(lang, "modKpiComments"),
+                  icon: MessageSquareWarning,
+                },
+                {
+                  targetTab: "users" as const,
+                  value: modUsersTotal,
+                  label: t(lang, "modKpiCitizens"),
+                  icon: UserCheck,
+                },
+              ].map((kpi) => {
+                const Icon = kpi.icon;
+                const active = tab === kpi.targetTab;
+                return (
+                  <button
+                    key={kpi.targetTab}
+                    type="button"
+                    onClick={() => {
+                      setTab(kpi.targetTab);
+                      if (kpi.targetTab !== "surveys") setActiveProtocol(null);
+                    }}
+                    className={`yak-card yak-card--interactive flex min-h-12 flex-col items-start gap-1.5 p-4 text-left transition ${
+                      active ? "border-yak-primary bg-yak-primary-50" : ""
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <span className="text-2xl font-extrabold leading-none tabular-nums text-yak-primary sm:text-3xl">
+                        {kpi.value.toLocaleString("ru-RU")}
+                      </span>
+                      <Icon size={18} aria-hidden className="shrink-0 text-yak-primary" />
+                    </div>
+                    <span className="text-xs font-semibold text-yak-text-2 break-words sm:text-sm">
+                      {kpi.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* 6 Tabs (scrollable on narrow/sidebar viewports, 0 page overflow) */}
+            <div
+              role="tablist"
+              aria-label={t(lang, "moderatorTitle")}
+              data-no-print={activeProtocol ? "true" : undefined}
+              className="yak-tabs-scroll rounded-xl border border-yak-border bg-yak-surface-soft p-1.5"
             >
               {[
                 {
@@ -658,21 +752,24 @@ export default function ModeratorPage() {
                 },
               ].map((item) => {
                 const Icon = item.icon;
+                const selected = tab === item.id;
                 return (
                   <button
                     key={item.id}
                     type="button"
+                    role="tab"
+                    aria-selected={selected}
                     onClick={() => {
                       setTab(item.id);
                       if (item.id !== "surveys") setActiveProtocol(null);
                     }}
-                    className={`yak-button text-sm gap-2 ${
-                      tab === item.id
-                        ? "yak-button--primary"
-                        : "bg-yak-bg text-yak-text hover:bg-yak-primary-50"
+                    className={`flex min-h-12 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 text-sm font-semibold tabular-nums transition-colors ${
+                      selected
+                        ? "bg-yak-surface text-yak-primary shadow-yak-1"
+                        : "text-yak-text-2 hover:bg-yak-surface/70 hover:text-yak-text"
                     }`}
                   >
-                    <Icon size={17} className="shrink-0" />
+                    <Icon size={17} aria-hidden className="shrink-0" />
                     <span>{item.label}</span>
                   </button>
                 );
@@ -759,17 +856,18 @@ export default function ModeratorPage() {
                     const draft = surveyDrafts[idea.id];
 
                     return (
-                      <article key={idea.id} className="yak-card p-5 space-y-4">
+                      <article key={idea.id} className="yak-card p-5 sm:p-6 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h2 className="text-lg font-bold text-yak-text">
-                            #{idea.id} · {pickLang(lang, idea.title, idea.title_sah)}
+                          <h2 className="text-lg font-bold text-yak-text break-words">
+                            <span className="tabular-nums">#{idea.id}</span> ·{" "}
+                            {pickLang(lang, idea.title, idea.title_sah)}
                           </h2>
                           <span className="yak-chip">
                             {pickLang(lang, idea.district_label, idea.district_label_sah)}
                           </span>
                         </div>
 
-                        <p className="text-sm text-yak-text">
+                        <p className="text-sm sm:text-base text-yak-text break-words">
                           {pickLang(lang, idea.description, idea.description_sah)}
                         </p>
 
@@ -778,7 +876,7 @@ export default function ModeratorPage() {
                             {idea.photos.map((p) => (
                               <div
                                 key={p.id}
-                                className="rounded-xl overflow-hidden border border-yak-border bg-yak-bg"
+                                className="rounded-xl overflow-hidden border border-yak-border bg-yak-surface-soft"
                               >
                                 <img
                                   src={mediaUrl(p.url)}
@@ -786,13 +884,21 @@ export default function ModeratorPage() {
                                   className="h-32 w-full object-cover"
                                 />
                                 <div
-                                  className={`px-2 py-1 text-[11px] font-semibold ${
+                                  className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold ${
                                     p.nsfw_flagged
                                       ? "bg-yak-danger-bg text-yak-danger"
                                       : "bg-yak-success-bg text-yak-success"
                                   }`}
                                 >
-                                  {t(lang, "modCheckPhoto")}: {t(lang, p.nsfw_flagged ? "modCheckFlag" : "modCheckClean")}
+                                  {p.nsfw_flagged ? (
+                                    <ShieldAlert size={14} aria-hidden className="shrink-0" />
+                                  ) : (
+                                    <CheckCircle2 size={14} aria-hidden className="shrink-0" />
+                                  )}
+                                  <span>
+                                    {t(lang, "modCheckPhoto")}:{" "}
+                                    {t(lang, p.nsfw_flagged ? "modCheckFlag" : "modCheckClean")}
+                                  </span>
                                 </div>
                               </div>
                             ))}
@@ -801,102 +907,170 @@ export default function ModeratorPage() {
 
                         {/* 3-Layer AI Moderation Card */}
                         {rep && (
-                          <div className="p-4 rounded-xl bg-yak-bg border border-yak-border space-y-3 text-sm">
-                            <div className="font-bold text-yak-primary">
-                              {t(lang, "modCheckTitle")}
+                          <div className="p-4 sm:p-5 rounded-xl bg-yak-surface-soft border border-yak-border space-y-3.5 text-sm">
+                            <div className="flex items-center gap-2 font-bold text-yak-primary">
+                              <Cpu size={17} aria-hidden className="shrink-0" />
+                              <span>{t(lang, "modCheckTitle")}</span>
                             </div>
 
-                            <div className="grid gap-2 md:grid-cols-3 text-xs">
-                              <div className="p-2.5 rounded-lg bg-yak-surface border border-yak-border space-y-1">
-                                <div className="flex flex-wrap items-center justify-between gap-1">
+                            <div className="grid gap-3 md:grid-cols-3 text-xs sm:text-sm">
+                              <div
+                                className={`p-3.5 rounded-xl border space-y-2 ${
+                                  l1?.passed
+                                    ? "bg-yak-surface border-yak-border"
+                                    : "bg-yak-warning-bg border-yak-warning/40"
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-1.5">
                                   <span className="font-bold text-yak-text">
                                     {t(lang, "modCheckLayer1Title")}
                                   </span>
-                                  <span className="yak-badge bg-yak-success-bg text-yak-success">
-                                    {t(lang, "modCheckLocalBadge")}
+                                  <span className="yak-badge bg-yak-success-bg text-yak-success text-xs">
+                                    <CheckCircle2 size={13} aria-hidden className="shrink-0" />
+                                    <span>{t(lang, "modCheckLocalBadge")}</span>
                                   </span>
                                 </div>
-                                <div className="text-yak-text-2 mt-0.5">
-                                  {t(lang, "modCheckText")}:{" "}
-                                  <strong>
-                                    {l1?.passed ? t(lang, "modCheckClean") : (l1?.flags || []).join(", ")}
-                                  </strong>
+                                <div className="flex items-center gap-1.5 text-yak-text-2">
+                                  {l1?.passed ? (
+                                    <CheckCircle2 size={15} aria-hidden className="shrink-0 text-yak-success" />
+                                  ) : (
+                                    <AlertTriangle size={15} aria-hidden className="shrink-0 text-yak-warning" />
+                                  )}
+                                  <span>
+                                    {t(lang, "modCheckText")}:{" "}
+                                    <strong className={l1?.passed ? "text-yak-success" : "text-yak-warning"}>
+                                      {l1?.passed ? t(lang, "modCheckClean") : (l1?.flags || []).join(", ")}
+                                    </strong>
+                                  </span>
                                 </div>
-                                <div className="text-yak-text-2">
-                                  {tf(lang, "modCheckSimilar", { m: l1?.geo_radius_m ?? 300 })}:{" "}
-                                  <strong>{dups.length}</strong>
+                                <div className="flex items-center gap-1.5 text-yak-text-2">
+                                  {dups.length > 0 ? (
+                                    <AlertTriangle size={15} aria-hidden className="shrink-0 text-yak-warning" />
+                                  ) : (
+                                    <CheckCircle2 size={15} aria-hidden className="shrink-0 text-yak-success" />
+                                  )}
+                                  <span>
+                                    {tf(lang, "modCheckSimilar", { m: l1?.geo_radius_m ?? 300 })}:{" "}
+                                    <strong className="tabular-nums text-yak-text">{dups.length}</strong>
+                                  </span>
                                 </div>
                               </div>
 
-                              <div className="p-2.5 rounded-lg bg-yak-surface border border-yak-border space-y-1">
-                                <div className="flex flex-wrap items-center justify-between gap-1">
+                              <div
+                                className={`p-3.5 rounded-xl border space-y-2 ${
+                                  l2?.is_toxic || l2?.is_nsfw_flagged
+                                    ? "bg-yak-danger-bg border-yak-danger/40"
+                                    : "bg-yak-surface border-yak-border"
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-1.5">
                                   <span className="font-bold text-yak-text">
                                     {t(lang, "modCheckLayer2Title")}
                                   </span>
-                                  <span className="yak-badge bg-yak-success-bg text-yak-success">
-                                    {t(lang, "modCheckLocalBadge")}
+                                  <span className="yak-badge bg-yak-success-bg text-yak-success text-xs">
+                                    <CheckCircle2 size={13} aria-hidden className="shrink-0" />
+                                    <span>{t(lang, "modCheckLocalBadge")}</span>
                                   </span>
                                 </div>
-                                <div className="text-yak-text-2 mt-0.5">
-                                  {t(lang, "modCheckTone")}:{" "}
-                                  <strong
-                                    className={l2?.is_toxic ? "text-yak-danger" : "text-yak-success"}
-                                  >
-                                    {Math.round((l2?.toxicity_score || 0) * 100)}%
-                                  </strong>
+                                <div className="flex items-center gap-1.5 text-yak-text-2">
+                                  {l2?.is_toxic ? (
+                                    <ShieldAlert size={15} aria-hidden className="shrink-0 text-yak-danger" />
+                                  ) : (
+                                    <CheckCircle2 size={15} aria-hidden className="shrink-0 text-yak-success" />
+                                  )}
+                                  <span>
+                                    {t(lang, "modCheckTone")}:{" "}
+                                    <strong
+                                      className={`tabular-nums ${
+                                        l2?.is_toxic ? "text-yak-danger" : "text-yak-success"
+                                      }`}
+                                    >
+                                      {Math.round((l2?.toxicity_score || 0) * 100)}% (
+                                      {t(lang, l2?.is_toxic ? "modCheckFlag" : "modCheckClean")})
+                                    </strong>
+                                  </span>
                                 </div>
-                                <div className="text-yak-text-2">
-                                  {tf(lang, "modCheckPhotos", { n: l2?.photos_checked ?? 0 })}:{" "}
-                                  <strong
-                                    className={
-                                      l2?.is_nsfw_flagged ? "text-yak-danger" : "text-yak-success"
-                                    }
-                                  >
-                                    {t(lang, l2?.is_nsfw_flagged ? "modCheckFlag" : "modCheckClean")}
-                                  </strong>
+                                <div className="flex items-center gap-1.5 text-yak-text-2">
+                                  {l2?.is_nsfw_flagged ? (
+                                    <ShieldAlert size={15} aria-hidden className="shrink-0 text-yak-danger" />
+                                  ) : (
+                                    <CheckCircle2 size={15} aria-hidden className="shrink-0 text-yak-success" />
+                                  )}
+                                  <span>
+                                    {tf(lang, "modCheckPhotos", { n: l2?.photos_checked ?? 0 })}:{" "}
+                                    <strong
+                                      className={
+                                        l2?.is_nsfw_flagged ? "text-yak-danger" : "text-yak-success"
+                                      }
+                                    >
+                                      {t(lang, l2?.is_nsfw_flagged ? "modCheckFlag" : "modCheckClean")}
+                                    </strong>
+                                  </span>
                                 </div>
                               </div>
 
-                              <div className="p-2.5 rounded-lg bg-yak-surface border border-yak-border space-y-1">
-                                <div className="flex flex-wrap items-center justify-between gap-1">
+                              <div className="p-3.5 rounded-xl bg-yak-surface border border-yak-border space-y-2">
+                                <div className="flex flex-wrap items-center justify-between gap-1.5">
                                   <span className="font-bold text-yak-text">
                                     {t(lang, "modCheckLayer3Title")}
                                   </span>
                                   <span
-                                    className={`yak-badge ${
+                                    className={`yak-badge text-xs ${
                                       l3?.external_used || l3?.mode === "external_cloud"
                                         ? "bg-yak-warning-bg text-yak-warning"
                                         : "bg-yak-success-bg text-yak-success"
                                     }`}
                                   >
-                                    {t(
-                                      lang,
-                                      l3?.external_used || l3?.mode === "external_cloud"
-                                        ? "modAiModeExternal"
-                                        : "modCheckLocalBadge"
-                                    )}
+                                    <Cpu size={13} aria-hidden className="shrink-0" />
+                                    <span>
+                                      {t(
+                                        lang,
+                                        l3?.external_used || l3?.mode === "external_cloud"
+                                          ? "modAiModeExternal"
+                                          : "modCheckLocalBadge"
+                                      )}
+                                    </span>
                                   </span>
                                 </div>
-                                <div className="mt-1">
-                                  {t(lang, "modCheckVerdict")}:{" "}
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-yak-text-2">{t(lang, "modCheckVerdict")}:</span>
                                   <span
-                                    className={`px-2 py-0.5 rounded font-bold ${
+                                    className={`yak-badge text-xs ${
                                       l3?.verdict === "approve"
                                         ? "bg-yak-success-bg text-yak-success"
                                         : l3?.verdict === "reject"
-                                        ? "bg-yak-danger-bg text-yak-danger"
-                                        : "bg-yak-warning-bg text-yak-warning"
+                                          ? "bg-yak-danger-bg text-yak-danger"
+                                          : "bg-yak-warning-bg text-yak-warning"
                                     }`}
                                   >
-                                    {t(lang, l3?.verdict === "approve" ? "modVerdictApprove" : l3?.verdict === "reject" ? "modVerdictReject" : "modVerdictReview")}
+                                    {l3?.verdict === "approve" ? (
+                                      <CheckCircle2 size={13} aria-hidden className="shrink-0" />
+                                    ) : l3?.verdict === "reject" ? (
+                                      <ShieldAlert size={13} aria-hidden className="shrink-0" />
+                                    ) : (
+                                      <AlertTriangle size={13} aria-hidden className="shrink-0" />
+                                    )}
+                                    <span>
+                                      {t(
+                                        lang,
+                                        l3?.verdict === "approve"
+                                          ? "modVerdictApprove"
+                                          : l3?.verdict === "reject"
+                                            ? "modVerdictReject"
+                                            : "modVerdictReview"
+                                      )}
+                                    </span>
                                   </span>
                                 </div>
                                 {l3?.suggested_category && (
-                                  <div className="text-yak-text-2 mt-0.5">
-                                    {t(lang, "modCheckCategory")}: <strong>{categoryLabel(lang, l3.suggested_category)}</strong>
+                                  <div className="text-yak-text-2">
+                                    {t(lang, "modCheckCategory")}:{" "}
+                                    <strong className="text-yak-text">
+                                      {categoryLabel(lang, l3.suggested_category)}
+                                    </strong>
                                   </div>
                                 )}
-                                <p className="text-yak-text-2 pt-0.5">
+                                <p className="text-xs text-yak-text-2">
                                   {l3?.external_used || l3?.mode === "external_cloud"
                                     ? t(lang, "modCheckLayer3ExternalNote")
                                     : l3?.mode === "local_fallback"
@@ -907,48 +1081,51 @@ export default function ModeratorPage() {
                             </div>
 
                             {l3?.summary && (
-                              <div className="text-xs text-yak-text">
+                              <div className="text-xs sm:text-sm text-yak-text">
                                 <strong>{t(lang, "modCheckSummary")}:</strong> {l3.summary}
                               </div>
                             )}
                             {l3?.reason && (
-                              <div className="text-xs text-yak-text-2">
+                              <div className="text-xs sm:text-sm text-yak-text-2">
                                 <strong>{t(lang, "modCheckReason")}:</strong> {l3.reason}
                               </div>
                             )}
 
                             {/* Detected Duplicates with 1-click Merge */}
                             {dups.length > 0 && (
-                              <div className="p-3 rounded-lg bg-yak-warning-bg border border-yak-warning/40 text-yak-warning space-y-2 text-xs">
+                              <div className="p-3.5 rounded-xl bg-yak-warning-bg border border-yak-warning/40 text-yak-warning space-y-2 text-xs sm:text-sm">
                                 <div className="font-bold flex items-center gap-1.5">
-                                  <AlertTriangle size={15} />
-                                  <span>
-                                    {t(lang, "modCheckDuplicates")}:
-                                  </span>
+                                  <AlertTriangle size={16} aria-hidden />
+                                  <span>{t(lang, "modCheckDuplicates")}:</span>
                                 </div>
-                                <ul className="space-y-1.5">
+                                <ul className="space-y-2">
                                   {dups.map((d) => (
                                     <li
                                       key={d.idea_id}
-                                      className="flex flex-wrap items-center justify-between gap-2 bg-yak-surface p-2 rounded border border-yak-warning/40"
+                                      className="flex flex-wrap items-center justify-between gap-2 bg-yak-surface p-2.5 rounded-lg border border-yak-warning/40 text-yak-text"
                                     >
-                                      <span>
-                                        #{d.idea_id} «{d.title}» · сходство{" "}
-                                        <strong>{Math.round(d.similarity * 100)}%</strong>
+                                      <span className="min-w-0 break-words">
+                                        <span className="tabular-nums">#{d.idea_id}</span> «{d.title}» · сходство{" "}
+                                        <strong className="tabular-nums">
+                                          {Math.round(d.similarity * 100)}%
+                                        </strong>
                                         {d.distance_m !== null && (
                                           <>
                                             {" "}
-                                            · расстояние <strong>{Math.round(d.distance_m)} м</strong>
+                                            · расстояние{" "}
+                                            <strong className="tabular-nums">
+                                              {Math.round(d.distance_m)} м
+                                            </strong>
                                           </>
                                         )}
                                       </span>
                                       <button
                                         type="button"
                                         onClick={() => handleMerge(idea.id, d.idea_id)}
-                                        className="px-2.5 py-1 rounded-md bg-yak-warning text-white font-semibold hover:opacity-90 cursor-pointer inline-flex items-center gap-1"
+                                        className="yak-button yak-button--secondary min-h-12 text-xs sm:text-sm gap-1.5 shrink-0"
                                       >
-                                        <GitMerge size={13} />
-                                        Объединить с #{d.idea_id}
+                                        <GitMerge size={15} aria-hidden />
+                                        <span>Объединить с #{d.idea_id}</span>
                                       </button>
                                     </li>
                                   ))}
@@ -1073,36 +1250,46 @@ export default function ModeratorPage() {
                           </div>
                         )}
 
-                        <div className="flex flex-wrap gap-2.5 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => handlePublish(idea.id, false)}
-                            className="yak-button bg-yak-success text-white hover:opacity-90 text-sm"
+                        <div className="flex flex-col gap-3 border-t border-yak-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() => handlePublish(idea.id, true)}
+                              className="yak-button yak-button--primary min-h-12 text-sm gap-1.5"
+                            >
+                              <CheckCircle2 size={16} aria-hidden />
+                              <span>Опубликовать + создать опрос</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handlePublish(idea.id, false)}
+                              className="yak-button yak-button--secondary min-h-12 text-sm gap-1.5"
+                            >
+                              <CheckCircle2 size={16} aria-hidden />
+                              <span>Опубликовать</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleMerge(idea.id)}
+                              className="yak-button yak-button--ghost min-h-12 text-sm gap-1.5"
+                            >
+                              <GitMerge size={16} aria-hidden />
+                              <span>Объединить с дублем</span>
+                            </button>
+                          </div>
+                          <div
+                            aria-label={t(lang, "modDangerZoneLabel")}
+                            className="flex flex-wrap items-center gap-2 border-t border-yak-border pt-3 sm:ml-auto sm:border-t-0 sm:pt-0"
                           >
-                            Опубликовать
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handlePublish(idea.id, true)}
-                            className="yak-button bg-yak-primary text-white hover:bg-yak-primary-hover text-sm"
-                          >
-                            Опубликовать + создать опрос
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleMerge(idea.id)}
-                            className="yak-button bg-yak-warning text-white hover:opacity-90 text-sm gap-1.5"
-                          >
-                            <GitMerge size={15} />
-                            <span>Объединить с дублем</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleReject(idea.id)}
-                            className="yak-button bg-yak-danger text-white hover:opacity-90 text-sm"
-                          >
-                            Отклонить с причиной
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => handleReject(idea.id)}
+                              className="yak-button min-h-12 border border-yak-danger/40 bg-yak-danger-bg text-yak-danger hover:opacity-90 text-sm gap-1.5"
+                            >
+                              <ShieldAlert size={16} aria-hidden />
+                              <span>Отклонить с причиной</span>
+                            </button>
+                          </div>
                         </div>
                       </article>
                     );
@@ -1355,62 +1542,69 @@ export default function ModeratorPage() {
                           />
                         </div>
 
-                        <div className="flex flex-wrap gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() => handleSaveSurvey(s.id)}
-                            className="yak-button bg-yak-primary text-white text-sm"
-                          >
-                            Сохранить статус и решение
-                          </button>
-                          {s.status === "active" ? (
+                        <div className="flex flex-col gap-3 border-t border-yak-border pt-3 sm:flex-row sm:flex-wrap sm:items-center">
+                          <div className="flex flex-wrap items-center gap-2.5">
                             <button
                               type="button"
-                              onClick={() => handleSaveSurvey(s.id, "closed")}
-                              className="yak-button border border-yak-warning/40 bg-yak-warning-bg text-yak-warning text-sm gap-1.5"
+                              onClick={() => handleSaveSurvey(s.id)}
+                              className="yak-button yak-button--primary min-h-12 text-sm"
                             >
-                              {s.is_protected && <Lock size={14} />}
-                              <span>Закрыть опрос</span>
+                              Сохранить статус и решение
                             </button>
-                          ) : (
                             <button
                               type="button"
-                              onClick={() => handleSaveSurvey(s.id, "active")}
-                              className="yak-button border border-yak-success/40 bg-yak-success-bg text-yak-success text-sm"
+                              disabled={protocolBusyId === s.id}
+                              onClick={() => void handleDownloadXlsx(s.id)}
+                              className="yak-button yak-button--secondary min-h-12 text-sm gap-1.5"
                             >
-                              Открыть снова
+                              <Download size={15} aria-hidden />
+                              <span>
+                                {protocolBusyId === s.id
+                                  ? t(lang, "modProtocolLoading")
+                                  : t(lang, "modProtocolXlsxBtn")}
+                              </span>
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteSurvey(s.id)}
-                            className="yak-button border border-yak-danger/40 bg-yak-danger-bg text-yak-danger text-sm gap-1.5"
+                            <button
+                              type="button"
+                              disabled={protocolBusyId === s.id}
+                              onClick={() => void handleOpenProtocolPrint(s.id)}
+                              className="yak-button yak-button--ghost min-h-12 text-sm gap-1.5"
+                            >
+                              <Printer size={15} aria-hidden />
+                              <span>{t(lang, "modProtocolPrintBtn")}</span>
+                            </button>
+                          </div>
+                          <div
+                            aria-label={t(lang, "modDangerZoneLabel")}
+                            className="flex flex-wrap items-center gap-2.5 border-t border-yak-border pt-3 sm:ml-auto sm:border-t-0 sm:pt-0"
                           >
-                            {s.is_protected ? <Lock size={14} /> : <Trash2 size={14} />}
-                            <span>Удалить</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={protocolBusyId === s.id}
-                            onClick={() => void handleDownloadXlsx(s.id)}
-                            className="yak-button yak-button--secondary text-sm gap-1.5"
-                          >
-                            <Download size={15} aria-hidden />
-                            <span>
-                              {protocolBusyId === s.id
-                                ? t(lang, "modProtocolLoading")
-                                : t(lang, "modProtocolXlsxBtn")}
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={protocolBusyId === s.id}
-                            onClick={() => void handleOpenProtocolPrint(s.id)}
-                            className="yak-button yak-button--ghost text-sm gap-1.5"
-                          >
-                            <Printer size={15} aria-hidden />
-                            <span>{t(lang, "modProtocolPrintBtn")}</span>
-                          </button>
+                            {s.status === "active" ? (
+                              <button
+                                type="button"
+                                onClick={() => handleSaveSurvey(s.id, "closed")}
+                                className="yak-button min-h-12 border border-yak-warning/40 bg-yak-warning-bg text-yak-warning text-sm gap-1.5"
+                              >
+                                {s.is_protected && <Lock size={14} aria-hidden />}
+                                <span>Закрыть опрос</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleSaveSurvey(s.id, "active")}
+                                className="yak-button min-h-12 border border-yak-success/40 bg-yak-success-bg text-yak-success text-sm"
+                              >
+                                Открыть снова
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSurvey(s.id)}
+                              className="yak-button min-h-12 border border-yak-danger/40 bg-yak-danger-bg text-yak-danger text-sm gap-1.5"
+                            >
+                              {s.is_protected ? <Lock size={14} aria-hidden /> : <Trash2 size={14} aria-hidden />}
+                              <span>Удалить</span>
+                            </button>
+                          </div>
                         </div>
                       </article>
                     );
@@ -1434,34 +1628,40 @@ export default function ModeratorPage() {
                       className="yak-card p-5 border-yak-warning/40 space-y-3"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-yak-text-2">
-                        <span>
-                          <strong>{c.author_name}</strong> · Инициатива #{c.idea_id} ·{" "}
+                        <span className="tabular-nums">
+                          <strong className="text-yak-text">{c.author_name}</strong> · Инициатива #{c.idea_id} ·{" "}
                           {formatYakutskDate(c.created_at)}
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-full bg-yak-danger-bg text-yak-danger font-bold">
-                          {tf(lang, "modCheckToneScore", { n: Math.round(c.toxicity_score * 100) })}
+                        <span className="yak-badge bg-yak-danger-bg text-yak-danger font-bold tabular-nums">
+                          <ShieldAlert size={13} aria-hidden className="shrink-0" />
+                          <span>{tf(lang, "modCheckToneScore", { n: Math.round(c.toxicity_score * 100) })}</span>
                         </span>
                       </div>
-                      <p className="text-sm font-medium text-yak-text">{c.body}</p>
+                      <p className="text-sm font-medium text-yak-text break-words">{c.body}</p>
                       {c.moderation_reason && (
-                        <div className="p-2.5 rounded-lg bg-yak-warning-bg border border-yak-warning/40 text-xs text-yak-warning">
-                          <strong>Причина фильтра:</strong> {c.moderation_reason}
+                        <div className="flex items-start gap-2 p-2.5 rounded-lg bg-yak-warning-bg border border-yak-warning/40 text-xs text-yak-warning">
+                          <AlertTriangle size={14} aria-hidden className="mt-0.5 shrink-0" />
+                          <span>
+                            <strong>Причина фильтра:</strong> {c.moderation_reason}
+                          </span>
                         </div>
                       )}
-                      <div className="flex flex-wrap gap-2.5">
+                      <div className="flex flex-wrap gap-2.5 pt-1">
                         <button
                           type="button"
                           onClick={() => handleCommentAction(c.id, "publish")}
-                          className="yak-button bg-yak-success text-white text-sm"
+                          className="yak-button yak-button--secondary min-h-12 text-sm gap-1.5"
                         >
-                          Одобрить (опубликовать)
+                          <CheckCircle2 size={16} aria-hidden />
+                          <span>Одобрить (опубликовать)</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => handleCommentAction(c.id, "hide")}
-                          className="yak-button bg-yak-danger text-white text-sm"
+                          className="yak-button min-h-12 border border-yak-danger/40 bg-yak-danger-bg text-yak-danger text-sm gap-1.5"
                         >
-                          Скрыть
+                          <ShieldAlert size={16} aria-hidden />
+                          <span>Скрыть</span>
                         </button>
                       </div>
                     </article>
@@ -1649,7 +1849,7 @@ export default function ModeratorPage() {
                     {/* 3 KPI counters */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                       <div className="yak-card text-center p-5">
-                        <div className="text-3xl font-extrabold text-yak-primary">
+                        <div className="text-3xl font-extrabold tabular-nums text-yak-primary">
                           {audit.total_votes}
                         </div>
                         <div className="text-xs font-semibold text-yak-text-2 mt-1">
@@ -1657,7 +1857,7 @@ export default function ModeratorPage() {
                         </div>
                       </div>
                       <div className="yak-card text-center p-5">
-                        <div className="text-3xl font-extrabold text-yak-success">
+                        <div className="text-3xl font-extrabold tabular-nums text-yak-success">
                           {audit.unique_in_db}
                         </div>
                         <div className="text-xs font-semibold text-yak-text-2 mt-1">
@@ -1665,7 +1865,7 @@ export default function ModeratorPage() {
                         </div>
                       </div>
                       <div className="yak-card text-center p-5 border-yak-danger/40 bg-yak-danger-bg">
-                        <div className="text-3xl font-extrabold text-yak-danger">
+                        <div className="text-3xl font-extrabold tabular-nums text-yak-danger">
                           {audit.blocked_attempts}
                         </div>
                         <div className="text-xs font-semibold text-yak-danger mt-1">
@@ -1675,114 +1875,132 @@ export default function ModeratorPage() {
                     </div>
 
                     {/* Accepted votes table */}
-                    <div className="yak-card overflow-x-auto space-y-3">
-                      <h2 className="font-bold text-base text-yak-text">
+                    <div className="yak-card min-w-0 space-y-3 p-4 sm:p-5">
+                      <h2 className="font-bold text-base text-yak-text tabular-nums">
                         Принятые голоса по опросу #{audit.survey_id}
                       </h2>
                       {audit.votes.length === 0 ? (
                         <p className="text-sm text-yak-text-2">Голосов пока нет.</p>
                       ) : (
-                        <table className="w-full text-xs sm:text-sm text-left">
-                          <thead>
-                            <tr className="border-b border-yak-border text-yak-text-2">
-                              <th className="py-2 pr-3">ID</th>
-                              <th className="py-2 pr-3">{t(lang, "modAuditReceiptCol")}</th>
-                              <th className="py-2 pr-3">Телефон (маска)</th>
-                              <th className="py-2 pr-3">{t(lang, "modAuditEsia")}</th>
-                              <th className="py-2 pr-3">Метод</th>
-                              <th className="py-2 pr-3">{t(lang, "modAuditDistrictCol")}</th>
-                              <th className="py-2 pr-3">Выбор</th>
-                              <th className="py-2">Время (ЯКТ)</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {audit.votes.map((v) => (
-                              <tr key={v.id} className="border-b border-yak-border">
-                                <td className="py-2 pr-3">#{v.id}</td>
-                                <td className="py-2 pr-3 font-mono">
-                                  {v.receipt_code ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => void handleTraceReceipt(v.receipt_code)}
-                                      className="font-bold text-yak-primary underline hover:opacity-80"
-                                    >
-                                      {v.receipt_code}
-                                    </button>
-                                  ) : (
-                                    "—"
-                                  )}
-                                </td>
-                                <td className="py-2 pr-3 font-mono">{v.masked_phone}</td>
-                                <td className="py-2 pr-3 font-mono text-xs">
-                                  {v.masked_esia_oid || "—"}
-                                </td>
-                                <td className="py-2 pr-3">
-                                  <span
-                                    className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-                                      v.auth_method === "esia" || v.masked_esia_oid
-                                        ? "bg-yak-success-bg text-yak-success"
-                                        : "bg-yak-bg text-yak-text"
-                                    }`}
-                                  >
-                                    {t(lang, v.auth_method === "esia" || v.masked_esia_oid ? "authEsia" : "authPhone")}
-                                  </span>
-                                </td>
-                                <td className="py-2 pr-3 text-xs text-yak-text-2">
-                                  {v.district_label
-                                    ? pickLang(lang, v.district_label, v.district_label_sah)
-                                    : t(lang, "receiptDistrictUnspecified")}
-                                </td>
-                                <td className="py-2 pr-3 font-medium">{v.option_text}</td>
-                                <td className="py-2 text-xs text-yak-text-2">
-                                  {formatYakutskDate(v.created_at)}
-                                </td>
+                        <div className="overflow-x-auto rounded-xl border border-yak-border bg-yak-surface">
+                          <table className="w-full min-w-[760px] text-xs sm:text-sm text-left">
+                            <thead className="bg-yak-surface-soft text-yak-text-2 text-xs font-semibold uppercase tracking-wide">
+                              <tr className="border-b border-yak-border">
+                                <th className="px-4 py-3">ID</th>
+                                <th className="px-4 py-3">{t(lang, "modAuditReceiptCol")}</th>
+                                <th className="px-4 py-3">Телефон (маска)</th>
+                                <th className="px-4 py-3">{t(lang, "modAuditEsia")}</th>
+                                <th className="px-4 py-3">Метод</th>
+                                <th className="px-4 py-3">{t(lang, "modAuditDistrictCol")}</th>
+                                <th className="px-4 py-3">Выбор</th>
+                                <th className="px-4 py-3">Время (ЯКТ)</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                            </thead>
+                            <tbody className="divide-y divide-yak-border">
+                              {audit.votes.map((v) => (
+                                <tr key={v.id} className="hover:bg-yak-surface-soft/50">
+                                  <td className="px-4 py-3 tabular-nums text-yak-text-2">#{v.id}</td>
+                                  <td className="px-4 py-3 font-mono tabular-nums whitespace-nowrap">
+                                    {v.receipt_code ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => void handleTraceReceipt(v.receipt_code)}
+                                        className="font-bold text-yak-primary underline hover:opacity-80"
+                                      >
+                                        {v.receipt_code}
+                                      </button>
+                                    ) : (
+                                      "—"
+                                    )}
+                                  </td>
+                                  <td className="px-4 py-3 font-mono tabular-nums whitespace-nowrap">
+                                    {v.masked_phone}
+                                  </td>
+                                  <td className="px-4 py-3 font-mono text-xs tabular-nums whitespace-nowrap">
+                                    {v.masked_esia_oid || "—"}
+                                  </td>
+                                  <td className="px-4 py-3 whitespace-nowrap">
+                                    <span
+                                      className={`yak-badge text-xs ${
+                                        v.auth_method === "esia" || v.masked_esia_oid
+                                          ? "bg-yak-success-bg text-yak-success"
+                                          : "bg-yak-surface-soft text-yak-text"
+                                      }`}
+                                    >
+                                      {v.auth_method === "esia" || v.masked_esia_oid ? (
+                                        <CheckCircle2 size={12} aria-hidden className="shrink-0" />
+                                      ) : null}
+                                      <span>
+                                        {t(
+                                          lang,
+                                          v.auth_method === "esia" || v.masked_esia_oid ? "authEsia" : "authPhone"
+                                        )}
+                                      </span>
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 text-xs text-yak-text-2">
+                                    {v.district_label
+                                      ? pickLang(lang, v.district_label, v.district_label_sah)
+                                      : t(lang, "receiptDistrictUnspecified")}
+                                  </td>
+                                  <td className="px-4 py-3 font-medium text-yak-text">{v.option_text}</td>
+                                  <td className="px-4 py-3 text-xs tabular-nums text-yak-text-2 whitespace-nowrap">
+                                    {formatYakutskDate(v.created_at)}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
                       )}
                     </div>
 
                     {/* Blocked duplicate attempts table */}
-                    <div className="yak-card overflow-x-auto space-y-3 border-yak-danger/40">
-                      <h2 className="font-bold text-base text-yak-danger">
-                        Журнал отклонённых попыток повторного голосования
+                    <div className="yak-card min-w-0 space-y-3 border-yak-danger/40 p-4 sm:p-5">
+                      <h2 className="font-bold text-base text-yak-danger flex items-center gap-2">
+                        <ShieldAlert size={18} aria-hidden className="shrink-0" />
+                        <span>Журнал отклонённых попыток повторного голосования</span>
                       </h2>
                       {audit.attempts.length === 0 ? (
                         <p className="text-sm text-yak-text-2">
                           Попыток накрутки по этому опросу не зафиксировано.
                         </p>
                       ) : (
-                        <table className="w-full text-xs sm:text-sm text-left">
-                          <thead>
-                            <tr className="border-b border-yak-danger/40 text-yak-danger">
-                              <th className="py-2 pr-3">ID</th>
-                              <th className="py-2 pr-3">Телефон (маска)</th>
-                              <th className="py-2 pr-3">{t(lang, "modAuditEsia")}</th>
-                              <th className="py-2 pr-3">Причина блокировки</th>
-                              <th className="py-2">Время (ЯКТ)</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {audit.attempts.map((a) => (
-                              <tr key={a.id} className="border-b border-yak-danger/40">
-                                <td className="py-2 pr-3">#{a.id}</td>
-                                <td className="py-2 pr-3 font-mono">{a.masked_phone}</td>
-                                <td className="py-2 pr-3 font-mono text-xs">
-                                  {a.masked_esia_oid || "—"}
-                                </td>
-                                <td className="py-2 pr-3">
-                                  <span className="px-2 py-0.5 rounded bg-yak-danger-bg text-yak-danger font-mono text-xs font-bold">
-                                    {a.reason}
-                                  </span>
-                                </td>
-                                <td className="py-2 text-xs text-yak-text-2">
-                                  {formatYakutskDate(a.created_at)}
-                                </td>
+                        <div className="overflow-x-auto rounded-xl border border-yak-border bg-yak-surface">
+                          <table className="w-full min-w-[640px] text-xs sm:text-sm text-left">
+                            <thead className="bg-yak-surface-soft text-yak-text-2 text-xs font-semibold uppercase tracking-wide">
+                              <tr className="border-b border-yak-border">
+                                <th className="px-4 py-3">ID</th>
+                                <th className="px-4 py-3">Телефон (маска)</th>
+                                <th className="px-4 py-3">{t(lang, "modAuditEsia")}</th>
+                                <th className="px-4 py-3">Причина блокировки</th>
+                                <th className="px-4 py-3">Время (ЯКТ)</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                            </thead>
+                            <tbody className="divide-y divide-yak-border">
+                              {audit.attempts.map((a) => (
+                                <tr key={a.id} className="hover:bg-yak-surface-soft/50">
+                                  <td className="px-4 py-3 tabular-nums text-yak-text-2">#{a.id}</td>
+                                  <td className="px-4 py-3 font-mono tabular-nums whitespace-nowrap">
+                                    {a.masked_phone}
+                                  </td>
+                                  <td className="px-4 py-3 font-mono text-xs tabular-nums whitespace-nowrap">
+                                    {a.masked_esia_oid || "—"}
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <span className="yak-badge bg-yak-danger-bg text-yak-danger font-mono text-xs font-bold">
+                                      <AlertTriangle size={12} aria-hidden className="shrink-0" />
+                                      <span>{a.reason}</span>
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 text-xs tabular-nums text-yak-text-2 whitespace-nowrap">
+                                    {formatYakutskDate(a.created_at)}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
                       )}
                     </div>
                   </>
@@ -1855,105 +2073,125 @@ export default function ModeratorPage() {
                     )}
                   </div>
                 ) : (
-                  <div className="space-y-3">
-                    {modUsers.map((u) => {
-                      const isSelf = u.id === user?.id;
-                      const isProtected = isSelf || u.is_moderator;
-                      return (
-                        <article key={u.id} className="yak-card space-y-3 p-5">
-                          <div className="flex flex-wrap items-start justify-between gap-2">
-                            <div className="min-w-0 space-y-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <h2 className="text-base font-bold text-yak-text break-words">
-                                  #{u.id} · {u.full_name}
-                                </h2>
-                                <span
-                                  className={`yak-badge ${
-                                    u.is_moderator
-                                      ? "bg-yak-primary-50 text-yak-primary-dark"
-                                      : "bg-yak-bg text-yak-text-2"
-                                  }`}
-                                >
-                                  {t(lang, u.is_moderator ? "modUserRoleMod" : "modUserRoleResident")}
-                                </span>
-                                <span
-                                  className={`yak-badge ${
-                                    u.is_blocked
-                                      ? "bg-yak-danger-bg text-yak-danger"
-                                      : "bg-yak-success-bg text-yak-success"
-                                  }`}
-                                >
-                                  {t(lang, u.is_blocked ? "modUserBlocked" : "modUserActive")}
-                                </span>
-                              </div>
-                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-yak-text-2">
-                                <span className="font-mono">{u.masked_phone}</span>
-                                <span>
-                                  {t(lang, u.auth_method === "esia" ? "authEsia" : "authPhone")}
-                                  {u.masked_esia_oid ? ` (${u.masked_esia_oid})` : ""}
-                                </span>
-                                <span>
-                                  {u.points} {t(lang, "pointsUnit")}
-                                </span>
-                                <span>{tf(lang, "modUserIdeasCount", { n: u.ideas_count })}</span>
-                                <span>{tf(lang, "modUserVotesCount", { n: u.votes_count })}</span>
-                              </div>
-                            </div>
-                            <span className="text-xs text-yak-text-2">
-                              {formatYakutskDate(u.created_at)}
-                            </span>
-                          </div>
+                  <div className="min-w-0 overflow-x-auto rounded-xl border border-yak-border bg-yak-surface shadow-yak-1">
+                    <table className="w-full min-w-[880px] text-left text-xs sm:text-sm">
+                      <thead className="bg-yak-surface-soft text-yak-text-2 text-xs font-semibold uppercase tracking-wide">
+                        <tr className="border-b border-yak-border">
+                          <th className="px-4 py-3">{t(lang, "ratingColResident")}</th>
+                          <th className="px-4 py-3">{t(lang, "filterStatus")}</th>
+                          <th className="px-4 py-3">Активность</th>
+                          <th className="px-4 py-3">Управление</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-yak-border">
+                        {modUsers.map((u) => {
+                          const isSelf = u.id === user?.id;
+                          const isProtected = isSelf || u.is_moderator;
+                          return (
+                            <tr key={u.id} className="align-top hover:bg-yak-surface-soft/50">
+                              <td className="px-4 py-3 space-y-1">
+                                <div className="font-bold text-yak-text break-words">
+                                  <span className="tabular-nums text-yak-text-2">#{u.id}</span> · {u.full_name}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-yak-text-2">
+                                  <span className="font-mono tabular-nums">{u.masked_phone}</span>
+                                  <span>
+                                    {t(lang, u.auth_method === "esia" ? "authEsia" : "authPhone")}
+                                    {u.masked_esia_oid ? ` (${u.masked_esia_oid})` : ""}
+                                  </span>
+                                  <span className="tabular-nums">{formatYakutskDate(u.created_at)}</span>
+                                </div>
+                              </td>
 
-                          {u.is_blocked && u.blocked_reason && (
-                            <div className="rounded-lg border border-yak-danger/40 bg-yak-danger-bg p-3 text-sm text-yak-danger break-words">
-                              <strong>{t(lang, "modUserReasonLabel")}:</strong> {u.blocked_reason}
-                            </div>
-                          )}
+                              <td className="px-4 py-3 space-y-1.5 whitespace-nowrap">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    className={`yak-badge text-xs ${
+                                      u.is_moderator
+                                        ? "bg-yak-primary-50 text-yak-primary-dark"
+                                        : "bg-yak-surface-soft text-yak-text-2"
+                                    }`}
+                                  >
+                                    {t(lang, u.is_moderator ? "modUserRoleMod" : "modUserRoleResident")}
+                                  </span>
+                                  <span
+                                    className={`yak-badge text-xs ${
+                                      u.is_blocked
+                                        ? "bg-yak-danger-bg text-yak-danger"
+                                        : "bg-yak-success-bg text-yak-success"
+                                    }`}
+                                  >
+                                    {u.is_blocked ? (
+                                      <ShieldAlert size={12} aria-hidden className="shrink-0" />
+                                    ) : (
+                                      <CheckCircle2 size={12} aria-hidden className="shrink-0" />
+                                    )}
+                                    <span>{t(lang, u.is_blocked ? "modUserBlocked" : "modUserActive")}</span>
+                                  </span>
+                                </div>
+                                {u.is_blocked && u.blocked_reason && (
+                                  <div className="max-w-xs whitespace-normal rounded-lg border border-yak-danger/40 bg-yak-danger-bg px-2.5 py-1.5 text-xs text-yak-danger break-words">
+                                    <strong>{t(lang, "modUserReasonLabel")}:</strong> {u.blocked_reason}
+                                  </div>
+                                )}
+                              </td>
 
-                          <div className="flex flex-wrap items-center gap-2.5 border-t border-yak-border pt-3">
-                            {isProtected ? (
-                              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-yak-text-2">
-                                <Lock size={15} aria-hidden />
-                                {t(lang, isSelf ? "modUserProtectedSelf" : "modUserProtectedMod")}
-                              </span>
-                            ) : u.is_blocked ? (
-                              <button
-                                type="button"
-                                disabled={userBusyId === u.id}
-                                onClick={() => handleToggleUserBlock(u, false)}
-                                className="yak-button yak-button--secondary text-sm"
-                              >
-                                <UserCheck size={16} aria-hidden />
-                                <span>{t(lang, "modUserUnblockBtn")}</span>
-                              </button>
-                            ) : (
-                              <>
-                                <input
-                                  type="text"
-                                  maxLength={300}
-                                  className="yak-field text-sm sm:max-w-sm"
-                                  value={blockReasons[u.id] || ""}
-                                  onChange={(e) =>
-                                    setBlockReasons({ ...blockReasons, [u.id]: e.target.value })
-                                  }
-                                  placeholder={t(lang, "modUserReasonPlaceholder")}
-                                  aria-label={t(lang, "modUserReasonPlaceholder")}
-                                />
-                                <button
-                                  type="button"
-                                  disabled={userBusyId === u.id}
-                                  onClick={() => handleToggleUserBlock(u, true)}
-                                  className="yak-button bg-yak-danger text-white text-sm hover:opacity-90"
-                                >
-                                  <UserX size={16} aria-hidden />
-                                  <span>{t(lang, "modUserBlockBtn")}</span>
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </article>
-                      );
-                    })}
+                              <td className="px-4 py-3 whitespace-nowrap">
+                                <div className="flex flex-col gap-0.5 text-xs tabular-nums text-yak-text-2">
+                                  <span className="font-semibold text-yak-text">
+                                    {u.points} {t(lang, "pointsUnit")}
+                                  </span>
+                                  <span>{tf(lang, "modUserIdeasCount", { n: u.ideas_count })}</span>
+                                  <span>{tf(lang, "modUserVotesCount", { n: u.votes_count })}</span>
+                                </div>
+                              </td>
+
+                              <td className="px-4 py-3">
+                                {isProtected ? (
+                                  <span className="inline-flex min-h-12 items-center gap-1.5 text-xs font-medium text-yak-text-2">
+                                    <Lock size={15} aria-hidden className="shrink-0" />
+                                    <span>{t(lang, isSelf ? "modUserProtectedSelf" : "modUserProtectedMod")}</span>
+                                  </span>
+                                ) : u.is_blocked ? (
+                                  <button
+                                    type="button"
+                                    disabled={userBusyId === u.id}
+                                    onClick={() => handleToggleUserBlock(u, false)}
+                                    className="yak-button yak-button--secondary min-h-12 text-xs sm:text-sm gap-1.5"
+                                  >
+                                    <UserCheck size={16} aria-hidden />
+                                    <span>{t(lang, "modUserUnblockBtn")}</span>
+                                  </button>
+                                ) : (
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <input
+                                      type="text"
+                                      maxLength={300}
+                                      className="yak-field min-w-[180px] flex-1 text-xs sm:text-sm"
+                                      value={blockReasons[u.id] || ""}
+                                      onChange={(e) =>
+                                        setBlockReasons({ ...blockReasons, [u.id]: e.target.value })
+                                      }
+                                      placeholder={t(lang, "modUserReasonPlaceholder")}
+                                      aria-label={t(lang, "modUserReasonPlaceholder")}
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={userBusyId === u.id}
+                                      onClick={() => handleToggleUserBlock(u, true)}
+                                      className="yak-button min-h-12 shrink-0 border border-yak-danger/40 bg-yak-danger-bg text-yak-danger text-xs sm:text-sm gap-1.5 hover:opacity-90"
+                                    >
+                                      <UserX size={16} aria-hidden />
+                                      <span>{t(lang, "modUserBlockBtn")}</span>
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </section>
@@ -1992,7 +2230,7 @@ export default function ModeratorPage() {
                 {/* 4 KPI cards */}
                 <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                   <div className="yak-card p-5 text-center">
-                    <div className="text-3xl font-extrabold text-yak-primary">
+                    <div className="text-3xl font-extrabold tabular-nums text-yak-primary">
                       {analytics.total_ideas}
                     </div>
                     <div className="mt-1 text-xs font-semibold text-yak-text-2">
@@ -2000,7 +2238,7 @@ export default function ModeratorPage() {
                     </div>
                   </div>
                   <div className="yak-card p-5 text-center">
-                    <div className="text-3xl font-extrabold text-yak-success">
+                    <div className="text-3xl font-extrabold tabular-nums text-yak-success">
                       {analytics.total_votes}
                     </div>
                     <div className="mt-1 text-xs font-semibold text-yak-text-2">
@@ -2008,7 +2246,7 @@ export default function ModeratorPage() {
                     </div>
                   </div>
                   <div className="yak-card p-5 text-center">
-                    <div className="text-3xl font-extrabold text-yak-text">
+                    <div className="text-3xl font-extrabold tabular-nums text-yak-text">
                       {analytics.total_surveys}
                     </div>
                     <div className="mt-1 text-xs font-semibold text-yak-text-2">
@@ -2016,7 +2254,7 @@ export default function ModeratorPage() {
                     </div>
                   </div>
                   <div className="yak-card border-yak-danger/40 bg-yak-danger-bg p-5 text-center">
-                    <div className="text-3xl font-extrabold text-yak-danger">
+                    <div className="text-3xl font-extrabold tabular-nums text-yak-danger">
                       {analytics.total_blocked_attempts}
                     </div>
                     <div className="mt-1 text-xs font-semibold text-yak-danger">

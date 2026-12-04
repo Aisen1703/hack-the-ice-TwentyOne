@@ -3,21 +3,64 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { IdeaDetailPanel } from "@/components/IdeaDetailDialog";
 import { PageShell } from "@/components/PageShell";
 import { StateNotice } from "@/components/StateNotice";
 import { SurveyCard } from "@/components/SurveyCard";
 import { ApiError, fetchSurvey, type SurveyOut } from "@/lib/api";
 import { formatUserError } from "@/lib/errors";
-import { t } from "@/lib/i18n";
+import { t, tf } from "@/lib/i18n";
 import { useApp } from "@/providers/AppProvider";
 
-function BackToVotesLink() {
+function DirectTopBar({
+  sectionLabel,
+  currentLabel,
+}: {
+  sectionLabel: string;
+  currentLabel: string | null;
+}) {
   const { lang } = useApp();
   return (
-    <div>
-      <Link href="/votes" className="yak-button yak-button--ghost min-h-12 gap-2 text-base">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <nav aria-label={t(lang, "breadcrumbAria")} className="min-w-0">
+        <ol className="flex flex-wrap items-center gap-1 text-sm text-yak-text-2">
+          <li>
+            <Link
+              href="/"
+              className="inline-flex min-h-12 items-center rounded-lg px-1.5 font-medium text-yak-primary hover:underline"
+            >
+              {t(lang, "breadcrumbHome")}
+            </Link>
+          </li>
+          <li aria-hidden="true" className="text-yak-muted-ink">
+            <ChevronRight size={15} />
+          </li>
+          <li>
+            <Link
+              href="/votes"
+              className="inline-flex min-h-12 items-center rounded-lg px-1.5 font-medium text-yak-primary hover:underline"
+            >
+              {sectionLabel}
+            </Link>
+          </li>
+          {currentLabel && (
+            <>
+              <li aria-hidden="true" className="text-yak-muted-ink">
+                <ChevronRight size={15} />
+              </li>
+              <li
+                aria-current="page"
+                className="px-1.5 font-semibold tabular-nums text-yak-text break-words"
+              >
+                {currentLabel}
+              </li>
+            </>
+          )}
+        </ol>
+      </nav>
+
+      <Link href="/votes" className="yak-button yak-button--ghost min-h-12 gap-2 text-sm sm:text-base">
         <ArrowLeft size={18} aria-hidden className="shrink-0" />
         <span>{t(lang, "directBackToVotes")}</span>
       </Link>
@@ -31,21 +74,24 @@ export function DirectIdeaView({ ideaId }: { ideaId: number | null }) {
 
   return (
     <PageShell>
-      <div className="yak-container max-w-4xl space-y-6 py-8">
-        <BackToVotesLink />
+      <div className="yak-container max-w-4xl space-y-5 py-6 sm:py-8">
+        <DirectTopBar
+          sectionLabel={t(lang, "navEvaluate")}
+          currentLabel={ideaId ? tf(lang, "directIdeaCrumb", { id: ideaId }) : null}
+        />
         {!ideaId ? (
           <StateNotice
             variant="empty"
             title={t(lang, "directIdeaUnavailableTitle")}
             text={t(lang, "directIdeaUnavailableText")}
             action={
-              <Link href="/votes" className="yak-button yak-button--primary">
+              <Link href="/votes" className="yak-button yak-button--primary min-h-12">
                 {t(lang, "directBackToVotes")}
               </Link>
             }
           />
         ) : (
-          <article className="yak-card p-5 sm:p-8">
+          <article className="yak-card p-5 shadow-yak-1 sm:p-8">
             <IdeaDetailPanel
               ideaId={ideaId}
               active={true}
@@ -96,8 +142,11 @@ export function DirectVoteView({ surveyId }: { surveyId: number | null }) {
 
   return (
     <PageShell>
-      <div className="yak-container max-w-3xl space-y-6 py-8">
-        <BackToVotesLink />
+      <div className="yak-container max-w-4xl space-y-5 py-6 sm:py-8">
+        <DirectTopBar
+          sectionLabel={t(lang, "directVotesCrumb")}
+          currentLabel={surveyId ? tf(lang, "directVoteCrumb", { id: surveyId }) : null}
+        />
         {loading ? (
           <div className="yak-skeleton h-[380px]" />
         ) : isNotFound ? (
@@ -106,7 +155,7 @@ export function DirectVoteView({ surveyId }: { surveyId: number | null }) {
             title={t(lang, "directVoteUnavailableTitle")}
             text={t(lang, "directVoteUnavailableText")}
             action={
-              <Link href="/votes" className="yak-button yak-button--primary">
+              <Link href="/votes" className="yak-button yak-button--primary min-h-12">
                 {t(lang, "directBackToVotes")}
               </Link>
             }
@@ -120,7 +169,7 @@ export function DirectVoteView({ surveyId }: { surveyId: number | null }) {
               <button
                 type="button"
                 onClick={() => setReloadKey((k) => k + 1)}
-                className="yak-button yak-button--primary"
+                className="yak-button yak-button--primary min-h-12"
               >
                 {t(lang, "stateRetry")}
               </button>

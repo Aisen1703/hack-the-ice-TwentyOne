@@ -239,21 +239,21 @@ export function IdeaDetailPanel({
         <DialogHeader className="pr-8">
           {headerBadges}
           <DialogTitle className="text-xl font-bold leading-snug text-yak-text break-words sm:text-2xl">{title}</DialogTitle>
-          <DialogDescription className="text-sm text-yak-text-2">
+          <DialogDescription className="text-sm tabular-nums text-yak-text-2">
             {tf(lang, "ideaSubmittedAt", { date: formatYakutskDate(idea.created_at) })}
           </DialogDescription>
         </DialogHeader>
       ) : (
-        <header className="space-y-2">
+        <header className="space-y-2 border-b border-yak-border pb-4">
           {headerBadges}
           <h1 className="text-2xl font-bold leading-snug text-yak-text break-words sm:text-3xl">{title}</h1>
-          <p className="text-sm text-yak-text-2">
+          <p className="text-sm tabular-nums text-yak-text-2">
             {tf(lang, "ideaSubmittedAt", { date: formatYakutskDate(idea.created_at) })}
           </p>
         </header>
       )}
 
-      <div className="mt-2 space-y-5">
+      <div className="mt-4 space-y-5">
         {canShare && (
           <div className="flex flex-wrap items-center justify-end">
             <ShareButton
@@ -374,7 +374,9 @@ export function IdeaDetailPanel({
                 {t(lang, "officialReply")}
               </span>
               {idea.official_reply_at && (
-                <span className="text-sm text-yak-text-2">{formatYakutskDate(idea.official_reply_at)}</span>
+                <span className="text-sm tabular-nums text-yak-text-2">
+                  {formatYakutskDate(idea.official_reply_at)}
+                </span>
               )}
             </div>
             <p className="text-base leading-relaxed text-yak-text break-words">
@@ -394,47 +396,49 @@ export function IdeaDetailPanel({
               const againstCount = idea.against_count ?? 0;
               const totalVotes = idea.support_count + againstCount;
               return (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-yak-border bg-yak-bg p-3.5">
-                  <span className="text-base text-yak-text">
-                    {tf(lang, "voteTotalCountLabel", {
-                      n: totalVotes,
-                      forCount: idea.support_count,
-                      againstCount,
-                    })}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={voteBusy || myVote === "for"}
-                      onClick={() => handleVote("for")}
-                      aria-pressed={myVote === "for"}
-                      className={`yak-button ${
-                        myVote === "for"
-                          ? "yak-button--primary disabled:cursor-default disabled:opacity-100"
-                          : "yak-button--secondary"
-                      }`}
-                    >
-                      <ThumbsUp size={18} aria-hidden />
-                      <span>
-                        {t(lang, "voteFor")} · {idea.support_count}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={voteBusy || myVote === "against"}
-                      onClick={() => handleVote("against")}
-                      aria-pressed={myVote === "against"}
-                      className={`yak-button ${
-                        myVote === "against"
-                          ? "yak-button--primary disabled:cursor-default disabled:opacity-100"
-                          : "yak-button--secondary"
-                      }`}
-                    >
-                      <ThumbsDown size={18} aria-hidden />
-                      <span>
-                        {t(lang, "voteAgainst")} · {againstCount}
-                      </span>
-                    </button>
+                <div className="border-t border-yak-border pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-yak-border bg-yak-surface-soft p-4">
+                    <span className="text-base tabular-nums text-yak-text">
+                      {tf(lang, "voteTotalCountLabel", {
+                        n: totalVotes,
+                        forCount: idea.support_count,
+                        againstCount,
+                      })}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={voteBusy || myVote === "for"}
+                        onClick={() => handleVote("for")}
+                        aria-pressed={myVote === "for"}
+                        className={`yak-button tabular-nums ${
+                          myVote === "for"
+                            ? "yak-button--primary disabled:cursor-default disabled:opacity-100"
+                            : "yak-button--secondary"
+                        }`}
+                      >
+                        <ThumbsUp size={18} aria-hidden />
+                        <span>
+                          {t(lang, "voteFor")} · {idea.support_count}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={voteBusy || myVote === "against"}
+                        onClick={() => handleVote("against")}
+                        aria-pressed={myVote === "against"}
+                        className={`yak-button tabular-nums ${
+                          myVote === "against"
+                            ? "yak-button--primary disabled:cursor-default disabled:opacity-100"
+                            : "yak-button--secondary"
+                        }`}
+                      >
+                        <ThumbsDown size={18} aria-hidden />
+                        <span>
+                          {t(lang, "voteAgainst")} · {againstCount}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -456,7 +460,7 @@ export function IdeaDetailPanel({
         )}
 
         {survey && (
-          <div className="space-y-2">
+          <div className="space-y-2 border-t border-yak-border pt-5">
             <h3 className="text-lg font-bold text-yak-text">{t(lang, "ideaLinkedSurvey")}</h3>
             <SurveyCard
               key={survey.id}
@@ -469,8 +473,8 @@ export function IdeaDetailPanel({
           </div>
         )}
 
-        <div className="space-y-3 border-t border-yak-border pt-4">
-          <h3 className="flex items-center gap-2 text-lg font-bold text-yak-text">
+        <div className="space-y-3 border-t border-yak-border pt-5">
+          <h3 className="flex items-center gap-2 text-lg font-bold tabular-nums text-yak-text">
             <MessageSquare size={20} aria-hidden className="text-yak-primary" />
             <span>
               {t(lang, "commentsTitle")} ({idea.comments.length})
@@ -521,7 +525,7 @@ export function IdeaDetailPanel({
                 <li key={c.id} className="rounded-xl border border-yak-border bg-yak-bg p-3">
                   <div className="mb-1 flex flex-wrap justify-between gap-2 text-sm text-yak-text-2">
                     <strong className="text-yak-text">{c.author_name}</strong>
-                    <span>{formatYakutskDate(c.created_at)}</span>
+                    <span className="tabular-nums">{formatYakutskDate(c.created_at)}</span>
                   </div>
                   <p className="text-base text-yak-text break-words">{pickLang(lang, c.body, c.body_sah)}</p>
                 </li>
