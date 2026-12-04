@@ -223,17 +223,26 @@ class LLMAdapter:
         mode: str = "local_fallback",
     ) -> dict[str, Any]:
         suggested = infer_category(title, description, selected_category)
-        if l2.get("is_toxic") or l2.get("is_nsfw_flagged") or not l1.get("passed", True):
+        flags = set(l1.get("flags") or [])
+        if l2.get("is_toxic") or l2.get("is_nsfw_flagged") or (not l1.get("passed", True) and flags - {"gibberish"}):
             verdict = "reject"
             reason = (
                 l2.get("reason")
                 or ("Обнаружен недопустимый контент на фото." if l2.get("is_nsfw_flagged") else None)
                 or "Не прошло базовую проверку текста (длина/спам/лексика)."
             )
+        elif "gibberish" in flags:
+            verdict = "review"
+            reason = "Текст похож на случайный набор символов или повтор — требуется проверка модератором."
         elif duplicates:
             verdict = "review"
             top = duplicates[0]
-            if top.get("distance_m") is not None:
+            if top.get("other_district"):
+                reason = (
+                    f"Найдена похожая инициатива #{top['idea_id']} в другом округе "
+                    f"({top.get('district_label') or 'соседний округ'}, сходство {int(top['similarity'] * 100)}%)."
+                )
+            elif top.get("distance_m") is not None:
                 reason = f"Найдена похожая инициатива #{top['idea_id']} на расстоянии {int(top['distance_m'])} м."
             else:
                 reason = f"Найдена похожая инициатива #{top['idea_id']} (сходство {int(top['similarity'] * 100)}%)."
@@ -285,7 +294,15 @@ class LLMAdapter:
             )
 
         system_prompt = (
-            "Ты ИИ-помощник модератора портала «Голос горожанина» г. Якутска. "
+            "Ты ИИ-помощник модератора портала «Голос горожанина» Окружной администрации г. Якутска. "
+            "Оцени инициативу строго с точки зрения городского управления и полномочий Окружной администрации г. Якутска "
+            "(дороги, транспорт, ЖКХ, благоустройство, экология, доступная среда, образование, соцсфера, культура, спорт, бизнес, безопасность).\n"
+            "Правила выбора verdict:\n"
+            '- "reject" — если заявка шуточная, фантастическая, абсурдная (магия, зелья, космос и т.п.), '
+            "является личной бытовой просьбой, спамом, бессмыслицей (набор символов/повторы) или явно не относится к полномочиям Окружной администрации г. Якутска;\n"
+            '- "review" — если есть дубликаты (включая другой округ), спорная категория или не хватает конкретики/адреса;\n'
+            '- "approve" — только конструктивная и реалистичная городская инициатива без нарушений.\n'
+            'В "reason" напиши конкретную вежливую причину (1 строка на русском).\n'
             "Верни СТРОГО JSON без markdown:\n"
             f'{{"suggested_category":"{"|".join(CANONICAL_CATEGORIES)}",'
             '"summary":"резюме строго 2 предложения на русском",'

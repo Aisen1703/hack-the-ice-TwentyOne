@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy import case, func, or_, select
@@ -23,7 +23,12 @@ from app.models import (
 )
 from app.moderation import moderate_comment, moderate_idea, nsfw_adapter
 from app.points import award_points
-from app.rate_limit import enforce_idea_rate_limit, enforce_ip_rate_limit, enforce_vote_rate_limit
+from app.rate_limit import (
+    enforce_comment_rate_limit,
+    enforce_idea_rate_limit,
+    enforce_ip_rate_limit,
+    enforce_vote_rate_limit,
+)
 from app.routers.auth import count_unread_decisions, user_to_out
 from app.schemas import (
     CabinetOut,
@@ -53,6 +58,7 @@ from app.security import (
     get_current_user,
     get_optional_user,
     hash_ip,
+    mask_phone,
     save_sanitized_photo,
 )
 
@@ -143,6 +149,38 @@ async def build_idea_out(
         and _has_unread_decision(idea)
     )
 
+    author_user_id: int | None = None
+    author_name: str | None = None
+    author_masked_phone: str | None = None
+    if include_report:
+        author_user_id = idea.author_user_id
+        if idea.author_user_id is not None:
+            author_row = (
+                await db.execute(
+                    select(User.full_name, User.masked_phone).where(User.id == idea.author_user_id)
+                )
+            ).first()
+            if author_row is not None:
+                author_name = author_row.full_name
+                author_masked_phone = author_row.masked_phone
+        elif idea.author_phone:
+            author_row = (
+                await db.execute(
+                    select(User.id, User.full_name, User.masked_phone).where(
+                        User.phone_normalized == idea.author_phone
+                    )
+                )
+            ).first()
+            if author_row is not None:
+                author_user_id = author_row.id
+                author_name = author_row.full_name
+                author_masked_phone = author_row.masked_phone
+        if author_masked_phone is None and idea.author_phone:
+            try:
+                author_masked_phone = mask_phone(idea.author_phone)
+            except ValueError:
+                author_masked_phone = idea.author_phone
+
     return IdeaOut(
         id=idea.id,
         district_id=idea.district_id,
@@ -186,6 +224,9 @@ async def build_idea_out(
             for p in idea.photos
         ],
         comments_count=comments_count,
+        author_user_id=author_user_id,
+        author_name=author_name,
+        author_masked_phone=author_masked_phone,
         moderation_report=idea.moderation_report if include_report else None,
         created_at=idea.created_at,
     )
@@ -465,7 +506,9 @@ async def create_idea(
             .where(Idea.id == idea.id)
         )
     ).scalar_one()
-    return await build_idea_out(db, loaded, current_user, include_report=True)
+    return await build_idea_out(
+        db, loaded, current_user, include_report=bool(current_user.is_moderator)
+    )
 
 
 @router.get("/ideas/{idea_id}", response_model=IdeaDetailOut)
@@ -610,24 +653,46 @@ async def support_idea(
     "/ideas/{idea_id}/comments",
     response_model=CommentOut,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(enforce_ip_rate_limit)],
 )
 async def create_comment(
     idea_id: int,
     payload: CommentCreateIn,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    await enforce_comment_rate_limit(request, current_user.phone_normalized)
+
     idea = (await db.execute(select(Idea).where(Idea.id == idea_id))).scalar_one_or_none()
     if idea is None or idea.status not in PUBLIC_IDEA_STATUSES:
         raise HTTPException(status_code=404, detail="Инициатива недоступна для комментариев.")
 
-    mod = moderate_comment(payload.body.strip())
+    clean_body = payload.body.strip()
+    normalized_body = " ".join(clean_body.split()).lower()
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=5)
+    recent_comments = (
+        await db.execute(
+            select(Comment.body, Comment.created_at)
+            .where(Comment.idea_id == idea_id, Comment.author_user_id == current_user.id)
+            .order_by(Comment.created_at.desc())
+            .limit(20)
+        )
+    ).all()
+    for prev_body, prev_dt in recent_comments:
+        prev_aware = _as_utc(prev_dt)
+        if prev_aware is not None and prev_aware >= cutoff:
+            if " ".join((prev_body or "").strip().split()).lower() == normalized_body:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Вы уже отправили такой же комментарий.",
+                )
+
+    mod = moderate_comment(clean_body)
     comment = Comment(
         idea_id=idea_id,
         author_user_id=current_user.id,
         author_name=current_user.full_name,
-        body=payload.body.strip(),
+        body=clean_body,
         status=mod["status"],
         toxicity_score=mod["toxicity_score"],
         moderation_reason=mod["reason"],

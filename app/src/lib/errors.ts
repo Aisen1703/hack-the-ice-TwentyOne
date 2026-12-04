@@ -1,7 +1,7 @@
 import { ApiError } from "./api";
-import type { Lang } from "./i18n";
+import { t, type Lang } from "./i18n";
 
-export type UserErrorContext = "vote" | "support" | "auth" | "moderator" | "default";
+export type UserErrorContext = "vote" | "support" | "comment" | "auth" | "moderator" | "default";
 
 const MESSAGES = {
   ru: {
@@ -10,6 +10,8 @@ const MESSAGES = {
     voteConflict:
       "Вы уже проголосовали в этом опросе. Каждый житель может отдать голос только один раз.",
     supportConflict: "Вы уже поддержали эту идею.",
+    moderatorConflict:
+      "Заявка уже обработана другим действием. Обновите список, чтобы увидеть актуальный статус.",
     authConflict: "Этот профиль уже привязан к другой учётной записи.",
     unauthorized: "Пожалуйста, войдите в аккаунт, чтобы продолжить.",
     authInvalid: "Неверный логин или пароль.",
@@ -31,6 +33,8 @@ const MESSAGES = {
     voteConflict:
       "Эн бу куоластааһыҥҥа номнуо куоластаабытыҥ. Хас биирдии олохтоох биирдэ эрэ куоластыыр бырааптаах.",
     supportConflict: "Эн бу көҕүлээһини номнуо өйөөбүтүҥ.",
+    moderatorConflict:
+      "Сайаапка номнуо көрүллүбүт. Билиҥҥи туругун көрөргө испииһэги саҥардыҥ.",
     authConflict: "Бу профиль атын аккауҥҥа номнуо сыһыарыллыбыт.",
     unauthorized: "Салгыыргар аккаунккар киир, баһаалыста.",
     authInvalid: "Логин эбэтэр киирии тыл сыыһа.",
@@ -125,6 +129,13 @@ export function formatUserError(
       if (context === "vote" || /проголосова|голосован|опрос/i.test(text)) {
         return dict.voteConflict;
       }
+      if (context === "comment" || /комментар/i.test(text)) {
+        return t(lang, "commentDuplicateError");
+      }
+      if (context === "moderator") {
+        const clean = lang === "ru" ? sanitizeServerDetail(text) : null;
+        return clean || dict.moderatorConflict;
+      }
       if (context === "auth") {
         const clean = lang === "ru" ? sanitizeServerDetail(text) : null;
         return clean || dict.authConflict;
@@ -154,7 +165,12 @@ export function formatUserError(
 
     if (status === 404) return dict.notFound;
     if (status === 413) return dict.payloadTooLarge;
-    if (status === 429) return dict.rateLimit;
+    if (status === 429) {
+      if (context === "comment" || /комментар/i.test(text)) {
+        return t(lang, "commentRateLimitError");
+      }
+      return dict.rateLimit;
+    }
     if (status >= 500) return dict.serverError;
 
     if (status === 400 || status === 422) {

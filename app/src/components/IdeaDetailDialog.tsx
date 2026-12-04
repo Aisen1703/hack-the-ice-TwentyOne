@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { MapPin, MessageSquare, Send, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ArrowRight, MapPin, MessageSquare, Send, ThumbsDown, ThumbsUp, Vote } from "lucide-react";
 import {
   ApiError,
   createComment,
@@ -18,7 +18,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ShareButton } from "@/components/ShareButton";
 import { StatusBadge } from "@/components/StatusBadge";
 import { StateNotice } from "@/components/StateNotice";
-import { SurveyCard } from "@/components/SurveyCard";
 import { useApp } from "@/providers/AppProvider";
 import { categoryLabel, pickLang, statusLabel, t, tf } from "@/lib/i18n";
 import { formatUserError, isBlockedError } from "@/lib/errors";
@@ -50,7 +49,7 @@ export function IdeaDetailPanel({
 }) {
   const { lang, user, refreshUser, notifyBlockedSession } = useApp();
   const [idea, setIdea] = useState<IdeaDetailOut | null>(null);
-  const [survey, setSurvey] = useState<SurveyOut | null>(null);
+  const [linkedSurvey, setLinkedSurvey] = useState<SurveyOut | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -70,7 +69,7 @@ export function IdeaDetailPanel({
   useEffect(() => {
     if (!active || !ideaId) {
       setIdea(null);
-      setSurvey(null);
+      setLinkedSurvey(null);
       setCommentStatus(null);
       setSupportNotice(null);
       return;
@@ -89,12 +88,12 @@ export function IdeaDetailPanel({
         if (detail.linked_survey_id) {
           try {
             const s = await fetchSurvey(detail.linked_survey_id);
-            if (mounted) setSurvey(s);
+            if (mounted) setLinkedSurvey(s);
           } catch {
-            if (mounted) setSurvey(null);
+            if (mounted) setLinkedSurvey(null);
           }
         } else {
-          setSurvey(null);
+          setLinkedSurvey(null);
         }
       })
       .catch((err) => {
@@ -174,7 +173,7 @@ export function IdeaDetailPanel({
         onClose?.();
         return;
       }
-      setCommentStatus({ type: "error", text: formatUserError(err, lang) });
+      setCommentStatus({ type: "error", text: formatUserError(err, lang, "comment") });
     } finally {
       setCommentBusy(false);
     }
@@ -459,17 +458,41 @@ export function IdeaDetailPanel({
           </>
         )}
 
-        {survey && (
-          <div className="space-y-2 border-t border-yak-border pt-5">
-            <h3 className="text-lg font-bold text-yak-text">{t(lang, "ideaLinkedSurvey")}</h3>
-            <SurveyCard
-              key={survey.id}
-              survey={survey}
-              onUpdated={(next) => {
-                setSurvey(next);
-                onIdeaUpdated?.();
-              }}
-            />
+        {idea.linked_survey_id && (
+          <div className="border-t border-yak-border pt-5">
+            <div className="flex flex-col gap-3 rounded-xl border border-yak-border-blue bg-yak-primary-50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+              <div className="flex min-w-0 items-start gap-3">
+                <Vote size={22} aria-hidden className="mt-0.5 shrink-0 text-yak-primary" />
+                <div className="min-w-0 space-y-1">
+                  <h3 className="text-base font-bold text-yak-primary-dark sm:text-lg">
+                    {t(
+                      lang,
+                      linkedSurvey?.status === "closed"
+                        ? "ideaLinkedSurveyClosed"
+                        : "ideaLinkedSurveyActive"
+                    )}
+                  </h3>
+                  {linkedSurvey && (
+                    <>
+                      <p className="text-sm font-medium text-yak-text break-words sm:text-base">
+                        {pickLang(lang, linkedSurvey.question, linkedSurvey.question_sah)}
+                      </p>
+                      <p className="text-sm tabular-nums text-yak-text-2">
+                        {tf(lang, "surveyTotalVotes", { n: linkedSurvey.total_votes })}
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+              <Link
+                href={`/votes/${idea.linked_survey_id}`}
+                onClick={() => onClose?.()}
+                className="yak-button yak-button--primary min-h-12 shrink-0 gap-2"
+              >
+                <span>{t(lang, "ideaLinkedSurveyOpenBtn")}</span>
+                <ArrowRight size={18} aria-hidden />
+              </Link>
+            </div>
           </div>
         )}
 

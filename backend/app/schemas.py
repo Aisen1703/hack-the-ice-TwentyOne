@@ -166,6 +166,9 @@ class IdeaOut(BaseModel):
     linked_survey_id: int | None = None
     photos: list[IdeaPhotoOut] = []
     comments_count: int = 0
+    author_user_id: int | None = None
+    author_name: str | None = None
+    author_masked_phone: str | None = None
     moderation_report: dict[str, Any] | None = None
     created_at: datetime
 
@@ -280,6 +283,11 @@ class CabinetOut(BaseModel):
 
 class ModeratorPublishIn(BaseModel):
     category: str | None = None
+    title: str | None = Field(default=None, min_length=5, max_length=200)
+    title_sah: str | None = Field(default=None, max_length=200)
+    description: str | None = Field(default=None, min_length=10, max_length=3000)
+    description_sah: str | None = Field(default=None, max_length=3000)
+    confirm_nsfw_override: bool = False
     create_survey: bool = False
     survey_question: str | None = None
     survey_question_sah: str | None = None

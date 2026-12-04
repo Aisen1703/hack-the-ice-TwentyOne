@@ -5,6 +5,8 @@ import {
   AlertTriangle,
   BarChart3,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Cpu,
   Database,
   Download,
@@ -12,13 +14,14 @@ import {
   EyeOff,
   GitMerge,
   Lock,
+  MapPin,
   MessageSquareWarning,
+  Pencil,
   Printer,
   Receipt,
   RefreshCw,
   Search,
   ShieldAlert,
-  ShieldCheck,
   Sparkles,
   Trash2,
   UserCheck,
@@ -29,9 +32,11 @@ import { PageShell } from "@/components/PageShell";
 import { ProtocolPrintView } from "@/components/ProtocolPrintView";
 import { StatusBadge } from "@/components/StatusBadge";
 import { YakutskShieldLogo } from "@/components/YakutskShieldLogo";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   ApiError,
   createSurvey,
+  deleteIdeaPhoto,
   deleteSurvey,
   downloadSurveyProtocolXlsx,
   fetchDistricts,
@@ -51,6 +56,7 @@ import {
   moderatorLogin,
   postOfficialReply,
   publishIdea,
+  recheckIdea,
   rejectIdea,
   setModeratorUserBlocked,
   updateModeratorAiSettings,
@@ -72,6 +78,31 @@ import { formatUserError } from "@/lib/errors";
 import { formatYakutskDate } from "@/lib/voting-dates";
 
 type ModTab = "queue" | "surveys" | "comments" | "audit" | "users" | "analytics";
+type QueueFilter = "all" | "flagged" | "duplicates" | "clean";
+
+const REJECT_CHIP_KEYS = [
+  "modRejectChip1",
+  "modRejectChip2",
+  "modRejectChip3",
+  "modRejectChip4",
+  "modRejectChip5",
+] as const;
+
+function hasIdeaAiFlags(idea: IdeaOut): boolean {
+  const rep = idea.moderation_report;
+  return Boolean(
+    (rep?.layer1 && rep.layer1.passed === false) ||
+      rep?.layer2?.is_toxic ||
+      rep?.layer2?.is_nsfw_flagged ||
+      rep?.layer3?.verdict === "reject" ||
+      rep?.layer3?.verdict === "review" ||
+      idea.photos.some((p) => p.nsfw_flagged)
+  );
+}
+
+function hasIdeaDuplicates(idea: IdeaOut): boolean {
+  return (idea.moderation_report?.layer1?.duplicates?.length ?? 0) > 0;
+}
 
 export default function ModeratorPage() {
   const { lang, token, user, setAuthSession } = useApp();
@@ -109,7 +140,28 @@ export default function ModeratorPage() {
   const [blockReasons, setBlockReasons] = useState<Record<number, string>>({});
   const [userBusyId, setUserBusyId] = useState<number | null>(null);
 
-  // Per-idea form states
+  // Per-idea form states & workspace controls
+  const [queueFilter, setQueueFilter] = useState<QueueFilter>("all");
+  const [busyIdeaId, setBusyIdeaId] = useState<number | null>(null);
+  const [busyIdeaAction, setBusyIdeaAction] = useState<
+    "publish" | "merge" | "reject" | "recheck" | "deletePhoto" | null
+  >(null);
+  const [revealedPhotos, setRevealedPhotos] = useState<Record<number, boolean>>({});
+  const [nsfwOverrides, setNsfwOverrides] = useState<Record<number, boolean>>({});
+  const [lightboxPhoto, setLightboxPhoto] = useState<{ url: string; alt: string } | null>(null);
+  const [openTextEdits, setOpenTextEdits] = useState<Record<number, boolean>>({});
+  const [openSurveyDrafts, setOpenSurveyDrafts] = useState<Record<number, boolean>>({});
+  const [textEdits, setTextEdits] = useState<
+    Record<
+      number,
+      {
+        title: string;
+        titleSah: string;
+        description: string;
+        descriptionSah: string;
+      }
+    >
+  >({});
   const [catEdits, setCatEdits] = useState<Record<number, string>>({});
   const [rejectReasons, setRejectReasons] = useState<Record<number, string>>({});
   const [mergeTargets, setMergeTargets] = useState<Record<number, string>>({});
@@ -181,9 +233,16 @@ export default function ModeratorPage() {
       const nextCats: Record<number, string> = {};
       const nextDrafts: typeof surveyDrafts = {};
       const nextMerge: Record<number, string> = {};
+      const nextTexts: typeof textEdits = {};
 
       for (const idea of pIdeas) {
         nextCats[idea.id] = idea.moderation_report?.layer3?.suggested_category || idea.category;
+        nextTexts[idea.id] = {
+          title: idea.title,
+          titleSah: idea.title_sah || "",
+          description: idea.description,
+          descriptionSah: idea.description_sah || "",
+        };
         const draft = idea.moderation_report?.layer3?.survey_draft;
         nextDrafts[idea.id] = {
           question: draft?.question || `Поддерживаете ли вы: «${idea.title}»?`,
@@ -199,6 +258,7 @@ export default function ModeratorPage() {
         }
       }
       setCatEdits(nextCats);
+      setTextEdits(nextTexts);
       setSurveyDrafts(nextDrafts);
       setMergeTargets(nextMerge);
 
@@ -375,13 +435,107 @@ export default function ModeratorPage() {
     }
   }
 
-  async function handlePublish(ideaId: number, createSurveyFlag: boolean) {
+  function syncIdeaReportState(updated: IdeaOut) {
+    setPendingIdeas((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+    setCatEdits((prev) => ({
+      ...prev,
+      [updated.id]: updated.moderation_report?.layer3?.suggested_category || updated.category,
+    }));
+    const draft = updated.moderation_report?.layer3?.survey_draft;
+    setSurveyDrafts((prev) => ({
+      ...prev,
+      [updated.id]: {
+        question: draft?.question || prev[updated.id]?.question || `Поддерживаете ли вы: «${updated.title}»?`,
+        questionSah:
+          draft?.question_sah || prev[updated.id]?.questionSah || `Бу көҕүлээһини өйүүгүт дуо: «${updated.title}»?`,
+        optionsText: (
+          draft?.options ||
+          ["Поддерживаю", "Не поддерживаю", "Воздержался"]
+        ).join("\n"),
+        optionsSahText: (
+          draft?.options_sah ||
+          ["Өйүүбүн", "Өйөөбөппүн", "Туттуннум"]
+        ).join("\n"),
+      },
+    }));
+    const firstDup = updated.moderation_report?.layer1?.duplicates?.[0];
+    if (firstDup) {
+      setMergeTargets((prev) => ({ ...prev, [updated.id]: String(firstDup.idea_id) }));
+    }
+  }
+
+  async function handleRecheck(ideaId: number) {
+    if (busyIdeaId !== null) return;
     setNotice(null);
     setError(null);
+    setBusyIdeaId(ideaId);
+    setBusyIdeaAction("recheck");
+    try {
+      const updated = await recheckIdea(ideaId);
+      syncIdeaReportState(updated);
+      setNotice(tf(lang, "modRecheckDone", { id: ideaId }));
+    } catch (err) {
+      setError(formatUserError(err, lang, "moderator"));
+    } finally {
+      setBusyIdeaId(null);
+      setBusyIdeaAction(null);
+    }
+  }
+
+  async function handleDeleteIdeaPhoto(ideaId: number, photoId: number) {
+    if (busyIdeaId !== null) return;
+    if (typeof window !== "undefined" && !window.confirm(t(lang, "modPhotoDeleteConfirm"))) {
+      return;
+    }
+    setNotice(null);
+    setError(null);
+    setBusyIdeaId(ideaId);
+    setBusyIdeaAction("deletePhoto");
+    try {
+      const updated = await deleteIdeaPhoto(ideaId, photoId);
+      syncIdeaReportState(updated);
+      setRevealedPhotos((prev) => {
+        const next = { ...prev };
+        delete next[photoId];
+        return next;
+      });
+      setNotice(tf(lang, "modPhotoDeletedNotice", { id: ideaId }));
+    } catch (err) {
+      setError(formatUserError(err, lang, "moderator"));
+    } finally {
+      setBusyIdeaId(null);
+      setBusyIdeaAction(null);
+    }
+  }
+
+  async function handlePublish(ideaId: number, createSurveyFlag: boolean) {
+    if (busyIdeaId !== null) return;
+    setNotice(null);
+    setError(null);
+    setBusyIdeaId(ideaId);
+    setBusyIdeaAction("publish");
     try {
       const draft = surveyDrafts[ideaId];
+      const orig = pendingIdeas.find((i) => i.id === ideaId);
+      const textEdit = textEdits[ideaId];
+      const titleTrim = textEdit?.title.trim();
+      const titleSahTrim = textEdit?.titleSah.trim();
+      const descTrim = textEdit?.description.trim();
+      const descSahTrim = textEdit?.descriptionSah.trim();
+
       await publishIdea(ideaId, {
         category: catEdits[ideaId],
+        title: titleTrim && titleTrim !== orig?.title ? titleTrim : undefined,
+        title_sah:
+          titleSahTrim !== undefined && titleSahTrim !== (orig?.title_sah || "")
+            ? titleSahTrim
+            : undefined,
+        description: descTrim && descTrim !== orig?.description ? descTrim : undefined,
+        description_sah:
+          descSahTrim !== undefined && descSahTrim !== (orig?.description_sah || "")
+            ? descSahTrim
+            : undefined,
+        confirm_nsfw_override: Boolean(nsfwOverrides[ideaId]),
         create_survey: createSurveyFlag,
         survey_question: createSurveyFlag ? draft?.question : undefined,
         survey_question_sah: createSurveyFlag ? draft?.questionSah : undefined,
@@ -406,10 +560,14 @@ export default function ModeratorPage() {
       await loadAll();
     } catch (err) {
       setError(formatUserError(err, lang, "moderator"));
+    } finally {
+      setBusyIdeaId(null);
+      setBusyIdeaAction(null);
     }
   }
 
   async function handleMerge(ideaId: number, explicitTargetId?: number) {
+    if (busyIdeaId !== null) return;
     const targetId = explicitTargetId ?? Number(mergeTargets[ideaId]);
     if (!Number.isFinite(targetId) || targetId <= 0) {
       setError("Укажите корректный ID целевой инициативы для объединения.");
@@ -417,6 +575,8 @@ export default function ModeratorPage() {
     }
     setNotice(null);
     setError(null);
+    setBusyIdeaId(ideaId);
+    setBusyIdeaAction("merge");
     try {
       const res = await mergeIdea(ideaId, targetId);
       setNotice(
@@ -425,10 +585,14 @@ export default function ModeratorPage() {
       await loadAll();
     } catch (err) {
       setError(formatUserError(err, lang, "moderator"));
+    } finally {
+      setBusyIdeaId(null);
+      setBusyIdeaAction(null);
     }
   }
 
   async function handleReject(ideaId: number) {
+    if (busyIdeaId !== null) return;
     const reason = (rejectReasons[ideaId] || "").trim();
     if (reason.length < 3) {
       setError("Укажите причину отклонения (минимум 3 символа).");
@@ -436,12 +600,17 @@ export default function ModeratorPage() {
     }
     setNotice(null);
     setError(null);
+    setBusyIdeaId(ideaId);
+    setBusyIdeaAction("reject");
     try {
       await rejectIdea(ideaId, reason);
       setNotice(`Инициатива #${ideaId} отклонена с указанием причины.`);
       await loadAll();
     } catch (err) {
       setError(formatUserError(err, lang, "moderator"));
+    } finally {
+      setBusyIdeaId(null);
+      setBusyIdeaAction(null);
     }
   }
 
@@ -521,6 +690,9 @@ export default function ModeratorPage() {
   }
 
   async function handleDeleteSurvey(surveyId: number) {
+    if (typeof window !== "undefined" && !window.confirm(tf(lang, "modSurveyDeleteConfirm", { id: surveyId }))) {
+      return;
+    }
     setNotice(null);
     setError(null);
     try {
@@ -818,6 +990,20 @@ export default function ModeratorPage() {
                             aiSettings.local_only ? "modAiModeLocalOnly" : "modAiModeExternal"
                           )}
                         </span>
+                        <span
+                          className={`yak-badge border ${
+                            aiSettings.external_configured
+                              ? "border-yak-primary/30 bg-yak-surface text-yak-primary-dark"
+                              : "border-yak-border bg-yak-surface text-yak-text-2"
+                          }`}
+                        >
+                          {t(
+                            lang,
+                            aiSettings.external_configured
+                              ? "modAiExternalConfiguredBadge"
+                              : "modAiExternalMissingBadge"
+                          )}
+                        </span>
                       </div>
                       <p className="text-sm text-yak-text-2 break-words">
                         {aiSettings.local_only
@@ -842,459 +1028,876 @@ export default function ModeratorPage() {
                   </div>
                 )}
 
-                {pendingIdeas.length === 0 ? (
-                  <div className="yak-card p-8 text-center text-sm text-yak-text-2">
-                    {t(lang, "modQueueEmpty")}
-                  </div>
-                ) : (
-                  pendingIdeas.map((idea) => {
-                    const rep = idea.moderation_report;
-                    const l1 = rep?.layer1;
-                    const l2 = rep?.layer2;
-                    const l3 = rep?.layer3;
-                    const dups = l1?.duplicates || [];
-                    const draft = surveyDrafts[idea.id];
+                {(() => {
+                  const flaggedCount = pendingIdeas.filter(hasIdeaAiFlags).length;
+                  const dupCount = pendingIdeas.filter(hasIdeaDuplicates).length;
+                  const cleanCount = pendingIdeas.filter(
+                    (item) => !hasIdeaAiFlags(item) && !hasIdeaDuplicates(item)
+                  ).length;
+                  const filteredPendingIdeas = pendingIdeas.filter((item) => {
+                    if (queueFilter === "flagged") return hasIdeaAiFlags(item);
+                    if (queueFilter === "duplicates") return hasIdeaDuplicates(item);
+                    if (queueFilter === "clean") {
+                      return !hasIdeaAiFlags(item) && !hasIdeaDuplicates(item);
+                    }
+                    return true;
+                  });
 
+                  if (pendingIdeas.length === 0) {
                     return (
-                      <article key={idea.id} className="yak-card p-5 sm:p-6 space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h2 className="text-lg font-bold text-yak-text break-words">
-                            <span className="tabular-nums">#{idea.id}</span> ·{" "}
-                            {pickLang(lang, idea.title, idea.title_sah)}
-                          </h2>
-                          <span className="yak-chip">
-                            {pickLang(lang, idea.district_label, idea.district_label_sah)}
-                          </span>
+                      <div className="yak-card p-8 text-center text-sm text-yak-text-2">
+                        {t(lang, "modQueueEmpty")}
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <>
+                      <div className="flex flex-wrap gap-2">
+                        {(
+                          [
+                            {
+                              id: "all" as const,
+                              label: tf(lang, "modQueueFilterAll", { n: pendingIdeas.length }),
+                            },
+                            {
+                              id: "flagged" as const,
+                              label: tf(lang, "modQueueFilterFlagged", { n: flaggedCount }),
+                            },
+                            {
+                              id: "duplicates" as const,
+                              label: tf(lang, "modQueueFilterDuplicates", { n: dupCount }),
+                            },
+                            {
+                              id: "clean" as const,
+                              label: tf(lang, "modQueueFilterClean", { n: cleanCount }),
+                            },
+                          ] as const
+                        ).map((f) => {
+                          const active = queueFilter === f.id;
+                          return (
+                            <button
+                              key={f.id}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => setQueueFilter(f.id)}
+                              className={`yak-button min-h-12 text-sm tabular-nums ${
+                                active
+                                  ? "yak-button--primary"
+                                  : "yak-button--secondary"
+                              }`}
+                            >
+                              {f.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {filteredPendingIdeas.length === 0 ? (
+                        <div className="yak-card p-6 text-center text-sm text-yak-text-2">
+                          {t(lang, "modQueueFilteredEmpty")}
                         </div>
+                      ) : (
+                        filteredPendingIdeas.map((idea) => {
+                          const rep = idea.moderation_report;
+                          const l1 = rep?.layer1;
+                          const l2 = rep?.layer2;
+                          const l3 = rep?.layer3;
+                          const dups = l1?.duplicates || [];
+                          const draft = surveyDrafts[idea.id];
+                          const textEdit = textEdits[idea.id] || {
+                            title: idea.title,
+                            titleSah: idea.title_sah || "",
+                            description: idea.description,
+                            descriptionSah: idea.description_sah || "",
+                          };
+                          const isBusy = busyIdeaId === idea.id;
+                          const isRechecking = isBusy && busyIdeaAction === "recheck";
+                          const hasNsfwPhoto = idea.photos.some((p) => p.nsfw_flagged);
+                          const publishBlockedByNsfw =
+                            hasNsfwPhoto && !Boolean(nsfwOverrides[idea.id]);
+                          const hasCoords =
+                            idea.latitude !== null && idea.longitude !== null;
+                          const isTextEditOpen = Boolean(openTextEdits[idea.id]);
+                          const isDraftOpen = Boolean(openSurveyDrafts[idea.id]);
 
-                        <p className="text-sm sm:text-base text-yak-text break-words">
-                          {pickLang(lang, idea.description, idea.description_sah)}
-                        </p>
+                          return (
+                            <article key={idea.id} className="yak-card p-5 sm:p-6 space-y-4">
+                              <div className="space-y-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <h2 className="text-lg font-bold text-yak-text break-words">
+                                    <span className="tabular-nums">#{idea.id}</span> ·{" "}
+                                    {pickLang(lang, idea.title, idea.title_sah)}
+                                  </h2>
+                                  <span className="yak-chip">
+                                    {pickLang(lang, idea.district_label, idea.district_label_sah)}
+                                  </span>
+                                </div>
 
-                        {idea.photos.length > 0 && (
-                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                            {idea.photos.map((p) => (
-                              <div
-                                key={p.id}
-                                className="rounded-xl overflow-hidden border border-yak-border bg-yak-surface-soft"
-                              >
-                                <img
-                                  src={mediaUrl(p.url)}
-                                  alt="Фото инициативы"
-                                  className="h-32 w-full object-cover"
-                                />
-                                <div
-                                  className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold ${
-                                    p.nsfw_flagged
-                                      ? "bg-yak-danger-bg text-yak-danger"
-                                      : "bg-yak-success-bg text-yak-success"
-                                  }`}
-                                >
-                                  {p.nsfw_flagged ? (
-                                    <ShieldAlert size={14} aria-hidden className="shrink-0" />
-                                  ) : (
-                                    <CheckCircle2 size={14} aria-hidden className="shrink-0" />
-                                  )}
-                                  <span>
-                                    {t(lang, "modCheckPhoto")}:{" "}
-                                    {t(lang, p.nsfw_flagged ? "modCheckFlag" : "modCheckClean")}
-                                  </span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* 3-Layer AI Moderation Card */}
-                        {rep && (
-                          <div className="p-4 sm:p-5 rounded-xl bg-yak-surface-soft border border-yak-border space-y-3.5 text-sm">
-                            <div className="flex items-center gap-2 font-bold text-yak-primary">
-                              <Cpu size={17} aria-hidden className="shrink-0" />
-                              <span>{t(lang, "modCheckTitle")}</span>
-                            </div>
-
-                            <div className="grid gap-3 md:grid-cols-3 text-xs sm:text-sm">
-                              <div
-                                className={`p-3.5 rounded-xl border space-y-2 ${
-                                  l1?.passed
-                                    ? "bg-yak-surface border-yak-border"
-                                    : "bg-yak-warning-bg border-yak-warning/40"
-                                }`}
-                              >
-                                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                                  <span className="font-bold text-yak-text">
-                                    {t(lang, "modCheckLayer1Title")}
-                                  </span>
-                                  <span className="yak-badge bg-yak-success-bg text-yak-success text-xs">
-                                    <CheckCircle2 size={13} aria-hidden className="shrink-0" />
-                                    <span>{t(lang, "modCheckLocalBadge")}</span>
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-1.5 text-yak-text-2">
-                                  {l1?.passed ? (
-                                    <CheckCircle2 size={15} aria-hidden className="shrink-0 text-yak-success" />
-                                  ) : (
-                                    <AlertTriangle size={15} aria-hidden className="shrink-0 text-yak-warning" />
-                                  )}
-                                  <span>
-                                    {t(lang, "modCheckText")}:{" "}
-                                    <strong className={l1?.passed ? "text-yak-success" : "text-yak-warning"}>
-                                      {l1?.passed ? t(lang, "modCheckClean") : (l1?.flags || []).join(", ")}
-                                    </strong>
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-1.5 text-yak-text-2">
-                                  {dups.length > 0 ? (
-                                    <AlertTriangle size={15} aria-hidden className="shrink-0 text-yak-warning" />
-                                  ) : (
-                                    <CheckCircle2 size={15} aria-hidden className="shrink-0 text-yak-success" />
-                                  )}
-                                  <span>
-                                    {tf(lang, "modCheckSimilar", { m: l1?.geo_radius_m ?? 300 })}:{" "}
-                                    <strong className="tabular-nums text-yak-text">{dups.length}</strong>
-                                  </span>
-                                </div>
-                              </div>
-
-                              <div
-                                className={`p-3.5 rounded-xl border space-y-2 ${
-                                  l2?.is_toxic || l2?.is_nsfw_flagged
-                                    ? "bg-yak-danger-bg border-yak-danger/40"
-                                    : "bg-yak-surface border-yak-border"
-                                }`}
-                              >
-                                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                                  <span className="font-bold text-yak-text">
-                                    {t(lang, "modCheckLayer2Title")}
-                                  </span>
-                                  <span className="yak-badge bg-yak-success-bg text-yak-success text-xs">
-                                    <CheckCircle2 size={13} aria-hidden className="shrink-0" />
-                                    <span>{t(lang, "modCheckLocalBadge")}</span>
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-1.5 text-yak-text-2">
-                                  {l2?.is_toxic ? (
-                                    <ShieldAlert size={15} aria-hidden className="shrink-0 text-yak-danger" />
-                                  ) : (
-                                    <CheckCircle2 size={15} aria-hidden className="shrink-0 text-yak-success" />
-                                  )}
-                                  <span>
-                                    {t(lang, "modCheckTone")}:{" "}
-                                    <strong
-                                      className={`tabular-nums ${
-                                        l2?.is_toxic ? "text-yak-danger" : "text-yak-success"
-                                      }`}
-                                    >
-                                      {Math.round((l2?.toxicity_score || 0) * 100)}% (
-                                      {t(lang, l2?.is_toxic ? "modCheckFlag" : "modCheckClean")})
-                                    </strong>
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-1.5 text-yak-text-2">
-                                  {l2?.is_nsfw_flagged ? (
-                                    <ShieldAlert size={15} aria-hidden className="shrink-0 text-yak-danger" />
-                                  ) : (
-                                    <CheckCircle2 size={15} aria-hidden className="shrink-0 text-yak-success" />
-                                  )}
-                                  <span>
-                                    {tf(lang, "modCheckPhotos", { n: l2?.photos_checked ?? 0 })}:{" "}
-                                    <strong
-                                      className={
-                                        l2?.is_nsfw_flagged ? "text-yak-danger" : "text-yak-success"
-                                      }
-                                    >
-                                      {t(lang, l2?.is_nsfw_flagged ? "modCheckFlag" : "modCheckClean")}
-                                    </strong>
-                                  </span>
-                                </div>
-                              </div>
-
-                              <div className="p-3.5 rounded-xl bg-yak-surface border border-yak-border space-y-2">
-                                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                                  <span className="font-bold text-yak-text">
-                                    {t(lang, "modCheckLayer3Title")}
-                                  </span>
-                                  <span
-                                    className={`yak-badge text-xs ${
-                                      l3?.external_used || l3?.mode === "external_cloud"
-                                        ? "bg-yak-warning-bg text-yak-warning"
-                                        : "bg-yak-success-bg text-yak-success"
-                                    }`}
-                                  >
-                                    <Cpu size={13} aria-hidden className="shrink-0" />
-                                    <span>
-                                      {t(
-                                        lang,
-                                        l3?.external_used || l3?.mode === "external_cloud"
-                                          ? "modAiModeExternal"
-                                          : "modCheckLocalBadge"
-                                      )}
-                                    </span>
-                                  </span>
-                                </div>
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="text-yak-text-2">{t(lang, "modCheckVerdict")}:</span>
-                                  <span
-                                    className={`yak-badge text-xs ${
-                                      l3?.verdict === "approve"
-                                        ? "bg-yak-success-bg text-yak-success"
-                                        : l3?.verdict === "reject"
-                                          ? "bg-yak-danger-bg text-yak-danger"
-                                          : "bg-yak-warning-bg text-yak-warning"
-                                    }`}
-                                  >
-                                    {l3?.verdict === "approve" ? (
-                                      <CheckCircle2 size={13} aria-hidden className="shrink-0" />
-                                    ) : l3?.verdict === "reject" ? (
-                                      <ShieldAlert size={13} aria-hidden className="shrink-0" />
-                                    ) : (
-                                      <AlertTriangle size={13} aria-hidden className="shrink-0" />
-                                    )}
-                                    <span>
-                                      {t(
-                                        lang,
-                                        l3?.verdict === "approve"
-                                          ? "modVerdictApprove"
-                                          : l3?.verdict === "reject"
-                                            ? "modVerdictReject"
-                                            : "modVerdictReview"
-                                      )}
-                                    </span>
-                                  </span>
-                                </div>
-                                {l3?.suggested_category && (
-                                  <div className="text-yak-text-2">
-                                    {t(lang, "modCheckCategory")}:{" "}
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs sm:text-sm text-yak-text-2">
+                                  <span className="tabular-nums">
+                                    {t(lang, "modIdeaSubmittedAt")}:{" "}
                                     <strong className="text-yak-text">
-                                      {categoryLabel(lang, l3.suggested_category)}
+                                      {formatYakutskDate(idea.created_at)}
                                     </strong>
-                                  </div>
-                                )}
-                                <p className="text-xs text-yak-text-2">
-                                  {l3?.external_used || l3?.mode === "external_cloud"
-                                    ? t(lang, "modCheckLayer3ExternalNote")
-                                    : l3?.mode === "local_fallback"
-                                      ? t(lang, "modCheckLayer3BackupNote")
-                                      : t(lang, "modCheckLayer3LocalNote")}
-                                </p>
-                              </div>
-                            </div>
-
-                            {l3?.summary && (
-                              <div className="text-xs sm:text-sm text-yak-text">
-                                <strong>{t(lang, "modCheckSummary")}:</strong> {l3.summary}
-                              </div>
-                            )}
-                            {l3?.reason && (
-                              <div className="text-xs sm:text-sm text-yak-text-2">
-                                <strong>{t(lang, "modCheckReason")}:</strong> {l3.reason}
-                              </div>
-                            )}
-
-                            {/* Detected Duplicates with 1-click Merge */}
-                            {dups.length > 0 && (
-                              <div className="p-3.5 rounded-xl bg-yak-warning-bg border border-yak-warning/40 text-yak-warning space-y-2 text-xs sm:text-sm">
-                                <div className="font-bold flex items-center gap-1.5">
-                                  <AlertTriangle size={16} aria-hidden />
-                                  <span>{t(lang, "modCheckDuplicates")}:</span>
-                                </div>
-                                <ul className="space-y-2">
-                                  {dups.map((d) => (
-                                    <li
-                                      key={d.idea_id}
-                                      className="flex flex-wrap items-center justify-between gap-2 bg-yak-surface p-2.5 rounded-lg border border-yak-warning/40 text-yak-text"
-                                    >
-                                      <span className="min-w-0 break-words">
-                                        <span className="tabular-nums">#{d.idea_id}</span> «{d.title}» · сходство{" "}
-                                        <strong className="tabular-nums">
-                                          {Math.round(d.similarity * 100)}%
+                                  </span>
+                                  {(idea.author_name || idea.author_masked_phone) && (
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span>
+                                        {t(lang, "modIdeaAuthorLabel")}:{" "}
+                                        <strong className="text-yak-text">
+                                          {idea.author_name || "—"}
                                         </strong>
-                                        {d.distance_m !== null && (
-                                          <>
+                                        {idea.author_masked_phone ? (
+                                          <span className="font-mono tabular-nums">
                                             {" "}
-                                            · расстояние{" "}
-                                            <strong className="tabular-nums">
-                                              {Math.round(d.distance_m)} м
-                                            </strong>
-                                          </>
-                                        )}
+                                            ({idea.author_masked_phone})
+                                          </span>
+                                        ) : null}
                                       </span>
                                       <button
                                         type="button"
-                                        onClick={() => handleMerge(idea.id, d.idea_id)}
-                                        className="yak-button yak-button--secondary min-h-12 text-xs sm:text-sm gap-1.5 shrink-0"
+                                        onClick={() => {
+                                          setUserQuery(
+                                            idea.author_masked_phone || idea.author_name || ""
+                                          );
+                                          setUserStatusFilter("all");
+                                          setUserRoleFilter("all");
+                                          setTab("users");
+                                        }}
+                                        className="yak-button yak-button--ghost min-h-12 px-3 text-xs sm:text-sm"
                                       >
-                                        <GitMerge size={15} aria-hidden />
-                                        <span>Объединить с #{d.idea_id}</span>
+                                        {t(lang, "modIdeaToAuthorBtn")}
                                       </button>
-                                    </li>
-                                  ))}
-                                </ul>
+                                    </div>
+                                  )}
+                                  {hasCoords && (
+                                    <span className="yak-badge border border-yak-border bg-yak-surface-soft text-yak-text-2 tabular-nums">
+                                      <MapPin size={13} aria-hidden className="shrink-0 text-yak-primary" />
+                                      <span>{t(lang, "modIdeaGeoBadge")}</span>
+                                    </span>
+                                  )}
+                                </div>
                               </div>
-                            )}
-                          </div>
-                        )}
 
-                        {/* Category + Reject + Merge controls */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                          <label className="block space-y-1">
-                            <span className="text-xs font-semibold">Категория</span>
-                            <select
-                              className="yak-field text-sm"
-                              value={catEdits[idea.id] || idea.category}
-                              onChange={(e) =>
-                                setCatEdits({ ...catEdits, [idea.id]: e.target.value })
-                              }
-                            >
-                              {CATEGORIES.map((c) => (
-                                <option key={c.code} value={c.code}>
-                                  {c.ru}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
+                              <p className="text-sm sm:text-base text-yak-text break-words">
+                                {pickLang(lang, idea.description, idea.description_sah)}
+                              </p>
 
-                          <label className="block space-y-1">
-                            <span className="text-xs font-semibold">
-                              Объединить с дублем (цель)
-                            </span>
-                            <select
-                              className="yak-field text-sm"
-                              value={mergeTargets[idea.id] || ""}
-                              onChange={(e) =>
-                                setMergeTargets({ ...mergeTargets, [idea.id]: e.target.value })
-                              }
-                            >
-                              {publishedIdeas.map((pub) => (
-                                <option key={pub.id} value={pub.id}>
-                                  #{pub.id} — {pub.title.slice(0, 50)}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
+                              {idea.photos.length > 0 && (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                                  {idea.photos.map((p) => {
+                                    const isRevealed = Boolean(revealedPhotos[p.id]);
+                                    return (
+                                      <div
+                                        key={p.id}
+                                        className="rounded-xl overflow-hidden border border-yak-border bg-yak-surface-soft flex flex-col"
+                                      >
+                                        {p.nsfw_flagged ? (
+                                          <div className="relative overflow-hidden bg-yak-surface-soft">
+                                            <img
+                                              src={mediaUrl(p.url)}
+                                              alt={t(lang, "modCheckPhoto")}
+                                              className={`h-36 w-full object-cover transition ${
+                                                isRevealed ? "" : "blur-md scale-105"
+                                              }`}
+                                            />
+                                          </div>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setLightboxPhoto({
+                                                url: mediaUrl(p.url),
+                                                alt: pickLang(lang, idea.title, idea.title_sah),
+                                              })
+                                            }
+                                            aria-label={t(lang, "modPhotoOpenHint")}
+                                            className="block w-full overflow-hidden text-left focus:outline-none"
+                                          >
+                                            <img
+                                              src={mediaUrl(p.url)}
+                                              alt={t(lang, "modPhotoOpenHint")}
+                                              className="h-36 w-full object-cover transition hover:opacity-90"
+                                            />
+                                          </button>
+                                        )}
+                                        <div
+                                          className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold ${
+                                            p.nsfw_flagged
+                                              ? "bg-yak-danger-bg text-yak-danger"
+                                              : "bg-yak-success-bg text-yak-success"
+                                          }`}
+                                        >
+                                          {p.nsfw_flagged ? (
+                                            <ShieldAlert size={14} aria-hidden className="shrink-0" />
+                                          ) : (
+                                            <CheckCircle2 size={14} aria-hidden className="shrink-0" />
+                                          )}
+                                          <span>
+                                            {t(lang, "modCheckPhoto")}:{" "}
+                                            {t(lang, p.nsfw_flagged ? "modCheckFlag" : "modCheckClean")}
+                                          </span>
+                                        </div>
+                                        {p.nsfw_flagged && (
+                                          <div className="flex flex-wrap gap-1.5 border-t border-yak-border bg-yak-surface p-2">
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                setRevealedPhotos((prev) => ({
+                                                  ...prev,
+                                                  [p.id]: !prev[p.id],
+                                                }))
+                                              }
+                                              className="yak-button yak-button--secondary min-h-12 flex-1 gap-1.5 px-2.5 text-xs"
+                                            >
+                                              {isRevealed ? (
+                                                <EyeOff size={14} aria-hidden />
+                                              ) : (
+                                                <Eye size={14} aria-hidden />
+                                              )}
+                                              <span>
+                                                {t(
+                                                  lang,
+                                                  isRevealed ? "modPhotoHideBtn" : "modPhotoShowBtn"
+                                                )}
+                                              </span>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              disabled={isBusy}
+                                              onClick={() => void handleDeleteIdeaPhoto(idea.id, p.id)}
+                                              className="yak-button min-h-12 flex-1 gap-1.5 border border-yak-danger/40 bg-yak-danger-bg px-2.5 text-xs text-yak-danger hover:opacity-90"
+                                            >
+                                              <Trash2 size={14} aria-hidden />
+                                              <span>{t(lang, "modPhotoDeleteBtn")}</span>
+                                            </button>
+                                          </div>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
 
-                          <label className="block space-y-1">
-                            <span className="text-xs font-semibold">
-                              Причина отклонения (если отклоняете)
-                            </span>
-                            <input
-                              type="text"
-                              className="yak-field text-sm"
-                              value={rejectReasons[idea.id] || ""}
-                              onChange={(e) =>
-                                setRejectReasons({ ...rejectReasons, [idea.id]: e.target.value })
-                              }
-                              placeholder="Например: дублирует #1 / не относится к полномочиям"
-                            />
-                          </label>
-                        </div>
+                              {hasNsfwPhoto && (
+                                <div
+                                  role="alert"
+                                  className="rounded-xl border-2 border-yak-danger/40 bg-yak-danger-bg p-3.5 text-yak-danger space-y-2 text-sm"
+                                >
+                                  <div className="flex items-start gap-2 font-semibold">
+                                    <ShieldAlert size={18} aria-hidden className="mt-0.5 shrink-0" />
+                                    <span>{t(lang, "modNsfwBlockTitle")}</span>
+                                  </div>
+                                  <label className="flex min-h-12 cursor-pointer items-center gap-2.5 text-sm font-semibold text-yak-text">
+                                    <input
+                                      type="checkbox"
+                                      className="h-5 w-5 shrink-0 accent-yak-primary"
+                                      checked={Boolean(nsfwOverrides[idea.id])}
+                                      disabled={isBusy}
+                                      onChange={(e) =>
+                                        setNsfwOverrides((prev) => ({
+                                          ...prev,
+                                          [idea.id]: e.target.checked,
+                                        }))
+                                      }
+                                    />
+                                    <span>{t(lang, "modNsfwOverrideCheck")}</span>
+                                  </label>
+                                </div>
+                              )}
 
-                        {/* Pre-filled AI Survey Draft (RU + SAH) */}
-                        {draft && (
-                          <div className="p-3.5 rounded-xl bg-yak-primary-50 border border-yak-primary/30 space-y-2">
-                            <div className="text-xs font-bold text-yak-primary-dark">
-                              {t(lang, "modCheckDraft")}
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                              <input
-                                type="text"
-                                className="yak-field text-sm"
-                                value={draft.question}
-                                onChange={(e) =>
-                                  setSurveyDrafts({
-                                    ...surveyDrafts,
-                                    [idea.id]: { ...draft, question: e.target.value },
-                                  })
-                                }
-                                placeholder="Вопрос опроса (RU)"
-                              />
-                              <input
-                                type="text"
-                                className="yak-field text-sm"
-                                value={draft.questionSah}
-                                onChange={(e) =>
-                                  setSurveyDrafts({
-                                    ...surveyDrafts,
-                                    [idea.id]: { ...draft, questionSah: e.target.value },
-                                  })
-                                }
-                                placeholder="Вопрос опроса (Саха тыла)"
-                              />
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                              <textarea
-                                rows={2}
-                                className="yak-field text-xs"
-                                value={draft.optionsText}
-                                onChange={(e) =>
-                                  setSurveyDrafts({
-                                    ...surveyDrafts,
-                                    [idea.id]: { ...draft, optionsText: e.target.value },
-                                  })
-                                }
-                                placeholder="Варианты RU (по одному в строке)"
-                              />
-                              <textarea
-                                rows={2}
-                                className="yak-field text-xs"
-                                value={draft.optionsSahText}
-                                onChange={(e) =>
-                                  setSurveyDrafts({
-                                    ...surveyDrafts,
-                                    [idea.id]: { ...draft, optionsSahText: e.target.value },
-                                  })
-                                }
-                                placeholder="Варианты Саха (по одному в строке)"
-                              />
-                            </div>
-                          </div>
-                        )}
+                              {/* 3-Layer AI Moderation Card */}
+                              {rep && (
+                                <div className="p-4 sm:p-5 rounded-xl bg-yak-surface-soft border border-yak-border space-y-3.5 text-sm">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 font-bold text-yak-primary">
+                                      <Cpu size={17} aria-hidden className="shrink-0" />
+                                      <span>{t(lang, "modCheckTitle")}</span>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => void handleRecheck(idea.id)}
+                                      className="yak-button yak-button--secondary min-h-12 text-xs sm:text-sm gap-1.5 shrink-0"
+                                    >
+                                      <RefreshCw
+                                        size={15}
+                                        aria-hidden
+                                        className={isRechecking ? "animate-spin" : ""}
+                                      />
+                                      <span>
+                                        {t(lang, isRechecking ? "modRecheckBusy" : "modRecheckBtn")}
+                                      </span>
+                                    </button>
+                                  </div>
 
-                        <div className="flex flex-col gap-3 border-t border-yak-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
-                          <div className="flex flex-wrap items-center gap-2.5">
-                            <button
-                              type="button"
-                              onClick={() => handlePublish(idea.id, true)}
-                              className="yak-button yak-button--primary min-h-12 text-sm gap-1.5"
-                            >
-                              <CheckCircle2 size={16} aria-hidden />
-                              <span>Опубликовать + создать опрос</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handlePublish(idea.id, false)}
-                              className="yak-button yak-button--secondary min-h-12 text-sm gap-1.5"
-                            >
-                              <CheckCircle2 size={16} aria-hidden />
-                              <span>Опубликовать</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleMerge(idea.id)}
-                              className="yak-button yak-button--ghost min-h-12 text-sm gap-1.5"
-                            >
-                              <GitMerge size={16} aria-hidden />
-                              <span>Объединить с дублем</span>
-                            </button>
-                          </div>
-                          <div
-                            aria-label={t(lang, "modDangerZoneLabel")}
-                            className="flex flex-wrap items-center gap-2 border-t border-yak-border pt-3 sm:ml-auto sm:border-t-0 sm:pt-0"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => handleReject(idea.id)}
-                              className="yak-button min-h-12 border border-yak-danger/40 bg-yak-danger-bg text-yak-danger hover:opacity-90 text-sm gap-1.5"
-                            >
-                              <ShieldAlert size={16} aria-hidden />
-                              <span>Отклонить с причиной</span>
-                            </button>
-                          </div>
-                        </div>
-                      </article>
-                    );
-                  })
-                )}
+                                  <div className="grid gap-3 md:grid-cols-3 text-xs sm:text-sm">
+                                    <div
+                                      className={`p-3.5 rounded-xl border space-y-2 ${
+                                        l1?.passed
+                                          ? "bg-yak-surface border-yak-border"
+                                          : "bg-yak-warning-bg border-yak-warning/40"
+                                      }`}
+                                    >
+                                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                        <span className="font-bold text-yak-text">
+                                          {t(lang, "modCheckLayer1Title")}
+                                        </span>
+                                        <span className="yak-badge bg-yak-success-bg text-yak-success text-xs">
+                                          <CheckCircle2 size={13} aria-hidden className="shrink-0" />
+                                          <span>{t(lang, "modCheckLocalBadge")}</span>
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center gap-1.5 text-yak-text-2">
+                                        {l1?.passed ? (
+                                          <CheckCircle2 size={15} aria-hidden className="shrink-0 text-yak-success" />
+                                        ) : (
+                                          <AlertTriangle size={15} aria-hidden className="shrink-0 text-yak-warning" />
+                                        )}
+                                        <span>
+                                          {t(lang, "modCheckText")}:{" "}
+                                          <strong className={l1?.passed ? "text-yak-success" : "text-yak-warning"}>
+                                            {l1?.passed ? t(lang, "modCheckClean") : (l1?.flags || []).join(", ")}
+                                          </strong>
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center gap-1.5 text-yak-text-2">
+                                        {dups.length > 0 ? (
+                                          <AlertTriangle size={15} aria-hidden className="shrink-0 text-yak-warning" />
+                                        ) : (
+                                          <CheckCircle2 size={15} aria-hidden className="shrink-0 text-yak-success" />
+                                        )}
+                                        <span>
+                                          {tf(lang, "modCheckSimilar", { m: l1?.geo_radius_m ?? 300 })}:{" "}
+                                          <strong className="tabular-nums text-yak-text">{dups.length}</strong>
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    <div
+                                      className={`p-3.5 rounded-xl border space-y-2 ${
+                                        l2?.is_toxic || l2?.is_nsfw_flagged
+                                          ? "bg-yak-danger-bg border-yak-danger/40"
+                                          : "bg-yak-surface border-yak-border"
+                                      }`}
+                                    >
+                                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                        <span className="font-bold text-yak-text">
+                                          {t(lang, "modCheckLayer2Title")}
+                                        </span>
+                                        <span className="yak-badge bg-yak-success-bg text-yak-success text-xs">
+                                          <CheckCircle2 size={13} aria-hidden className="shrink-0" />
+                                          <span>{t(lang, "modCheckLocalBadge")}</span>
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center gap-1.5 text-yak-text-2">
+                                        {l2?.is_toxic ? (
+                                          <ShieldAlert size={15} aria-hidden className="shrink-0 text-yak-danger" />
+                                        ) : (
+                                          <CheckCircle2 size={15} aria-hidden className="shrink-0 text-yak-success" />
+                                        )}
+                                        <span>
+                                          {t(lang, "modCheckTone")}:{" "}
+                                          <strong
+                                            className={`tabular-nums ${
+                                              l2?.is_toxic ? "text-yak-danger" : "text-yak-success"
+                                            }`}
+                                          >
+                                            {Math.round((l2?.toxicity_score || 0) * 100)}% (
+                                            {t(lang, l2?.is_toxic ? "modCheckFlag" : "modCheckClean")})
+                                          </strong>
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center gap-1.5 text-yak-text-2">
+                                        {l2?.is_nsfw_flagged ? (
+                                          <ShieldAlert size={15} aria-hidden className="shrink-0 text-yak-danger" />
+                                        ) : (
+                                          <CheckCircle2 size={15} aria-hidden className="shrink-0 text-yak-success" />
+                                        )}
+                                        <span>
+                                          {tf(lang, "modCheckPhotos", { n: l2?.photos_checked ?? 0 })}:{" "}
+                                          <strong
+                                            className={
+                                              l2?.is_nsfw_flagged ? "text-yak-danger" : "text-yak-success"
+                                            }
+                                          >
+                                            {t(lang, l2?.is_nsfw_flagged ? "modCheckFlag" : "modCheckClean")}
+                                          </strong>
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    <div className="p-3.5 rounded-xl bg-yak-surface border border-yak-border space-y-2">
+                                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                        <span className="font-bold text-yak-text">
+                                          {t(lang, "modCheckLayer3Title")}
+                                        </span>
+                                        <span
+                                          className={`yak-badge text-xs ${
+                                            l3?.external_used || l3?.mode === "external_cloud"
+                                              ? "bg-yak-warning-bg text-yak-warning"
+                                              : "bg-yak-success-bg text-yak-success"
+                                          }`}
+                                        >
+                                          <Cpu size={13} aria-hidden className="shrink-0" />
+                                          <span>
+                                            {t(
+                                              lang,
+                                              l3?.external_used || l3?.mode === "external_cloud"
+                                                ? "modAiModeExternal"
+                                                : "modCheckLocalBadge"
+                                            )}
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="text-yak-text-2">{t(lang, "modCheckVerdict")}:</span>
+                                        <span
+                                          className={`yak-badge text-xs ${
+                                            l3?.verdict === "approve"
+                                              ? "bg-yak-success-bg text-yak-success"
+                                              : l3?.verdict === "reject"
+                                                ? "bg-yak-danger-bg text-yak-danger"
+                                                : "bg-yak-warning-bg text-yak-warning"
+                                          }`}
+                                        >
+                                          {l3?.verdict === "approve" ? (
+                                            <CheckCircle2 size={13} aria-hidden className="shrink-0" />
+                                          ) : l3?.verdict === "reject" ? (
+                                            <ShieldAlert size={13} aria-hidden className="shrink-0" />
+                                          ) : (
+                                            <AlertTriangle size={13} aria-hidden className="shrink-0" />
+                                          )}
+                                          <span>
+                                            {t(
+                                              lang,
+                                              l3?.verdict === "approve"
+                                                ? "modVerdictApprove"
+                                                : l3?.verdict === "reject"
+                                                  ? "modVerdictReject"
+                                                  : "modVerdictReview"
+                                            )}
+                                          </span>
+                                        </span>
+                                      </div>
+                                      {l3?.suggested_category && (
+                                        <div className="text-yak-text-2">
+                                          {t(lang, "modCheckCategory")}:{" "}
+                                          <strong className="text-yak-text">
+                                            {categoryLabel(lang, l3.suggested_category)}
+                                          </strong>
+                                        </div>
+                                      )}
+                                      <p className="text-xs text-yak-text-2">
+                                        {l3?.external_used || l3?.mode === "external_cloud"
+                                          ? t(lang, "modCheckLayer3ExternalNote")
+                                          : l3?.mode === "local_fallback"
+                                            ? t(lang, "modCheckLayer3BackupNote")
+                                            : t(lang, "modCheckLayer3LocalNote")}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  {l3?.summary && (
+                                    <div className="text-xs sm:text-sm text-yak-text">
+                                      <strong>{t(lang, "modCheckSummary")}:</strong> {l3.summary}
+                                    </div>
+                                  )}
+                                  {l3?.reason && (
+                                    <div className="text-xs sm:text-sm text-yak-text-2">
+                                      <strong>{t(lang, "modCheckReason")}:</strong> {l3.reason}
+                                    </div>
+                                  )}
+
+                                  {/* Detected Duplicates with 1-click Merge */}
+                                  {dups.length > 0 && (
+                                    <div className="p-3.5 rounded-xl bg-yak-warning-bg border border-yak-warning/40 text-yak-warning space-y-2 text-xs sm:text-sm">
+                                      <div className="font-bold flex items-center gap-1.5">
+                                        <AlertTriangle size={16} aria-hidden />
+                                        <span>{t(lang, "modCheckDuplicates")}:</span>
+                                      </div>
+                                      <ul className="space-y-2">
+                                        {dups.map((d) => (
+                                          <li
+                                            key={d.idea_id}
+                                            className="flex flex-wrap items-center justify-between gap-2 bg-yak-surface p-2.5 rounded-lg border border-yak-warning/40 text-yak-text"
+                                          >
+                                            <span className="min-w-0 break-words flex flex-wrap items-center gap-1.5">
+                                              <span>
+                                                <span className="tabular-nums">#{d.idea_id}</span> «{d.title}» · сходство{" "}
+                                                <strong className="tabular-nums">
+                                                  {Math.round(d.similarity * 100)}%
+                                                </strong>
+                                              </span>
+                                              {d.distance_m !== null && (
+                                                <span>
+                                                  · расстояние{" "}
+                                                  <strong className="tabular-nums">
+                                                    {Math.round(d.distance_m)} м
+                                                  </strong>
+                                                </span>
+                                              )}
+                                              {d.other_district && (
+                                                <span className="yak-badge bg-yak-primary-50 text-yak-primary-dark text-xs">
+                                                  {tf(lang, "modDupOtherDistrict", {
+                                                    district: d.district_label || "—",
+                                                  })}
+                                                </span>
+                                              )}
+                                            </span>
+                                            <button
+                                              type="button"
+                                              disabled={isBusy}
+                                              onClick={() => handleMerge(idea.id, d.idea_id)}
+                                              className="yak-button yak-button--secondary min-h-12 text-xs sm:text-sm gap-1.5 shrink-0"
+                                            >
+                                              <GitMerge size={15} aria-hidden />
+                                              <span>Объединить с #{d.idea_id}</span>
+                                            </button>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+
+                              {/* Collapsible Edit Idea Text (RU + Sah) */}
+                              <div className="rounded-xl border border-yak-border bg-yak-surface-soft p-3 space-y-3">
+                                <button
+                                  type="button"
+                                  aria-expanded={isTextEditOpen}
+                                  onClick={() =>
+                                    setOpenTextEdits((prev) => ({
+                                      ...prev,
+                                      [idea.id]: !prev[idea.id],
+                                    }))
+                                  }
+                                  className="flex min-h-12 w-full items-center justify-between gap-2 text-left text-sm font-bold text-yak-text"
+                                >
+                                  <span className="flex items-center gap-2">
+                                    <Pencil size={15} aria-hidden className="shrink-0 text-yak-primary" />
+                                    <span>{t(lang, "modEditTextToggle")}</span>
+                                  </span>
+                                  {isTextEditOpen ? (
+                                    <ChevronUp size={18} aria-hidden className="shrink-0 text-yak-text-2" />
+                                  ) : (
+                                    <ChevronDown size={18} aria-hidden className="shrink-0 text-yak-text-2" />
+                                  )}
+                                </button>
+                                {isTextEditOpen && (
+                                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                    <label className="block space-y-1">
+                                      <span className="text-xs font-semibold text-yak-text-2">
+                                        {t(lang, "modEditTitleRu")}
+                                      </span>
+                                      <input
+                                        type="text"
+                                        disabled={isBusy}
+                                        className="yak-field text-sm"
+                                        value={textEdit.title}
+                                        onChange={(e) =>
+                                          setTextEdits((prev) => ({
+                                            ...prev,
+                                            [idea.id]: { ...textEdit, title: e.target.value },
+                                          }))
+                                        }
+                                      />
+                                    </label>
+                                    <label className="block space-y-1">
+                                      <span className="text-xs font-semibold text-yak-text-2">
+                                        {t(lang, "modEditTitleSah")}
+                                      </span>
+                                      <input
+                                        type="text"
+                                        disabled={isBusy}
+                                        className="yak-field text-sm"
+                                        value={textEdit.titleSah}
+                                        onChange={(e) =>
+                                          setTextEdits((prev) => ({
+                                            ...prev,
+                                            [idea.id]: { ...textEdit, titleSah: e.target.value },
+                                          }))
+                                        }
+                                      />
+                                    </label>
+                                    <label className="block space-y-1">
+                                      <span className="text-xs font-semibold text-yak-text-2">
+                                        {t(lang, "modEditDescRu")}
+                                      </span>
+                                      <textarea
+                                        rows={3}
+                                        disabled={isBusy}
+                                        className="yak-field text-sm"
+                                        value={textEdit.description}
+                                        onChange={(e) =>
+                                          setTextEdits((prev) => ({
+                                            ...prev,
+                                            [idea.id]: { ...textEdit, description: e.target.value },
+                                          }))
+                                        }
+                                      />
+                                    </label>
+                                    <label className="block space-y-1">
+                                      <span className="text-xs font-semibold text-yak-text-2">
+                                        {t(lang, "modEditDescSah")}
+                                      </span>
+                                      <textarea
+                                        rows={3}
+                                        disabled={isBusy}
+                                        className="yak-field text-sm"
+                                        value={textEdit.descriptionSah}
+                                        onChange={(e) =>
+                                          setTextEdits((prev) => ({
+                                            ...prev,
+                                            [idea.id]: { ...textEdit, descriptionSah: e.target.value },
+                                          }))
+                                        }
+                                      />
+                                    </label>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Category + Merge + Reject with 5 Quick Chips */}
+                              <div className="space-y-3">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                  <label className="block space-y-1">
+                                    <span className="text-xs font-semibold">Категория</span>
+                                    <select
+                                      disabled={isBusy}
+                                      className="yak-field text-sm"
+                                      value={catEdits[idea.id] || idea.category}
+                                      onChange={(e) =>
+                                        setCatEdits({ ...catEdits, [idea.id]: e.target.value })
+                                      }
+                                    >
+                                      {CATEGORIES.map((c) => (
+                                        <option key={c.code} value={c.code}>
+                                          {c.ru}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </label>
+
+                                  <label className="block space-y-1">
+                                    <span className="text-xs font-semibold">
+                                      Объединить с дублем (цель)
+                                    </span>
+                                    <select
+                                      disabled={isBusy}
+                                      className="yak-field text-sm"
+                                      value={mergeTargets[idea.id] || ""}
+                                      onChange={(e) =>
+                                        setMergeTargets({ ...mergeTargets, [idea.id]: e.target.value })
+                                      }
+                                    >
+                                      {publishedIdeas.map((pub) => (
+                                        <option key={pub.id} value={pub.id}>
+                                          #{pub.id} — {pub.title.slice(0, 50)}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </label>
+                                </div>
+
+                                <div className="space-y-2">
+                                  <label className="block space-y-1">
+                                    <span className="text-xs font-semibold">
+                                      Причина отклонения (если отклоняете)
+                                    </span>
+                                    <input
+                                      type="text"
+                                      disabled={isBusy}
+                                      className="yak-field text-sm"
+                                      value={rejectReasons[idea.id] || ""}
+                                      onChange={(e) =>
+                                        setRejectReasons({
+                                          ...rejectReasons,
+                                          [idea.id]: e.target.value,
+                                        })
+                                      }
+                                      placeholder="Например: дублирует #1 / не относится к полномочиям"
+                                    />
+                                  </label>
+                                  <div className="flex flex-wrap gap-2">
+                                    {REJECT_CHIP_KEYS.map((chipKey) => {
+                                      const chipText = t(lang, chipKey);
+                                      const selected = (rejectReasons[idea.id] || "").trim() === chipText;
+                                      return (
+                                        <button
+                                          key={chipKey}
+                                          type="button"
+                                          disabled={isBusy}
+                                          onClick={() =>
+                                            setRejectReasons((prev) => ({
+                                              ...prev,
+                                              [idea.id]: chipText,
+                                            }))
+                                          }
+                                          className={`yak-chip min-h-12 text-xs sm:text-sm font-semibold transition-colors ${
+                                            selected
+                                              ? "border-yak-primary bg-yak-primary-50 text-yak-primary-dark"
+                                              : "hover:border-yak-primary hover:text-yak-primary"
+                                          }`}
+                                        >
+                                          {chipText}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Pre-filled AI Survey Draft (RU + SAH, collapsed by default) */}
+                              {draft && (
+                                <div className="p-3.5 rounded-xl bg-yak-primary-50 border border-yak-primary/30 space-y-2.5">
+                                  <button
+                                    type="button"
+                                    aria-expanded={isDraftOpen}
+                                    onClick={() =>
+                                      setOpenSurveyDrafts((prev) => ({
+                                        ...prev,
+                                        [idea.id]: !prev[idea.id],
+                                      }))
+                                    }
+                                    className="flex min-h-12 w-full items-center justify-between gap-2 text-left text-xs sm:text-sm font-bold text-yak-primary-dark"
+                                  >
+                                    <span>{t(lang, "modCheckDraft")}</span>
+                                    {isDraftOpen ? (
+                                      <ChevronUp size={18} aria-hidden className="shrink-0" />
+                                    ) : (
+                                      <ChevronDown size={18} aria-hidden className="shrink-0" />
+                                    )}
+                                  </button>
+                                  {isDraftOpen && (
+                                    <div className="space-y-2">
+                                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                        <input
+                                          type="text"
+                                          disabled={isBusy}
+                                          className="yak-field text-sm"
+                                          value={draft.question}
+                                          onChange={(e) =>
+                                            setSurveyDrafts({
+                                              ...surveyDrafts,
+                                              [idea.id]: { ...draft, question: e.target.value },
+                                            })
+                                          }
+                                          placeholder="Вопрос опроса (RU)"
+                                        />
+                                        <input
+                                          type="text"
+                                          disabled={isBusy}
+                                          className="yak-field text-sm"
+                                          value={draft.questionSah}
+                                          onChange={(e) =>
+                                            setSurveyDrafts({
+                                              ...surveyDrafts,
+                                              [idea.id]: { ...draft, questionSah: e.target.value },
+                                            })
+                                          }
+                                          placeholder="Вопрос опроса (Саха тыла)"
+                                        />
+                                      </div>
+                                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                        <textarea
+                                          rows={2}
+                                          disabled={isBusy}
+                                          className="yak-field text-xs"
+                                          value={draft.optionsText}
+                                          onChange={(e) =>
+                                            setSurveyDrafts({
+                                              ...surveyDrafts,
+                                              [idea.id]: { ...draft, optionsText: e.target.value },
+                                            })
+                                          }
+                                          placeholder="Варианты RU (по одному в строке)"
+                                        />
+                                        <textarea
+                                          rows={2}
+                                          disabled={isBusy}
+                                          className="yak-field text-xs"
+                                          value={draft.optionsSahText}
+                                          onChange={(e) =>
+                                            setSurveyDrafts({
+                                              ...surveyDrafts,
+                                              [idea.id]: { ...draft, optionsSahText: e.target.value },
+                                            })
+                                          }
+                                          placeholder="Варианты Саха (по одному в строке)"
+                                        />
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+
+                              <div className="flex flex-col gap-3 border-t border-yak-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
+                                <div className="flex flex-wrap items-center gap-2.5">
+                                  <button
+                                    type="button"
+                                    disabled={isBusy || publishBlockedByNsfw}
+                                    onClick={() => handlePublish(idea.id, true)}
+                                    className="yak-button yak-button--primary min-h-12 text-sm gap-1.5"
+                                  >
+                                    <CheckCircle2 size={16} aria-hidden />
+                                    <span>
+                                      {isBusy && busyIdeaAction === "publish"
+                                        ? t(lang, "modCardBusy")
+                                        : "Опубликовать + создать опрос"}
+                                    </span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy || publishBlockedByNsfw}
+                                    onClick={() => handlePublish(idea.id, false)}
+                                    className="yak-button yak-button--secondary min-h-12 text-sm gap-1.5"
+                                  >
+                                    <CheckCircle2 size={16} aria-hidden />
+                                    <span>Опубликовать</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => handleMerge(idea.id)}
+                                    className="yak-button yak-button--ghost min-h-12 text-sm gap-1.5"
+                                  >
+                                    <GitMerge size={16} aria-hidden />
+                                    <span>
+                                      {isBusy && busyIdeaAction === "merge"
+                                        ? t(lang, "modCardBusy")
+                                        : "Объединить с дублем"}
+                                    </span>
+                                  </button>
+                                </div>
+                                <div
+                                  aria-label={t(lang, "modDangerZoneLabel")}
+                                  className="flex flex-wrap items-center gap-2 border-t border-yak-border pt-3 sm:ml-auto sm:border-t-0 sm:pt-0"
+                                >
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => handleReject(idea.id)}
+                                    className="yak-button min-h-12 border border-yak-danger/40 bg-yak-danger-bg text-yak-danger hover:opacity-90 text-sm gap-1.5"
+                                  >
+                                    <ShieldAlert size={16} aria-hidden />
+                                    <span>
+                                      {isBusy && busyIdeaAction === "reject"
+                                        ? t(lang, "modCardBusy")
+                                        : "Отклонить с причиной"}
+                                    </span>
+                                  </button>
+                                </div>
+                              </div>
+                            </article>
+                          );
+                        })
+                      )}
+                    </>
+                  );
+                })()}
               </section>
             )}
 
@@ -2397,6 +3000,38 @@ export default function ModeratorPage() {
           </>
         )}
       </div>
+      <Dialog
+        open={Boolean(lightboxPhoto)}
+        onOpenChange={(open) => {
+          if (!open) setLightboxPhoto(null);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto border border-yak-border bg-yak-surface p-4 sm:p-6">
+          <DialogHeader className="pr-8">
+            <DialogTitle className="text-base font-bold text-yak-text break-words">
+              {lightboxPhoto?.alt}
+            </DialogTitle>
+          </DialogHeader>
+          {lightboxPhoto && (
+            <div className="space-y-3">
+              <img
+                src={lightboxPhoto.url}
+                alt={lightboxPhoto.alt}
+                className="max-h-[70vh] w-full rounded-xl bg-yak-surface-soft object-contain"
+              />
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setLightboxPhoto(null)}
+                  className="yak-button yak-button--secondary min-h-12 text-sm"
+                >
+                  {t(lang, "modPhotoLightboxClose")}
+                </button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </PageShell>
   );
 }

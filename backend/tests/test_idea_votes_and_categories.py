@@ -231,12 +231,6 @@ async def test_merge_idea_transfers_for_and_against_without_duplicates(client, t
     )
     assert s_resp.status_code == 201, s_resp.text
     source_id = s_resp.json()["id"]
-    pub_s = await client.post(
-        f"/api/moderator/ideas/{source_id}/publish",
-        json={"create_survey": False},
-        headers=mod_headers,
-    )
-    assert pub_s.status_code == 200
 
     # Target votes: v3 votes "against" on target
     assert (
@@ -247,28 +241,16 @@ async def test_merge_idea_transfers_for_and_against_without_duplicates(client, t
         )
     ).status_code == 200
 
-    # Source votes: v1 ("for"), v2 ("against"), v3 ("for" - duplicate user already on target!)
-    assert (
-        await client.post(
-            f"/api/ideas/{source_id}/support",
-            json={"vote_type": "for"},
-            headers={"Authorization": f"Bearer {v1_tok}"},
+    # Seed IdeaSupport rows on pending source idea: v1 ("for"), v2 ("against"), v3 ("for" - duplicate user already on target!)
+    async with test_session_factory() as db:
+        db.add_all(
+            [
+                IdeaSupport(idea_id=source_id, phone_normalized="79145554012", vote_type="for"),
+                IdeaSupport(idea_id=source_id, phone_normalized="79145554013", vote_type="against"),
+                IdeaSupport(idea_id=source_id, phone_normalized="79145554014", vote_type="for"),
+            ]
         )
-    ).status_code == 200
-    assert (
-        await client.post(
-            f"/api/ideas/{source_id}/support",
-            json={"vote_type": "against"},
-            headers={"Authorization": f"Bearer {v2_tok}"},
-        )
-    ).status_code == 200
-    assert (
-        await client.post(
-            f"/api/ideas/{source_id}/support",
-            json={"vote_type": "for"},
-            headers={"Authorization": f"Bearer {v3_tok}"},
-        )
-    ).status_code == 200
+        await db.commit()
 
     merge_resp = await client.post(
         f"/api/moderator/ideas/{source_id}/merge",

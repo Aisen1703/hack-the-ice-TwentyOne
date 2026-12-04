@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.llm_adapter import CANONICAL_CATEGORIES, llm_adapter, normalize_category
-from app.models import Idea, SystemSetting
+from app.models import District, Idea, SystemSetting
 
 VALID_CATEGORIES = set(CANONICAL_CATEGORIES)
 
@@ -28,6 +28,28 @@ SPAM_PATTERNS = [
     r"(?i)\b(казино|ставк[иа]|крипт[ао]|быстрый\s+заработок|подписывайся|телеграм\s*канал|продам\s+гараж|куплю\s+аккаунт)\b",
     r"(.)\1{7,}",
 ]
+KEYBOARD_SPAM_SEQUENCES = ("йцукен", "фывапр", "ячсмит", "qwerty", "asdfgh", "zxcvbn")
+CONSONANT_CLUSTER_RE = re.compile(r"[бвгджзйклмнпрстфхцчшщҕҥһbcdfghjklmnpqrstvwxz]{7,}", re.IGNORECASE)
+WORD_TOKEN_RE = re.compile(r"[а-яёА-ЯЁҕҥһөүҔҤҺӨҮa-zA-Z0-9]+")
+
+
+def _is_gibberish_text(cleaned: str) -> bool:
+    if not cleaned:
+        return False
+    lowered = cleaned.lower()
+    if any(seq in lowered for seq in KEYBOARD_SPAM_SEQUENCES):
+        return True
+    if CONSONANT_CLUSTER_RE.search(lowered):
+        return True
+    if len(cleaned) >= 10:
+        non_space = sum(1 for ch in cleaned if not ch.isspace())
+        alpha_cnt = sum(1 for ch in cleaned if ch.isalpha())
+        if non_space > 0 and (non_space - alpha_cnt) / non_space > 0.65:
+            return True
+    words = WORD_TOKEN_RE.findall(lowered)
+    if len(words) >= 4 and (len(set(words)) / len(words)) < 0.45:
+        return True
+    return False
 
 
 def _normalize_text(value: str) -> str:
@@ -77,6 +99,9 @@ def run_layer1_text(text_value: str, min_len: int = 5) -> dict[str, Any]:
         if re.search(pat, cleaned, flags=re.IGNORECASE):
             flags.append("spam")
             break
+
+    if _is_gibberish_text(cleaned):
+        flags.append("gibberish")
 
     elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
     return {
@@ -188,9 +213,74 @@ async def find_duplicate_ideas(
                         "match_reasons": ["geo_300m"],
                     }
 
+    # 3. Cross-district textual duplicate check with higher threshold (0.55)
+    cross_threshold = max(threshold, 0.55)
+    if dialect == "postgresql":
+        exclude_clause = "AND i.id != :exclude_id" if exclude_idea_id is not None else ""
+        cross_sql = text(
+            f"""
+            SELECT i.id, i.title, d.label AS district_label, similarity(i.title || ' ' || i.description, :q) AS sim
+            FROM ideas i
+            JOIN districts d ON d.id = i.district_id
+            WHERE i.district_id != :district_id
+              AND i.status NOT IN ('rejected', 'merged')
+              {exclude_clause}
+              AND similarity(i.title || ' ' || i.description, :q) >= :cross_threshold
+            ORDER BY sim DESC
+            LIMIT 5
+            """
+        )
+        cross_params: dict[str, Any] = {
+            "q": query_text,
+            "district_id": district_id,
+            "cross_threshold": cross_threshold,
+        }
+        if exclude_idea_id is not None:
+            cross_params["exclude_id"] = exclude_idea_id
+        for row in (await db.execute(cross_sql, cross_params)).fetchall():
+            if row.id not in candidates:
+                candidates[row.id] = {
+                    "idea_id": row.id,
+                    "title": row.title,
+                    "similarity": round(float(row.sim), 2),
+                    "distance_m": None,
+                    "match_reasons": ["text_other_district"],
+                    "other_district": True,
+                    "district_label": row.district_label,
+                }
+    else:
+        cross_stmt = (
+            select(Idea.id, Idea.title, Idea.description, District.label)
+            .join(District, District.id == Idea.district_id)
+            .where(
+                Idea.district_id != district_id,
+                Idea.status.notin_(["rejected", "merged"]),
+            )
+        )
+        if exclude_idea_id is not None:
+            cross_stmt = cross_stmt.where(Idea.id != exclude_idea_id)
+        for row_id, row_title, row_desc, row_district_label in (await db.execute(cross_stmt)).all():
+            if row_id in candidates:
+                continue
+            sim = max(
+                trigram_similarity(title, row_title),
+                trigram_similarity(query_text, f"{row_title} {row_desc}"),
+            )
+            if sim >= cross_threshold:
+                candidates[row_id] = {
+                    "idea_id": row_id,
+                    "title": row_title,
+                    "similarity": round(sim, 2),
+                    "distance_m": None,
+                    "match_reasons": ["text_other_district"],
+                    "other_district": True,
+                    "district_label": row_district_label,
+                }
+
     ranked = list(candidates.values())
     ranked.sort(
         key=lambda x: (
+            bool(x.get("other_district")),
             -(len(x["match_reasons"])),
             -(x["similarity"]),
             x["distance_m"] if x["distance_m"] is not None else 999_999.0,
@@ -392,6 +482,7 @@ async def moderate_idea(
     latitude: float | None = None,
     longitude: float | None = None,
     photo_results: list[dict[str, Any]] | None = None,
+    exclude_idea_id: int | None = None,
 ) -> dict[str, Any]:
     norm_cat = normalize_category(category) or "improvement"
     l1 = run_layer1_text(f"{title} {description}", min_len=10)
@@ -402,6 +493,7 @@ async def moderate_idea(
         description=description,
         latitude=latitude,
         longitude=longitude,
+        exclude_idea_id=exclude_idea_id,
     )
     l2_text = rubert_adapter.score(f"{title} {description}")
 

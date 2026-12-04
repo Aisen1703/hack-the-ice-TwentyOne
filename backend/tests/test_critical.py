@@ -213,7 +213,12 @@ async def test_three_layers_haversine_300m_and_merge_duplicates(client, test_ses
     geo_idea = geo_resp.json()
     assert geo_idea["category"] == "housing"
     assert geo_idea["status"] == "pending_moderation"
-    report = geo_idea["moderation_report"]
+    assert geo_idea["moderation_report"] is None
+
+    mod_token = await _login_moderator(client)
+    mod_headers = {"Authorization": f"Bearer {mod_token}"}
+    mod_geo = (await client.get(f"/api/ideas/{geo_idea['id']}", headers=mod_headers)).json()
+    report = mod_geo["moderation_report"]
     assert report["layer1"]["is_possible_duplicate"] is True
     assert report["layer1"]["geo_radius_m"] == 300
     dup_hit = next(d for d in report["layer1"]["duplicates"] if d["idea_id"] == 1)
@@ -230,8 +235,6 @@ async def test_three_layers_haversine_300m_and_merge_duplicates(client, test_ses
     assert len(l3["survey_draft"]["options_sah"]) == 3
 
     # 2. Merge duplicate into Idea #1 via moderator endpoint
-    mod_token = await _login_moderator(client)
-    mod_headers = {"Authorization": f"Bearer {mod_token}"}
 
     before_target = (await client.get("/api/ideas/1")).json()
     before_supports = before_target["support_count"]
@@ -282,6 +285,8 @@ async def test_three_layers_haversine_300m_and_merge_duplicates(client, test_ses
 async def test_photo_upload_strips_exif_and_reports_nsfw(client):
     token, _ = await _login_sms(client, "+79147779900")
     headers = {"Authorization": f"Bearer {token}"}
+    mod_token = await _login_moderator(client)
+    mod_headers = {"Authorization": f"Bearer {mod_token}"}
 
     # Create JPEG with embedded EXIF Artist/Make metadata
     img = Image.new("RGB", (64, 64), color=(14, 59, 117))
@@ -307,11 +312,13 @@ async def test_photo_upload_strips_exif_and_reports_nsfw(client):
     )
     assert resp.status_code == 201, resp.text
     idea = resp.json()
+    assert idea["moderation_report"] is None
     photos = idea["photos"]
     assert len(photos) == 1
     assert photos[0]["nsfw_flagged"] is False
-    assert idea["moderation_report"]["layer2"]["is_nsfw_flagged"] is False
-    assert idea["moderation_report"]["layer2"]["photos_checked"] == 1
+    mod_idea = (await client.get(f"/api/ideas/{idea['id']}", headers=mod_headers)).json()
+    assert mod_idea["moderation_report"]["layer2"]["is_nsfw_flagged"] is False
+    assert mod_idea["moderation_report"]["layer2"]["photos_checked"] == 1
 
     saved_path = Path(settings.upload_dir) / Path(photos[0]["url"]).name
     assert saved_path.exists()
@@ -335,9 +342,11 @@ async def test_photo_upload_strips_exif_and_reports_nsfw(client):
     )
     assert resp_nsfw.status_code == 201, resp_nsfw.text
     nsfw_idea = resp_nsfw.json()
+    assert nsfw_idea["moderation_report"] is None
     assert nsfw_idea["photos"][0]["nsfw_flagged"] is True
-    assert nsfw_idea["moderation_report"]["layer2"]["is_nsfw_flagged"] is True
-    assert nsfw_idea["moderation_report"]["layer3"]["verdict"] == "reject"
+    mod_nsfw = (await client.get(f"/api/ideas/{nsfw_idea['id']}", headers=mod_headers)).json()
+    assert mod_nsfw["moderation_report"]["layer2"]["is_nsfw_flagged"] is True
+    assert mod_nsfw["moderation_report"]["layer3"]["verdict"] == "reject"
 
 
 @pytest.mark.asyncio

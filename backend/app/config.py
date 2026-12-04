@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     rate_limit_ip_per_min: int = 30
     rate_limit_vote_user_per_min: int = 5
     rate_limit_idea_user_per_10min: int = 3
+    rate_limit_comment_user_per_min: int = 5
 
     enable_local_rubert: bool = True
     rubert_onnx_path: str = str(BASE_DIR / "onnx_models" / "rubert-tiny2-toxic" / "model.onnx")

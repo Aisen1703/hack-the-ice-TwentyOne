@@ -461,8 +461,10 @@ async def test_moderator_analytics_and_local_ai_settings_toggle(client, monkeypa
         headers=res_headers,
     )
     assert r_local.status_code == 201, r_local.text
+    assert r_local.json()["moderation_report"] is None
     assert external_calls == []
-    l3_local = r_local.json()["moderation_report"]["layer3"]
+    mod_local = (await client.get(f"/api/ideas/{r_local.json()['id']}", headers=mod_headers)).json()
+    l3_local = mod_local["moderation_report"]["layer3"]
     assert l3_local["mode"] == "local_only"
     assert l3_local["external_used"] is False
     assert l3_local["engine"] == "local-fallback"
@@ -486,8 +488,10 @@ async def test_moderator_analytics_and_local_ai_settings_toggle(client, monkeypa
         headers=res_headers,
     )
     assert r_cloud.status_code == 201, r_cloud.text
+    assert r_cloud.json()["moderation_report"] is None
     assert len(external_calls) == 1
-    l3_cloud = r_cloud.json()["moderation_report"]["layer3"]
+    mod_cloud = (await client.get(f"/api/ideas/{r_cloud.json()['id']}", headers=mod_headers)).json()
+    l3_cloud = mod_cloud["moderation_report"]["layer3"]
     assert l3_cloud["mode"] == "external_cloud"
     assert l3_cloud["external_used"] is True
     assert l3_cloud["ai_draft_unavailable"] is False

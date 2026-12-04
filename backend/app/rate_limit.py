@@ -110,3 +110,19 @@ async def enforce_idea_rate_limit(request: Request, phone_normalized: str) -> No
         window_seconds=600,
         detail="Превышен лимит подачи идей (не более 3 идей за 10 минут).",
     )
+
+
+async def enforce_comment_rate_limit(request: Request, phone_normalized: str) -> None:
+    """30/min per IP + 5/min per user/phone for comments."""
+    ip = request.client.host if request.client else "unknown"
+    await rate_limiter.check(
+        f"comment:ip:{ip}",
+        limit=settings.rate_limit_ip_per_min,
+        window_seconds=60,
+    )
+    await rate_limiter.check(
+        f"comment:phone:{phone_normalized}",
+        limit=settings.rate_limit_comment_user_per_min,
+        window_seconds=60,
+        detail="Превышен лимит комментариев (не более 5 комментариев в минуту).",
+    )

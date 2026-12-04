@@ -440,11 +440,34 @@ async def test_decisions_four_events_unread_count_and_mark_seen(client):
     assert ms_all.status_code == 200
     assert ms_all.json() == {"marked_count": 1, "unread_decisions_count": 0}
 
-    # If target idea A is later rejected, merged Idea C reports duplicate_of_accessible = False
-    await client.post(
-        f"/api/moderator/ideas/{idea_a}/reject",
+    # If a pending target idea D is rejected after E was merged into D, merged Idea E reports duplicate_of_accessible = False
+    async def submit_other_idea(idx: int) -> int:
+        r = await client.post(
+            "/api/ideas",
+            data={
+                "district_id": "3",
+                "category": "improvement",
+                "title": f"Тестовая инициатива другого жителя #{idx}",
+                "description": f"Подробное описание тестовой инициативы номер {idx} для проверки доступа к цели слияния.",
+            },
+            headers=other_headers,
+        )
+        assert r.status_code == 201, r.text
+        return r.json()["id"]
+
+    idea_d = await submit_other_idea(4)
+    idea_e = await submit_other_idea(5)
+    merge_e = await client.post(
+        f"/api/moderator/ideas/{idea_e}/merge",
+        json={"target_idea_id": idea_d},
+        headers=mod_headers,
+    )
+    assert merge_e.status_code == 200, merge_e.text
+    rej_d = await client.post(
+        f"/api/moderator/ideas/{idea_d}/reject",
         json={"reason": "Отозвано по итогам выезда"},
         headers=mod_headers,
     )
-    detail_c = (await client.get(f"/api/ideas/{idea_c}", headers=author_headers)).json()
-    assert detail_c["duplicate_of_accessible"] is False
+    assert rej_d.status_code == 200, rej_d.text
+    detail_e = (await client.get(f"/api/ideas/{idea_e}", headers=other_headers)).json()
+    assert detail_e["duplicate_of_accessible"] is False

@@ -112,4 +112,59 @@ for (const lang of langs) {
   assertCleanUserMessage(msg404, `404-receipt lang=${lang}`);
 }
 
+// T010 (008): Duplicate comment (409) and comment flood rate-limit (429) on RU & SAH without tech terms/codes
+for (const lang of langs) {
+  const dupCommentDefault = formatUserError(
+    new ApiError(409, "Вы уже отправили такой же комментарий."),
+    lang
+  );
+  assertCleanUserMessage(dupCommentDefault, `409-comment-default lang=${lang}`);
+  assert.notEqual(
+    dupCommentDefault,
+    formatUserError(new ApiError(409, "already supported"), lang, "support"),
+    `409-comment-default lang=${lang} must not return support conflict message`
+  );
+
+  const dupCommentCtx = formatUserError(
+    new ApiError(409, "409 Conflict: duplicate comment"),
+    lang,
+    "comment"
+  );
+  assertCleanUserMessage(dupCommentCtx, `409-comment-ctx lang=${lang}`);
+  assert.equal(dupCommentCtx, dupCommentDefault);
+
+  const rateCommentCtx = formatUserError(
+    new ApiError(429, "429 Too Many Requests: comment rate-limit exceeded"),
+    lang,
+    "comment"
+  );
+  assertCleanUserMessage(rateCommentCtx, `429-comment-ctx lang=${lang}`);
+  const rateCommentByText = formatUserError(
+    new ApiError(429, "Слишком много комментариев за минуту."),
+    lang
+  );
+  assertCleanUserMessage(rateCommentByText, `429-comment-text lang=${lang}`);
+  assert.equal(rateCommentByText, rateCommentCtx);
+
+  const mod409 = formatUserError(
+    new ApiError(409, "409 Conflict: Инициатива уже обработана и не находится на модерации."),
+    lang,
+    "moderator"
+  );
+  assertCleanUserMessage(mod409, `409-moderator lang=${lang}`);
+  assert.notEqual(
+    mod409,
+    formatUserError(new ApiError(409, "already supported"), lang, "support"),
+    `409-moderator lang=${lang} must not return support conflict message`
+  );
+}
+assert.notEqual(
+  formatUserError(new ApiError(409, "Вы уже отправили такой же комментарий."), "sah"),
+  formatUserError(new ApiError(409, "Вы уже отправили такой же комментарий."), "ru")
+);
+assert.notEqual(
+  formatUserError(new ApiError(429, "429 rate-limit"), "sah", "comment"),
+  formatUserError(new ApiError(429, "429 rate-limit"), "ru", "comment")
+);
+
 console.log("errors self-check passed (all RU/SAH assertions ok)");

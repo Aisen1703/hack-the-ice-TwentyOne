@@ -97,6 +97,8 @@ export interface DuplicateCandidate {
   similarity: number;
   distance_m: number | null;
   match_reasons?: string[];
+  other_district?: boolean;
+  district_label?: string | null;
 }
 
 export interface ModerationReport {
@@ -173,6 +175,9 @@ export interface IdeaOut {
   photos: IdeaPhotoOut[];
   comments_count: number;
   moderation_report: ModerationReport | null;
+  author_user_id?: number | null;
+  author_name?: string | null;
+  author_masked_phone?: string | null;
   created_at: string;
 }
 
@@ -705,6 +710,11 @@ export function publishIdea(
   ideaId: number,
   payload: {
     category?: string;
+    title?: string;
+    title_sah?: string;
+    description?: string;
+    description_sah?: string;
+    confirm_nsfw_override?: boolean;
     create_survey?: boolean;
     survey_question?: string;
     survey_question_sah?: string;
@@ -716,6 +726,18 @@ export function publishIdea(
   return apiFetch<IdeaOut>(`/api/moderator/ideas/${ideaId}/publish`, {
     method: "POST",
     body: JSON.stringify(payload),
+  });
+}
+
+export function recheckIdea(ideaId: number): Promise<IdeaOut> {
+  return apiFetch<IdeaOut>(`/api/moderator/ideas/${ideaId}/recheck`, {
+    method: "POST",
+  });
+}
+
+export function deleteIdeaPhoto(ideaId: number, photoId: number): Promise<IdeaOut> {
+  return apiFetch<IdeaOut>(`/api/moderator/ideas/${ideaId}/photos/${photoId}`, {
+    method: "DELETE",
   });
 }
 

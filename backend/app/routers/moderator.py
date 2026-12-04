@@ -1,6 +1,7 @@
 import csv
 import io
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
@@ -13,11 +14,12 @@ from sqlalchemy.orm import selectinload
 
 from app.config import settings
 from app.db import get_db
-from app.llm_adapter import CANONICAL_CATEGORIES, CATEGORY_LABELS, normalize_category
+from app.llm_adapter import CANONICAL_CATEGORIES, CATEGORY_LABELS, llm_adapter, normalize_category
 from app.models import (
     Comment,
     District,
     Idea,
+    IdeaPhoto,
     IdeaSupport,
     PointEvent,
     Survey,
@@ -27,7 +29,7 @@ from app.models import (
     Vote,
     VoteAuditAttempt,
 )
-from app.moderation import get_ai_local_only
+from app.moderation import get_ai_local_only, moderate_idea, run_layer1_text
 from app.points import award_points
 from app.routers.public import PUBLIC_IDEA_STATUSES, build_idea_out, build_survey_out, compute_percents
 from app.schemas import (
@@ -380,6 +382,32 @@ async def publish_idea(
     ).scalar_one_or_none()
     if idea is None:
         raise HTTPException(status_code=404, detail="Инициатива не найдена.")
+    if idea.status != "pending_moderation":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Инициатива уже обработана и не находится на модерации.",
+        )
+
+    if any(bool(p.nsfw_flagged) for p in idea.photos) and not payload.confirm_nsfw_override:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="В заявке есть фото с флагом 18+. Удалите его или подтвердите, что это ложное срабатывание.",
+        )
+
+    if payload.title is not None:
+        clean_title = payload.title.strip()
+        if len(clean_title) < 5:
+            raise HTTPException(status_code=400, detail="Заголовок должен содержать не менее 5 символов.")
+        idea.title = clean_title
+    if payload.title_sah is not None:
+        idea.title_sah = payload.title_sah.strip()
+    if payload.description is not None:
+        clean_desc = payload.description.strip()
+        if len(clean_desc) < 10:
+            raise HTTPException(status_code=400, detail="Описание должно содержать не менее 10 символов.")
+        idea.description = clean_desc
+    if payload.description_sah is not None:
+        idea.description_sah = payload.description_sah.strip()
 
     if payload.category:
         norm_cat = normalize_category(payload.category)
@@ -454,6 +482,11 @@ async def merge_duplicate_idea(
     target = (await db.execute(select(Idea).where(Idea.id == payload.target_idea_id))).scalar_one_or_none()
     if source is None or target is None:
         raise HTTPException(status_code=404, detail="Исходная или целевая инициатива не найдена.")
+    if source.status != "pending_moderation":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Инициатива уже обработана и не находится на модерации.",
+        )
     if target.status in ("rejected", "merged"):
         raise HTTPException(status_code=400, detail="Целевая инициатива недоступна для объединения.")
 
@@ -539,6 +572,11 @@ async def reject_idea(
     ).scalar_one_or_none()
     if idea is None:
         raise HTTPException(status_code=404, detail="Инициатива не найдена.")
+    if idea.status != "pending_moderation":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Инициатива уже обработана и не находится на модерации.",
+        )
 
     idea.status = "rejected"
     idea.rejection_reason = payload.reason.strip()
@@ -546,6 +584,123 @@ async def reject_idea(
     await db.commit()
     await db.refresh(idea)
     return await build_idea_out(db, idea, mod, include_report=True)
+
+
+@router.post("/ideas/{idea_id}/recheck", response_model=IdeaOut)
+async def recheck_idea(
+    idea_id: int,
+    db: AsyncSession = Depends(get_db),
+    mod: User = Depends(get_current_moderator),
+):
+    idea = (
+        await db.execute(
+            select(Idea)
+            .options(selectinload(Idea.district), selectinload(Idea.photos))
+            .where(Idea.id == idea_id)
+        )
+    ).scalar_one_or_none()
+    if idea is None:
+        raise HTTPException(status_code=404, detail="Инициатива не найдена.")
+    if idea.status != "pending_moderation":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Инициатива уже обработана и не находится на модерации.",
+        )
+
+    prev_l2 = (idea.moderation_report or {}).get("layer2") or {}
+    nsfw_engine = prev_l2.get("nsfw_engine") or "nsfw-local-fallback"
+    photo_results = [
+        {
+            "engine": nsfw_engine,
+            "nsfw_score": float(p.nsfw_score or 0.0),
+            "is_nsfw_flagged": bool(p.nsfw_flagged),
+        }
+        for p in idea.photos
+    ]
+    idea.moderation_report = await moderate_idea(
+        db,
+        district_id=idea.district_id,
+        category=idea.category,
+        title=idea.title,
+        description=idea.description,
+        latitude=float(idea.latitude) if idea.latitude is not None else None,
+        longitude=float(idea.longitude) if idea.longitude is not None else None,
+        photo_results=photo_results,
+        exclude_idea_id=idea.id,
+    )
+    await db.commit()
+    await db.refresh(idea)
+    return await build_idea_out(db, idea, mod, include_report=True)
+
+
+@router.delete("/ideas/{idea_id}/photos/{photo_id}", response_model=IdeaOut)
+async def delete_idea_photo(
+    idea_id: int,
+    photo_id: int,
+    db: AsyncSession = Depends(get_db),
+    mod: User = Depends(get_current_moderator),
+):
+    idea = (
+        await db.execute(
+            select(Idea)
+            .options(selectinload(Idea.district), selectinload(Idea.photos))
+            .where(Idea.id == idea_id)
+        )
+    ).scalar_one_or_none()
+    if idea is None:
+        raise HTTPException(status_code=404, detail="Инициатива не найдена.")
+    if idea.status != "pending_moderation":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Инициатива уже обработана и не находится на модерации.",
+        )
+
+    target_photo = next((p for p in idea.photos if p.id == photo_id), None)
+    if target_photo is None:
+        raise HTTPException(status_code=404, detail="Фотография не найдена.")
+
+    upload_root = Path(settings.upload_dir).resolve()
+    if target_photo.filename:
+        candidate = (upload_root / Path(target_photo.filename).name).resolve()
+        if candidate.parent == upload_root and candidate.is_file():
+            candidate.unlink(missing_ok=True)
+
+    remaining_photos = [p for p in idea.photos if p.id != photo_id]
+    await db.delete(target_photo)
+    await db.flush()
+
+    report = dict(idea.moderation_report or {})
+    l1 = dict(report.get("layer1") or run_layer1_text(f"{idea.title} {idea.description}", min_len=10))
+    l2 = dict(report.get("layer2") or {})
+    l2["photos_checked"] = len(remaining_photos)
+    l2["nsfw_score"] = round(max((float(p.nsfw_score or 0.0) for p in remaining_photos), default=0.0), 3)
+    l2["is_nsfw_flagged"] = any(bool(p.nsfw_flagged) for p in remaining_photos)
+    report["layer2"] = l2
+
+    l3 = dict(report.get("layer3") or {})
+    if not l2["is_nsfw_flagged"] and l3.get("verdict") == "reject":
+        report["layer3"] = llm_adapter.local_fallback(
+            idea.title,
+            idea.description,
+            idea.category,
+            l1,
+            l2,
+            l1.get("duplicates") or [],
+            ai_draft_unavailable=bool(l3.get("ai_draft_unavailable", True)),
+            mode=str(l3.get("mode") or "local_only"),
+        )
+    idea.moderation_report = report
+
+    await db.commit()
+    loaded = (
+        await db.execute(
+            select(Idea)
+            .options(selectinload(Idea.district), selectinload(Idea.photos))
+            .where(Idea.id == idea.id)
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    return await build_idea_out(db, loaded, mod, include_report=True)
 
 
 @router.post("/ideas/{idea_id}/official-reply", response_model=IdeaOut)
