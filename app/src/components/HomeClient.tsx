@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
   BookOpen,
   Briefcase,
   Bus,
@@ -19,8 +18,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { PageShell } from "./PageShell";
-import { SurveyCard } from "./SurveyCard";
-import { StateNotice } from "./StateNotice";
 import {
   fetchDistricts,
   fetchIdeas,
@@ -29,20 +26,15 @@ import {
   type IdeaOut,
   type SurveyOut,
 } from "@/lib/api";
-import { formatUserError } from "@/lib/errors";
 import { CATEGORIES, t, type CategoryMeta } from "@/lib/i18n";
 import { useAccessibility } from "@/providers/AccessibilityProvider";
 import { useApp } from "@/providers/AppProvider";
 
-type Settled<T> = { ok: true; value: T } | { ok: false; reason: unknown };
 interface HomeData {
-  surveys: Settled<SurveyOut[]>;
-  ideas: Settled<IdeaOut[]>;
-  districts: Settled<DistrictOut[]>;
+  surveys: SurveyOut[];
+  ideas: IdeaOut[];
+  districts: DistrictOut[];
 }
-
-const settle = <T,>(r: PromiseSettledResult<T>): Settled<T> =>
-  r.status === "fulfilled" ? { ok: true, value: r.value } : { ok: false, reason: r.reason };
 
 const SPHERE_ICONS: Record<CategoryMeta["code"], LucideIcon> = {
   roads: Route,
@@ -62,7 +54,7 @@ const SPHERE_ICONS: Record<CategoryMeta["code"], LucideIcon> = {
 const HIDDEN_IDEA_STATUSES = new Set(["pending_moderation", "rejected", "merged"]);
 
 export function HomeClient() {
-  const { lang, user, authReady } = useApp();
+  const { lang } = useApp();
   const a11y = useAccessibility();
   const bigFont = a11y.enabled && a11y.fontSize > 100;
 
@@ -76,40 +68,21 @@ export function HomeClient() {
       fetchDistricts(),
     ]);
     setData({
-      surveys: settle(surveys),
-      ideas: settle(ideas),
-      districts: settle(districts),
+      surveys: surveys.status === "fulfilled" ? surveys.value : [],
+      ideas: ideas.status === "fulfilled" ? ideas.value : [],
+      districts: districts.status === "fulfilled" ? districts.value : [],
     });
   }, []);
 
-  // Reload when auth is known / changes: already_voted depends on the session.
   useEffect(() => {
-    if (authReady) load();
-  }, [authReady, user?.id, load]);
+    load();
+  }, [load]);
 
-  function updateSurvey(next: SurveyOut) {
-    setData((d) =>
-      d && d.surveys.ok
-        ? {
-            ...d,
-            surveys: {
-              ok: true,
-              value: d.surveys.value.map((s) => (s.id === next.id ? next : s)),
-            },
-          }
-        : d
-    );
-  }
-
-  const surveys = data?.surveys.ok ? data.surveys.value : [];
-  const mainSurvey =
-    surveys.find((s) => s.is_protected) ??
-    surveys.find((s) => s.id === 1) ??
-    surveys.find((s) => s.status === "active");
-  const ideas = data?.ideas.ok
-    ? data.ideas.value.filter((i) => !HIDDEN_IDEA_STATUSES.has(i.status))
+  const surveys = data?.surveys ?? [];
+  const ideas = data
+    ? data.ideas.filter((i) => !HIDDEN_IDEA_STATUSES.has(i.status))
     : [];
-  const districts = data?.districts.ok ? data.districts.value : [];
+  const districts = data?.districts ?? [];
 
   const stats = [
     { value: ideas.length, label: t(lang, "homeStatIdeas") },
@@ -195,45 +168,6 @@ export function HomeClient() {
                   );
                 })}
               </div>
-            </section>
-
-            {/* Solution 2A: Pinned Protected Survey #1 directly below the 12 directions */}
-            <section aria-labelledby="home-survey-heading" className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 id="home-survey-heading" className="text-xl font-bold text-yak-text sm:text-2xl">
-                  {t(lang, "homeVotingTitle")}
-                </h2>
-                <Link
-                  href="/votes"
-                  className="inline-flex min-h-12 items-center gap-1.5 text-sm font-semibold text-yak-primary hover:underline sm:text-base"
-                >
-                  <span>{t(lang, "surveysSectionTitle")}</span>
-                  <ArrowRight size={18} aria-hidden />
-                </Link>
-              </div>
-
-              {!data ? (
-                <div className="yak-skeleton h-[320px]" />
-              ) : !data.surveys.ok ? (
-                <StateNotice
-                  variant="error"
-                  title={t(lang, "stateErrorTitle")}
-                  text={formatUserError(data.surveys.reason, lang)}
-                  action={
-                    <button type="button" onClick={load} className="yak-button yak-button--primary">
-                      {t(lang, "stateRetry")}
-                    </button>
-                  }
-                />
-              ) : mainSurvey ? (
-                <SurveyCard key={mainSurvey.id} survey={mainSurvey} onUpdated={updateSurvey} />
-              ) : (
-                <StateNotice
-                  variant="empty"
-                  title={t(lang, "stateEmptyTitle")}
-                  text={t(lang, "homeVotingEmpty")}
-                />
-              )}
             </section>
           </div>
         </div>
