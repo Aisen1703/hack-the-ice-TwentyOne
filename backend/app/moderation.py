@@ -16,6 +16,7 @@ from app.models import District, Idea, SystemSetting
 VALID_CATEGORIES = set(CANONICAL_CATEGORIES)
 
 GEO_DUPLICATE_RADIUS_METERS = 300.0
+GEO_DUPLICATE_MIN_SIMILARITY = 0.20
 COMMENT_TOXICITY_THRESHOLD = 0.75
 NSFW_FLAG_THRESHOLD = 0.65
 
@@ -205,13 +206,14 @@ async def find_duplicate_ideas(
                         ),
                         2,
                     )
-                    candidates[row_id] = {
-                        "idea_id": row_id,
-                        "title": row_title,
-                        "similarity": sim,
-                        "distance_m": dist,
-                        "match_reasons": ["geo_300m"],
-                    }
+                    if sim >= GEO_DUPLICATE_MIN_SIMILARITY:
+                        candidates[row_id] = {
+                            "idea_id": row_id,
+                            "title": row_title,
+                            "similarity": sim,
+                            "distance_m": dist,
+                            "match_reasons": ["geo_300m"],
+                        }
 
     # 3. Cross-district textual duplicate check with higher threshold (0.55)
     cross_threshold = max(threshold, 0.55)
@@ -280,9 +282,9 @@ async def find_duplicate_ideas(
     ranked = list(candidates.values())
     ranked.sort(
         key=lambda x: (
+            -(x["similarity"]),
             bool(x.get("other_district")),
             -(len(x["match_reasons"])),
-            -(x["similarity"]),
             x["distance_m"] if x["distance_m"] is not None else 999_999.0,
         )
     )

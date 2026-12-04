@@ -196,14 +196,14 @@ async def test_three_layers_haversine_300m_and_merge_duplicates(client, test_ses
     token, _ = await _login_sms(client, "+79147778899", "Дмитрий Тестов")
     headers = {"Authorization": f"Bearer {token}"}
 
-    # 1. Geo duplicate within 300m of Idea #1 (62.0118, 129.7082) in district 1 even with DIFFERENT text!
+    # 1. Geo duplicate within 300m of Idea #1 (62.0118, 129.7082) in district 1 (0.20 <= sim < 0.35)
     geo_resp = await client.post(
         "/api/ideas",
         data={
             "district_id": "1",
             "category": "other",  # frontend alias -> normalized to housing
-            "title": "Проблема с проездом возле трансформаторной подстанции",
-            "description": "Вечером на этом участке постоянно скользко и не хватает предупреждающих знаков для водителей.",
+            "title": "Не хватает фонарей во дворе на Автодорожной",
+            "description": "Между домами вечером темно, дети и жители просят добавить освещение.",
             "latitude": "62.0127",
             "longitude": "129.7082",
         },

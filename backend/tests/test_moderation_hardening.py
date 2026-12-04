@@ -540,3 +540,74 @@ async def test_comments_anti_flood_duplicate_409_and_rate_limit_429(client, test
 
     assert statuses[:5] == [201, 201, 201, 201, 201]
     assert statuses[5] == 429
+
+
+@pytest.mark.asyncio
+async def test_geo_duplicate_filters_low_text_similarity_and_sorts_by_similarity(test_session_factory):
+    async with test_session_factory() as db:
+        unrelated = Idea(
+            author_phone="79140000101",
+            district_id=1,
+            category="housing",
+            title="Заменить теплотрассу во дворе",
+            description="Необходимо заменить старые трубы теплотрассы у дома номер пять.",
+            latitude=62.0118,
+            longitude=129.7082,
+            status="published",
+        )
+        moderate_dup = Idea(
+            author_phone="79140000102",
+            district_id=1,
+            category="housing",
+            title="Ремонт двора у дома на Автодорожной",
+            description="Между домами вечером очень темно и не хватает фонарей.",
+            latitude=62.0122,
+            longitude=129.7082,
+            status="published",
+        )
+        close_dup = Idea(
+            author_phone="79140000103",
+            district_id=1,
+            category="housing",
+            title="Освещение во дворе дома 12 по улице Автодорожная",
+            description="Во дворе дома 12 темно вечером, просим поставить светодиодные фонари на опоры.",
+            latitude=62.0118,
+            longitude=129.7082,
+            status="published",
+        )
+        db.add_all([unrelated, moderate_dup, close_dup])
+        await db.commit()
+        await db.refresh(unrelated)
+        await db.refresh(moderate_dup)
+        await db.refresh(close_dup)
+
+        # 1. Unrelated idea at the exact same default district center (0 m) with 2%-6% similarity is NOT a duplicate
+        cucumber_dups = await find_duplicate_ideas(
+            db,
+            district_id=1,
+            title="Продам огуры",
+            description="Свежие домашние огурцы недорого в любое время",
+            latitude=62.0118,
+            longitude=129.7082,
+        )
+        assert cucumber_dups == []
+
+        # 2. Real geo/text duplicates (>= 20% similarity) ARE found and sorted by descending similarity
+        lighting_dups = await find_duplicate_ideas(
+            db,
+            district_id=1,
+            title="Освещение во дворе дома 12 на ул Автодорожная",
+            description="Во дворе дома 12 очень темно вечером, нужны светодиодные фонари на опоры",
+            latitude=62.0118,
+            longitude=129.7082,
+        )
+        dup_ids = [d["idea_id"] for d in lighting_dups]
+        assert unrelated.id not in dup_ids
+        assert close_dup.id in dup_ids
+        assert moderate_dup.id in dup_ids
+        sims = [d["similarity"] for d in lighting_dups]
+        assert sims == sorted(sims, reverse=True)
+        assert dup_ids.index(close_dup.id) < dup_ids.index(moderate_dup.id)
+        mod_hit = next(d for d in lighting_dups if d["idea_id"] == moderate_dup.id)
+        assert mod_hit["similarity"] >= 0.20
+        assert "geo_300m" in mod_hit["match_reasons"]
