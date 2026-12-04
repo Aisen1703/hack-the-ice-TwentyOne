@@ -463,6 +463,20 @@ rubert_adapter = RubertToxicityAdapter()
 nsfw_adapter = NsfwImageAdapter()
 
 
+def compute_is_quarantined(report: dict[str, Any] | None) -> bool:
+    if not report or not isinstance(report, dict) or report.get("quarantine_overridden"):
+        return False
+    l1 = report.get("layer1") or {}
+    l2 = report.get("layer2") or {}
+    l3 = report.get("layer3") or {}
+    return bool(
+        not l1.get("passed", True)
+        or l2.get("is_toxic")
+        or l2.get("is_nsfw_flagged")
+        or l3.get("verdict") == "reject"
+    )
+
+
 async def get_ai_local_only(db: AsyncSession) -> bool:
     """Read ai_local_only from system_settings; defaults to True when unset."""
     row = (

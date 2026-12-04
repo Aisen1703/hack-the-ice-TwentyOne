@@ -796,6 +796,27 @@ export const DICT = {
     modSurveyDeleteConfirm:
       "Удалить опрос #{id}? Все связанные голоса и данные будут безвозвратно удалены.",
     modCardBusy: "Выполняется…",
+    modQueueSegmentMain: "Основная очередь ({n})",
+    modQueueSegmentQuarantine: "Карантин ИИ ({n})",
+    modQuarantineBannerTitle: "Отсеяно автоматической проверкой",
+    modQuarantineBannerDesc:
+      "Сюда попадают заявки с нецензурной лексикой, рекламой, набором символов, нежелательными фото или шутками вне полномочий. Вы можете вернуть ошибочно отсеянную заявку или очистить спам.",
+    modQuarantineEmpty: "Карантин ИИ пуст — мусорных и спам-заявок сейчас нет.",
+    modQuarantineMainEmpty:
+      "Основная очередь чиста — все текущие заявки отсеяны в карантин ИИ.",
+    modQuarantineRestoreBtn: "Вернуть в очередь",
+    modQuarantineRestoredNotice: "Заявка #{id} возвращена в основную очередь.",
+    modIdeaDeleteBtn: "Удалить заявку",
+    modIdeaDeleteConfirm:
+      "Безвозвратно удалить заявку #{id} и все прикреплённые фото? Это действие нельзя отменить.",
+    modIdeaDeletedNotice: "Заявка #{id} удалена без следа.",
+    modQuarantinePurgeBtn: "Очистить карантин ({n})",
+    modQuarantinePurgeConfirm:
+      "Безвозвратно удалить все заявки из карантина ({n} шт.) и их фотографии? Опубликованные инициативы затронуты не будут.",
+    modQuarantinePurgeDone: "Карантин очищен: удалено заявок — {n}.",
+    modRecheckQuarantinedNotice:
+      "Заявка #{id} после перепроверки перенесена в «Карантин ИИ».",
+    modKpiQuarantineHint: "В карантине: {n}",
   },
   sah: {
     brand: "Дьокуускай быһаарар",
@@ -1454,6 +1475,27 @@ export const DICT = {
     modSurveyDeleteConfirm:
       "№{id} опроһу сотоҕун дуо? Ситимнээх куоластар уонна дааннайдар төннүбэттии сотуллуохтара.",
     modCardBusy: "Толоруллар…",
+    modQueueSegmentMain: "Сүрүн уочарат ({n})",
+    modQueueSegmentQuarantine: "ИИ харантыына ({n})",
+    modQuarantineBannerTitle: "Аптамаат бэрэбиэркэ туораппыттара",
+    modQuarantineBannerDesc:
+      "Манна куһаҕан тыллаах, эрэкэлээмэлээх, мээнэ бэлиэлэрдээх, сатаммат хаартыскалаах эбэтэр дьаһалта боломуочуйатыгар киирбэт көр-күлүү сайаапкалар киирэллэр. Сыыһа туоратыллыбыты төннөрүөххэ эбэтэр спамы ыраастыахха сөп.",
+    modQuarantineEmpty: "ИИ харантыына кураанах — билигин спам уонна бөх сайаапка суох.",
+    modQuarantineMainEmpty:
+      "Сүрүн уочарат ыраас — билиҥҥи сайаапкалар бары ИИ харантыыныгар туоратыллыбыттар.",
+    modQuarantineRestoreBtn: "Уочаракка төннөр",
+    modQuarantineRestoredNotice: "#{id} сайаапка сүрүн уочаракка төннөрүлүннэ.",
+    modIdeaDeleteBtn: "Сайаапканы сот",
+    modIdeaDeleteConfirm:
+      "#{id} сайаапканы уонна сыһыарыллыбыт бары хаартыскалары төннүбэттии сотоҕун дуо? Маны төннөрөр кыаллыбат.",
+    modIdeaDeletedNotice: "#{id} сайаапка суох гына сотулунна.",
+    modQuarantinePurgeBtn: "Харантыыны ыраастаа ({n})",
+    modQuarantinePurgeConfirm:
+      "Харантыыҥҥа баар бары сайаапкалары ({n} устуука) уонна хаартыскаларын төннүбэттии сотоҕун дуо? Бэчээттэммит көҕүлээһиннэр тыытыллыбаттар.",
+    modQuarantinePurgeDone: "Харантыын ыраастанна: сотуллубут сайаапка ахсаана — {n}.",
+    modRecheckQuarantinedNotice:
+      "#{id} сайаапка хат бэрэбиэркэ кэнниттэн «ИИ харантыыныгар» көһөрүлүннэ.",
+    modKpiQuarantineHint: "Харантыыҥҥа: {n}",
   },
 } as const;
 

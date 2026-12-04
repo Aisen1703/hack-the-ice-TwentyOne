@@ -170,6 +170,7 @@ class IdeaOut(BaseModel):
     author_name: str | None = None
     author_masked_phone: str | None = None
     moderation_report: dict[str, Any] | None = None
+    is_quarantined: bool = False
     created_at: datetime
 
 
@@ -314,6 +315,10 @@ class ModeratorMergeOut(BaseModel):
 
 class ModeratorRejectIn(BaseModel):
     reason: str = Field(..., min_length=3, max_length=500)
+
+
+class ModeratorPurgeOut(BaseModel):
+    deleted_count: int
 
 
 class ModeratorCommentActionIn(BaseModel):

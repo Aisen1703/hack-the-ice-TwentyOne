@@ -21,7 +21,7 @@ from app.models import (
     Vote,
     VoteAuditAttempt,
 )
-from app.moderation import moderate_comment, moderate_idea, nsfw_adapter
+from app.moderation import compute_is_quarantined, moderate_comment, moderate_idea, nsfw_adapter
 from app.points import award_points
 from app.rate_limit import (
     enforce_comment_rate_limit,
@@ -228,6 +228,7 @@ async def build_idea_out(
         author_name=author_name,
         author_masked_phone=author_masked_phone,
         moderation_report=idea.moderation_report if include_report else None,
+        is_quarantined=compute_is_quarantined(idea.moderation_report) if include_report else False,
         created_at=idea.created_at,
     )
 

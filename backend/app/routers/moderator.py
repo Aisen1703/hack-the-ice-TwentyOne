@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response, status
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -29,7 +29,7 @@ from app.models import (
     Vote,
     VoteAuditAttempt,
 )
-from app.moderation import get_ai_local_only, moderate_idea, run_layer1_text
+from app.moderation import compute_is_quarantined, get_ai_local_only, moderate_idea, run_layer1_text
 from app.points import award_points
 from app.routers.public import PUBLIC_IDEA_STATUSES, build_idea_out, build_survey_out, compute_percents
 from app.schemas import (
@@ -49,6 +49,7 @@ from app.schemas import (
     ModeratorMergeIn,
     ModeratorMergeOut,
     ModeratorPublishIn,
+    ModeratorPurgeOut,
     ModeratorRejectIn,
     ModeratorUserBlockIn,
     ModeratorUserOut,
@@ -631,6 +632,103 @@ async def recheck_idea(
     await db.commit()
     await db.refresh(idea)
     return await build_idea_out(db, idea, mod, include_report=True)
+
+
+UNAPPROVED_DELETABLE_STATUSES = ("pending_moderation", "rejected", "merged")
+
+
+async def _hard_delete_unapproved_idea(db: AsyncSession, idea: Idea) -> None:
+    linked_survey = (
+        await db.execute(select(Survey.id).where(Survey.idea_id == idea.id))
+    ).first()
+    if idea.status not in UNAPPROVED_DELETABLE_STATUSES or linked_survey is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Нельзя удалить уже опубликованную инициативу или заявку, связанную с опросом.",
+        )
+
+    upload_root = Path(settings.upload_dir).resolve()
+    for photo in idea.photos:
+        if photo.filename:
+            candidate = (upload_root / Path(photo.filename).name).resolve()
+            if candidate.parent == upload_root and candidate.is_file():
+                candidate.unlink(missing_ok=True)
+
+    await db.execute(
+        update(Idea).where(Idea.duplicate_of_id == idea.id).values(duplicate_of_id=None)
+    )
+    await db.execute(delete(IdeaSupport).where(IdeaSupport.idea_id == idea.id))
+    await db.execute(
+        delete(PointEvent).where(
+            PointEvent.entity_id == idea.id,
+            PointEvent.event_type != "vote_cast",
+        )
+    )
+    await db.delete(idea)
+
+
+@router.post("/ideas/quarantine/purge", response_model=ModeratorPurgeOut)
+async def purge_quarantine_ideas(db: AsyncSession = Depends(get_db)):
+    rows = (
+        await db.execute(
+            select(Idea)
+            .options(selectinload(Idea.photos), selectinload(Idea.comments))
+            .where(Idea.status == "pending_moderation")
+        )
+    ).scalars().all()
+    quarantined = [item for item in rows if compute_is_quarantined(item.moderation_report)]
+    for item in quarantined:
+        await _hard_delete_unapproved_idea(db, item)
+    await db.commit()
+    return ModeratorPurgeOut(deleted_count=len(quarantined))
+
+
+@router.post("/ideas/{idea_id}/restore-queue", response_model=IdeaOut)
+async def restore_idea_to_queue(
+    idea_id: int,
+    db: AsyncSession = Depends(get_db),
+    mod: User = Depends(get_current_moderator),
+):
+    idea = (
+        await db.execute(
+            select(Idea)
+            .options(selectinload(Idea.district), selectinload(Idea.photos))
+            .where(Idea.id == idea_id)
+        )
+    ).scalar_one_or_none()
+    if idea is None:
+        raise HTTPException(status_code=404, detail="Инициатива не найдена.")
+    if idea.status != "pending_moderation":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Инициатива уже обработана и не находится на модерации.",
+        )
+
+    report = dict(idea.moderation_report or {})
+    report["quarantine_overridden"] = True
+    idea.moderation_report = report
+    await db.commit()
+    await db.refresh(idea)
+    return await build_idea_out(db, idea, mod, include_report=True)
+
+
+@router.delete("/ideas/{idea_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_unapproved_idea(
+    idea_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    idea = (
+        await db.execute(
+            select(Idea)
+            .options(selectinload(Idea.photos), selectinload(Idea.comments))
+            .where(Idea.id == idea_id)
+        )
+    ).scalar_one_or_none()
+    if idea is None:
+        raise HTTPException(status_code=404, detail="Инициатива не найдена.")
+
+    await _hard_delete_unapproved_idea(db, idea)
+    await db.commit()
 
 
 @router.delete("/ideas/{idea_id}/photos/{photo_id}", response_model=IdeaOut)

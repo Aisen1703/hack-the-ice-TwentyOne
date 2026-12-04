@@ -191,6 +191,22 @@ for (const reqKey of [
   "modRejectChip5",
   "modSurveyDeleteConfirm",
   "modCardBusy",
+  "modQueueSegmentMain",
+  "modQueueSegmentQuarantine",
+  "modQuarantineBannerTitle",
+  "modQuarantineBannerDesc",
+  "modQuarantineEmpty",
+  "modQuarantineMainEmpty",
+  "modQuarantineRestoreBtn",
+  "modQuarantineRestoredNotice",
+  "modIdeaDeleteBtn",
+  "modIdeaDeleteConfirm",
+  "modIdeaDeletedNotice",
+  "modQuarantinePurgeBtn",
+  "modQuarantinePurgeConfirm",
+  "modQuarantinePurgeDone",
+  "modRecheckQuarantinedNotice",
+  "modKpiQuarantineHint",
 ]) {
   check(Boolean(dict.ru[reqKey] && dict.sah[reqKey]), `DICT needs RU/SAH key ${reqKey}`);
 }

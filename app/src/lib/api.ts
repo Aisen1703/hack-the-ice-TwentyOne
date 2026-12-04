@@ -178,6 +178,7 @@ export interface IdeaOut {
   author_user_id?: number | null;
   author_name?: string | null;
   author_masked_phone?: string | null;
+  is_quarantined?: boolean;
   created_at: string;
 }
 
@@ -752,6 +753,24 @@ export function rejectIdea(ideaId: number, reason: string) {
   return apiFetch<IdeaOut>(`/api/moderator/ideas/${ideaId}/reject`, {
     method: "POST",
     body: JSON.stringify({ reason }),
+  });
+}
+
+export function restoreIdeaToQueue(ideaId: number): Promise<IdeaOut> {
+  return apiFetch<IdeaOut>(`/api/moderator/ideas/${ideaId}/restore-queue`, {
+    method: "POST",
+  });
+}
+
+export function deleteModeratorIdea(ideaId: number): Promise<void> {
+  return apiFetch<void>(`/api/moderator/ideas/${ideaId}`, {
+    method: "DELETE",
+  });
+}
+
+export function purgeQuarantineIdeas(): Promise<{ deleted_count: number }> {
+  return apiFetch<{ deleted_count: number }>("/api/moderator/ideas/quarantine/purge", {
+    method: "POST",
   });
 }
 

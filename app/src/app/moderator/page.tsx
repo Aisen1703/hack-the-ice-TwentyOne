@@ -20,6 +20,7 @@ import {
   Printer,
   Receipt,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldAlert,
   Sparkles,
@@ -37,6 +38,7 @@ import {
   ApiError,
   createSurvey,
   deleteIdeaPhoto,
+  deleteModeratorIdea,
   deleteSurvey,
   downloadSurveyProtocolXlsx,
   fetchDistricts,
@@ -56,8 +58,10 @@ import {
   moderatorLogin,
   postOfficialReply,
   publishIdea,
+  purgeQuarantineIdeas,
   recheckIdea,
   rejectIdea,
+  restoreIdeaToQueue,
   setModeratorUserBlocked,
   updateModeratorAiSettings,
   updateSurvey,
@@ -78,6 +82,7 @@ import { formatUserError } from "@/lib/errors";
 import { formatYakutskDate } from "@/lib/voting-dates";
 
 type ModTab = "queue" | "surveys" | "comments" | "audit" | "users" | "analytics";
+type QueueSegment = "main" | "quarantine";
 type QueueFilter = "all" | "flagged" | "duplicates" | "clean";
 
 const REJECT_CHIP_KEYS = [
@@ -141,10 +146,12 @@ export default function ModeratorPage() {
   const [userBusyId, setUserBusyId] = useState<number | null>(null);
 
   // Per-idea form states & workspace controls
+  const [queueSegment, setQueueSegment] = useState<QueueSegment>("main");
   const [queueFilter, setQueueFilter] = useState<QueueFilter>("all");
+  const [purgeBusy, setPurgeBusy] = useState(false);
   const [busyIdeaId, setBusyIdeaId] = useState<number | null>(null);
   const [busyIdeaAction, setBusyIdeaAction] = useState<
-    "publish" | "merge" | "reject" | "recheck" | "deletePhoto" | null
+    "publish" | "merge" | "reject" | "recheck" | "deletePhoto" | "restore" | "delete" | null
   >(null);
   const [revealedPhotos, setRevealedPhotos] = useState<Record<number, boolean>>({});
   const [nsfwOverrides, setNsfwOverrides] = useState<Record<number, boolean>>({});
@@ -207,6 +214,8 @@ export default function ModeratorPage() {
 
   const isMod = Boolean(user?.is_moderator && token);
   const activeSurveysCount = surveys.filter((s) => s.status === "active").length;
+  const mainQueueIdeas = pendingIdeas.filter((item) => !item.is_quarantined);
+  const quarantinedIdeas = pendingIdeas.filter((item) => Boolean(item.is_quarantined));
 
   const loadAll = useCallback(async () => {
     if (!isMod) return;
@@ -465,7 +474,7 @@ export default function ModeratorPage() {
   }
 
   async function handleRecheck(ideaId: number) {
-    if (busyIdeaId !== null) return;
+    if (busyIdeaId !== null || purgeBusy) return;
     setNotice(null);
     setError(null);
     setBusyIdeaId(ideaId);
@@ -473,12 +482,84 @@ export default function ModeratorPage() {
     try {
       const updated = await recheckIdea(ideaId);
       syncIdeaReportState(updated);
-      setNotice(tf(lang, "modRecheckDone", { id: ideaId }));
+      setNotice(
+        tf(
+          lang,
+          updated.is_quarantined ? "modRecheckQuarantinedNotice" : "modRecheckDone",
+          { id: ideaId }
+        )
+      );
     } catch (err) {
       setError(formatUserError(err, lang, "moderator"));
     } finally {
       setBusyIdeaId(null);
       setBusyIdeaAction(null);
+    }
+  }
+
+  async function handleRestoreFromQuarantine(ideaId: number) {
+    if (busyIdeaId !== null || purgeBusy) return;
+    setNotice(null);
+    setError(null);
+    setBusyIdeaId(ideaId);
+    setBusyIdeaAction("restore");
+    try {
+      const updated = await restoreIdeaToQueue(ideaId);
+      syncIdeaReportState(updated);
+      setNotice(tf(lang, "modQuarantineRestoredNotice", { id: ideaId }));
+    } catch (err) {
+      setError(formatUserError(err, lang, "moderator"));
+    } finally {
+      setBusyIdeaId(null);
+      setBusyIdeaAction(null);
+    }
+  }
+
+  async function handleDeleteIdea(ideaId: number) {
+    if (busyIdeaId !== null || purgeBusy) return;
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(tf(lang, "modIdeaDeleteConfirm", { id: ideaId }))
+    ) {
+      return;
+    }
+    setNotice(null);
+    setError(null);
+    setBusyIdeaId(ideaId);
+    setBusyIdeaAction("delete");
+    try {
+      await deleteModeratorIdea(ideaId);
+      setPendingIdeas((prev) => prev.filter((item) => item.id !== ideaId));
+      setNotice(tf(lang, "modIdeaDeletedNotice", { id: ideaId }));
+      await loadAll();
+    } catch (err) {
+      setError(formatUserError(err, lang, "moderator"));
+    } finally {
+      setBusyIdeaId(null);
+      setBusyIdeaAction(null);
+    }
+  }
+
+  async function handlePurgeQuarantine() {
+    const count = quarantinedIdeas.length;
+    if (count === 0 || busyIdeaId !== null || purgeBusy) return;
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(tf(lang, "modQuarantinePurgeConfirm", { n: count }))
+    ) {
+      return;
+    }
+    setNotice(null);
+    setError(null);
+    setPurgeBusy(true);
+    try {
+      const res = await purgeQuarantineIdeas();
+      setNotice(tf(lang, "modQuarantinePurgeDone", { n: res.deleted_count }));
+      await loadAll();
+    } catch (err) {
+      setError(formatUserError(err, lang, "moderator"));
+    } finally {
+      setPurgeBusy(false);
     }
   }
 
@@ -833,26 +914,33 @@ export default function ModeratorPage() {
               {[
                 {
                   targetTab: "queue" as const,
-                  value: pendingIdeas.length,
+                  value: mainQueueIdeas.length,
                   label: t(lang, "modKpiQueue"),
+                  hint:
+                    quarantinedIdeas.length > 0
+                      ? tf(lang, "modKpiQuarantineHint", { n: quarantinedIdeas.length })
+                      : null,
                   icon: CheckCircle2,
                 },
                 {
                   targetTab: "surveys" as const,
                   value: activeSurveysCount,
                   label: t(lang, "modKpiActiveSurveys"),
+                  hint: null,
                   icon: Vote,
                 },
                 {
                   targetTab: "comments" as const,
                   value: pendingComments.length,
                   label: t(lang, "modKpiComments"),
+                  hint: null,
                   icon: MessageSquareWarning,
                 },
                 {
                   targetTab: "users" as const,
                   value: modUsersTotal,
                   label: t(lang, "modKpiCitizens"),
+                  hint: null,
                   icon: UserCheck,
                 },
               ].map((kpi) => {
@@ -879,6 +967,11 @@ export default function ModeratorPage() {
                     <span className="text-xs font-semibold text-yak-text-2 break-words sm:text-sm">
                       {kpi.label}
                     </span>
+                    {kpi.hint && (
+                      <span className="text-xs font-medium tabular-nums text-yak-text-2">
+                        {kpi.hint}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -894,7 +987,7 @@ export default function ModeratorPage() {
               {[
                 {
                   id: "queue" as const,
-                  label: tf(lang, "modTabIdeas", { n: pendingIdeas.length }),
+                  label: tf(lang, "modTabIdeas", { n: mainQueueIdeas.length }),
                   icon: CheckCircle2,
                 },
                 {
@@ -1029,12 +1122,12 @@ export default function ModeratorPage() {
                 )}
 
                 {(() => {
-                  const flaggedCount = pendingIdeas.filter(hasIdeaAiFlags).length;
-                  const dupCount = pendingIdeas.filter(hasIdeaDuplicates).length;
-                  const cleanCount = pendingIdeas.filter(
+                  const flaggedCount = mainQueueIdeas.filter(hasIdeaAiFlags).length;
+                  const dupCount = mainQueueIdeas.filter(hasIdeaDuplicates).length;
+                  const cleanCount = mainQueueIdeas.filter(
                     (item) => !hasIdeaAiFlags(item) && !hasIdeaDuplicates(item)
                   ).length;
-                  const filteredPendingIdeas = pendingIdeas.filter((item) => {
+                  const filteredMainIdeas = mainQueueIdeas.filter((item) => {
                     if (queueFilter === "flagged") return hasIdeaAiFlags(item);
                     if (queueFilter === "duplicates") return hasIdeaDuplicates(item);
                     if (queueFilter === "clean") {
@@ -1042,63 +1135,135 @@ export default function ModeratorPage() {
                     }
                     return true;
                   });
-
-                  if (pendingIdeas.length === 0) {
-                    return (
-                      <div className="yak-card p-8 text-center text-sm text-yak-text-2">
-                        {t(lang, "modQueueEmpty")}
-                      </div>
-                    );
-                  }
+                  const visibleIdeas =
+                    queueSegment === "quarantine" ? quarantinedIdeas : filteredMainIdeas;
 
                   return (
                     <>
-                      <div className="flex flex-wrap gap-2">
-                        {(
-                          [
-                            {
-                              id: "all" as const,
-                              label: tf(lang, "modQueueFilterAll", { n: pendingIdeas.length }),
-                            },
-                            {
-                              id: "flagged" as const,
-                              label: tf(lang, "modQueueFilterFlagged", { n: flaggedCount }),
-                            },
-                            {
-                              id: "duplicates" as const,
-                              label: tf(lang, "modQueueFilterDuplicates", { n: dupCount }),
-                            },
-                            {
-                              id: "clean" as const,
-                              label: tf(lang, "modQueueFilterClean", { n: cleanCount }),
-                            },
-                          ] as const
-                        ).map((f) => {
-                          const active = queueFilter === f.id;
-                          return (
-                            <button
-                              key={f.id}
-                              type="button"
-                              aria-pressed={active}
-                              onClick={() => setQueueFilter(f.id)}
-                              className={`yak-button min-h-12 text-sm tabular-nums ${
-                                active
-                                  ? "yak-button--primary"
-                                  : "yak-button--secondary"
-                              }`}
-                            >
-                              {f.label}
-                            </button>
-                          );
-                        })}
+                      <div className="flex flex-wrap gap-2 rounded-xl border border-yak-border bg-yak-surface-soft p-1.5">
+                        <button
+                          type="button"
+                          aria-pressed={queueSegment === "main"}
+                          onClick={() => setQueueSegment("main")}
+                          className={`yak-button min-h-12 flex-1 sm:flex-initial text-sm tabular-nums ${
+                            queueSegment === "main"
+                              ? "yak-button--primary"
+                              : "yak-button--secondary"
+                          }`}
+                        >
+                          <CheckCircle2 size={16} aria-hidden className="shrink-0" />
+                          <span>
+                            {tf(lang, "modQueueSegmentMain", { n: mainQueueIdeas.length })}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={queueSegment === "quarantine"}
+                          onClick={() => setQueueSegment("quarantine")}
+                          className={`yak-button min-h-12 flex-1 sm:flex-initial text-sm tabular-nums ${
+                            queueSegment === "quarantine"
+                              ? "yak-button--primary"
+                              : "yak-button--secondary"
+                          }`}
+                        >
+                          <ShieldAlert size={16} aria-hidden className="shrink-0" />
+                          <span>
+                            {tf(lang, "modQueueSegmentQuarantine", {
+                              n: quarantinedIdeas.length,
+                            })}
+                          </span>
+                        </button>
                       </div>
 
-                      {filteredPendingIdeas.length === 0 ? (
-                        <div className="yak-card p-6 text-center text-sm text-yak-text-2">
-                          {t(lang, "modQueueFilteredEmpty")}
+                      {queueSegment === "quarantine" ? (
+                        <div className="yak-card flex flex-col gap-3 border-yak-danger/30 bg-yak-danger-bg p-4 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex items-center gap-2 font-bold text-yak-danger">
+                              <ShieldAlert size={18} aria-hidden className="shrink-0" />
+                              <span className="break-words">
+                                {t(lang, "modQuarantineBannerTitle")}
+                              </span>
+                            </div>
+                            <p className="text-xs sm:text-sm text-yak-text-2 break-words">
+                              {t(lang, "modQuarantineBannerDesc")}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={
+                              quarantinedIdeas.length === 0 || purgeBusy || busyIdeaId !== null
+                            }
+                            onClick={() => void handlePurgeQuarantine()}
+                            className="yak-button min-h-12 shrink-0 gap-1.5 border border-yak-danger/40 bg-yak-surface text-sm text-yak-danger tabular-nums hover:bg-yak-danger-bg disabled:opacity-50"
+                          >
+                            <Trash2 size={16} aria-hidden className="shrink-0" />
+                            <span>
+                              {purgeBusy
+                                ? t(lang, "modCardBusy")
+                                : tf(lang, "modQuarantinePurgeBtn", {
+                                    n: quarantinedIdeas.length,
+                                  })}
+                            </span>
+                          </button>
                         </div>
                       ) : (
-                        filteredPendingIdeas.map((idea) => {
+                        mainQueueIdeas.length > 0 && (
+                          <div className="flex flex-wrap gap-2">
+                            {(
+                              [
+                                {
+                                  id: "all" as const,
+                                  label: tf(lang, "modQueueFilterAll", {
+                                    n: mainQueueIdeas.length,
+                                  }),
+                                },
+                                {
+                                  id: "flagged" as const,
+                                  label: tf(lang, "modQueueFilterFlagged", { n: flaggedCount }),
+                                },
+                                {
+                                  id: "duplicates" as const,
+                                  label: tf(lang, "modQueueFilterDuplicates", { n: dupCount }),
+                                },
+                                {
+                                  id: "clean" as const,
+                                  label: tf(lang, "modQueueFilterClean", { n: cleanCount }),
+                                },
+                              ] as const
+                            ).map((f) => {
+                              const active = queueFilter === f.id;
+                              return (
+                                <button
+                                  key={f.id}
+                                  type="button"
+                                  aria-pressed={active}
+                                  onClick={() => setQueueFilter(f.id)}
+                                  className={`yak-button min-h-12 text-sm tabular-nums ${
+                                    active
+                                      ? "yak-button--primary"
+                                      : "yak-button--secondary"
+                                  }`}
+                                >
+                                  {f.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )
+                      )}
+
+                      {visibleIdeas.length === 0 ? (
+                        <div className="yak-card p-6 sm:p-8 text-center text-sm text-yak-text-2">
+                          {queueSegment === "quarantine"
+                            ? t(lang, "modQuarantineEmpty")
+                            : mainQueueIdeas.length === 0
+                              ? quarantinedIdeas.length > 0
+                                ? t(lang, "modQuarantineMainEmpty")
+                                : t(lang, "modQueueEmpty")
+                              : t(lang, "modQueueFilteredEmpty")}
+                        </div>
+                      ) : (
+                        visibleIdeas.map((idea) => {
                           const rep = idea.moderation_report;
                           const l1 = rep?.layer1;
                           const l2 = rep?.layer2;
@@ -1836,11 +2001,30 @@ export default function ModeratorPage() {
 
                               <div className="flex flex-col gap-3 border-t border-yak-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
                                 <div className="flex flex-wrap items-center gap-2.5">
+                                  {idea.is_quarantined && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy || purgeBusy}
+                                      onClick={() => void handleRestoreFromQuarantine(idea.id)}
+                                      className="yak-button yak-button--primary min-h-12 text-sm gap-1.5"
+                                    >
+                                      <RotateCcw size={16} aria-hidden />
+                                      <span>
+                                        {isBusy && busyIdeaAction === "restore"
+                                          ? t(lang, "modCardBusy")
+                                          : t(lang, "modQuarantineRestoreBtn")}
+                                      </span>
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
-                                    disabled={isBusy || publishBlockedByNsfw}
+                                    disabled={isBusy || purgeBusy || publishBlockedByNsfw}
                                     onClick={() => handlePublish(idea.id, true)}
-                                    className="yak-button yak-button--primary min-h-12 text-sm gap-1.5"
+                                    className={`yak-button min-h-12 text-sm gap-1.5 ${
+                                      idea.is_quarantined
+                                        ? "yak-button--secondary"
+                                        : "yak-button--primary"
+                                    }`}
                                   >
                                     <CheckCircle2 size={16} aria-hidden />
                                     <span>
@@ -1851,7 +2035,7 @@ export default function ModeratorPage() {
                                   </button>
                                   <button
                                     type="button"
-                                    disabled={isBusy || publishBlockedByNsfw}
+                                    disabled={isBusy || purgeBusy || publishBlockedByNsfw}
                                     onClick={() => handlePublish(idea.id, false)}
                                     className="yak-button yak-button--secondary min-h-12 text-sm gap-1.5"
                                   >
@@ -1860,7 +2044,7 @@ export default function ModeratorPage() {
                                   </button>
                                   <button
                                     type="button"
-                                    disabled={isBusy}
+                                    disabled={isBusy || purgeBusy}
                                     onClick={() => handleMerge(idea.id)}
                                     className="yak-button yak-button--ghost min-h-12 text-sm gap-1.5"
                                   >
@@ -1878,7 +2062,7 @@ export default function ModeratorPage() {
                                 >
                                   <button
                                     type="button"
-                                    disabled={isBusy}
+                                    disabled={isBusy || purgeBusy}
                                     onClick={() => handleReject(idea.id)}
                                     className="yak-button min-h-12 border border-yak-danger/40 bg-yak-danger-bg text-yak-danger hover:opacity-90 text-sm gap-1.5"
                                   >
@@ -1887,6 +2071,19 @@ export default function ModeratorPage() {
                                       {isBusy && busyIdeaAction === "reject"
                                         ? t(lang, "modCardBusy")
                                         : "Отклонить с причиной"}
+                                    </span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy || purgeBusy}
+                                    onClick={() => void handleDeleteIdea(idea.id)}
+                                    className="yak-button min-h-12 border border-yak-danger/40 bg-yak-surface text-yak-danger hover:bg-yak-danger-bg text-sm gap-1.5"
+                                  >
+                                    <Trash2 size={16} aria-hidden />
+                                    <span>
+                                      {isBusy && busyIdeaAction === "delete"
+                                        ? t(lang, "modCardBusy")
+                                        : t(lang, "modIdeaDeleteBtn")}
                                     </span>
                                   </button>
                                 </div>
